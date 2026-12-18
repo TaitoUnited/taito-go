@@ -29,9 +29,10 @@ do before they do it.
    [Prompt and AGENTS.md](/ai/prompt-and-agents-md/).
 2. Read the [safety rules](/ai/safety-rules/) yourself, so that you know which
    commands change an environment and what the agent must ask you first.
-3. Set what the agent may change: see
-   [Limit what an agent may change](/ai/agent-policy/). Without a policy, you
-   approve every change outside `local`.
+3. Set what the agent may change, and run `taito-go agent init`, which
+   writes the instructions and the hook that lets you approve commands in
+   Claude Code: see [Limit what an agent may change](/ai/agent-policy/).
+   Without a policy, you approve every change outside `local`.
 4. Let the agent get to know the project with the commands of
    [How an agent discovers a project](/ai/discover-a-project/).
 

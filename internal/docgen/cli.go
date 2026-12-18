@@ -317,6 +317,19 @@ var cliPages = []cliPage{
 		},
 	},
 	{
+		file:        "agent",
+		title:       rootName + " agent",
+		commands:    []string{"agent"},
+		description: "Set a project up for AI agents, and ask what the policy for agents says of a command line.",
+		intro: "Use `" + rootName + " agent init` once in a project that agents work on, and `" + rootName + " agent check` " +
+			"to see what the policy says of a command before an agent runs it.",
+		related: []link{
+			{"Limit what an agent may change", "ai/agent-policy/"},
+			{"Safety rules for agents", "ai/safety-rules/"},
+			{"`agents` in taito.yaml", "reference/config/agents/"},
+		},
+	},
+	{
 		file:        "commands",
 		title:       rootName + " commands",
 		commands:    []string{"commands"},
@@ -1067,6 +1080,7 @@ var environmentVariables = [][2]string{
 // argumentDocs describes arguments by command path and argument, by group
 // and argument, or by argument alone.
 var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not credentials.
+	"agent check [COMMAND LINE ...]":          "A shell command line as one argument in quotes, or the words of one command after `--`.",
 	"upgrade [VERSION]":                       "The version to install, such as `1.0.0-preview.5` or `v1.0.0-preview.5`. Defaults to the latest release.",
 	"extension migrate DIR":                   "The extension directory, whose plugin directories have handler files.",
 	"extension run MANIFEST":                  "The taito-plugin.yaml of the plugin.",

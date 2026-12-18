@@ -61,6 +61,11 @@ type App struct {
 	// cachedPlugins leaves out the remote plugins that are not fetched,
 	// instead of fetching them, for completion and checks.
 	cachedPlugins bool
+	// args is the command line, without the name of the program.
+	args []string
+	// checkOnly ends every command before it runs, with what the policy
+	// for AI agents says of it: see agentChecked.
+	checkOnly bool
 	// hooks are the plugin hooks of the command that runs.
 	hooks *commandPlugins
 	// zone is the configuration of the zone that a zone command resolved,

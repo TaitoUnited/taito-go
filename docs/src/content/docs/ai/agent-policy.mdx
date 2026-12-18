@@ -44,6 +44,70 @@ says of an environment:
 Agents         a person approves each change of stag by an AI agent (agents.approve)
 ```
 
+## Set the project up
+
+Run this once in the project, and commit what it writes:
+
+```bash
+taito-go agent init
+```
+
+```text
+• Wrote .claude/settings.json: the hook of Claude Code
+• Wrote AGENTS.md: the instructions for agents
+```
+
+- **The hook** makes Claude Code ask Taito before it runs a shell command;
+  see [Approve a command in Claude Code](#approve-a-command-in-claude-code).
+  The other settings of `.claude/settings.json` stay.
+- **The instructions** are the
+  [AGENTS.md snippet](/ai/prompt-and-agents-md/#agentsmd-snippet) with the
+  environments of the project. Claude Code reads `CLAUDE.md`: add the line
+  `@AGENTS.md` to it, or keep the instructions in `CLAUDE.md`, where
+  `agent init` writes them when the project has no `AGENTS.md`.
+
+The command changes neither `taito.yaml` nor the policy. Run it again after
+you add an environment.
+
+## Approve a command in Claude Code
+
+With the hook, Claude Code asks `taito-go agent check` about every shell
+command before it runs it:
+
+| The command                                               | What Claude Code does                                                     |
+| --------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Only reads or plans, and the line has only Taito commands | Runs it without a permission prompt.                                      |
+| Needs approval                                            | Shows its permission prompt with the reason. Your answer is the approval. |
+| Is refused by the policy                                  | Blocks it, and tells the agent why.                                       |
+| Anything else                                             | Decides by its own permission settings, as without the hook.              |
+
+```text
+taito-go deploy (change, stag): a person must approve when an agent wants to
+change stag (agents.approve in taito.yaml)
+```
+
+When you allow the command, it passes the policy once: the same command
+line, in the same project, within an hour. The hook reads the command line as
+Taito runs it, with aliases such as `db drop:prod`, and it asks you when a
+command line sets `TAITO_AGENT` or unsets a variable of the agent program.
+
+To see what the policy says of a command line, ask yourself:
+
+```bash
+taito-go agent check "taito-go db drop:prod"
+```
+
+```text
+deny: agents may not remove data or resources of prod (agents.deny in taito.yaml)
+database drop  destructive  prod  deny
+```
+
+<Aside>
+  Claude Code reads `.claude/settings.json` of the directory where the session
+  starts. Start it in the project root, where `taito.yaml` is. Other agent
+  programs have no hook yet: there the agent asks you to run the command.
+</Aside>
+
 ## What the agent sees
 
 A command that the policy refuses runs nothing and exits with status `77`:
@@ -64,7 +128,8 @@ taito-go: a person must approve when an agent wants to change stag (agents.appro
 Show the person what it would run, with --plan, and ask them to run the command themselves.
 ```
 
-To approve, run the command yourself in your own terminal. With
+Without the hook, you approve by running the command yourself in your own
+terminal. With
 `TAITO_ERRORS=json` the agent gets the refusal as data, with the kind
 `denied` or `approval`; see
 [Errors as JSON](/reference/exit-codes/#errors-as-json).

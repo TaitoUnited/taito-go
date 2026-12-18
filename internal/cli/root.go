@@ -100,6 +100,7 @@ func newRoot(app *App) *cobra.Command {
 		app.extensionCommand(),
 		app.extCommand(),
 		app.randomCommand(),
+		app.agentCommand(),
 		app.commandsCommand(),
 		app.versionCommand(),
 		app.upgradeCommand(),

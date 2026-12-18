@@ -182,6 +182,7 @@ func exitStatus(err error) (int, string) {
 
 func run(ctx context.Context, app *App, args []string) error {
 	root := newRoot(app)
+	app.args = args
 
 	// Completion reads the configuration only: it fetches no plugins.
 	mode, prefix, discover := discovery(args)

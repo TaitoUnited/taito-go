@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -81,26 +82,31 @@ const (
 )
 
 // agentPolicy returns the policy for AI agents of the project, or nil
-// outside a project and for a taito.yaml that does not load, and the
-// environment that the command runs for.
-func (app *App) agentPolicy() (*project.Agents, string) {
-	environment := app.env
+// outside a project and for a taito.yaml that does not load, the
+// environment that the command runs for, and the directory of the project,
+// or the working directory outside one.
+func (app *App) agentPolicy() (*project.Agents, string, string) {
+	environment := cmp.Or(app.env, project.LocalEnvironment)
 	file, err := app.load()
 
 	if err != nil {
-		return nil, cmp.Or(environment, project.LocalEnvironment)
+		directory, _ := app.workDir()
+
+		return nil, environment, directory
 	}
 
-	if environment == "" && file.IsZone() {
-		return file.Agents(), project.ZoneEnvironment
+	root := filepath.Dir(file.Path)
+
+	if app.env == "" && file.IsZone() {
+		return file.Agents(), project.ZoneEnvironment, root
 	}
 
 	// The command reports an environment that taito.yaml does not define.
-	if _, err := file.Resolve(environment); err != nil {
-		return file.Agents(), project.LocalEnvironment
+	if _, err := file.Resolve(app.env); err != nil {
+		return file.Agents(), project.LocalEnvironment, root
 	}
 
-	return file.Agents(), cmp.Or(environment, project.LocalEnvironment)
+	return file.Agents(), environment, root
 }
 
 // taskEffect is the effect of the task that args name: the one that it
@@ -128,50 +134,115 @@ func (app *App) taskEffect(args []string) string {
 	return cmp.Or(task.Effect, effectChange)
 }
 
+// The decisions of the policy on a command.
+const (
+	agentAllow = "allow"
+	agentAsk   = "ask"
+	agentDeny  = "deny"
+)
+
+// agentVerdict is what the policy for AI agents says of a command.
+type agentVerdict struct {
+	// Decision is agentAllow, agentAsk, when a person has to approve the
+	// command, or agentDeny.
+	Decision string `json:"decision"`
+	// Command is the command without the name of the program, Effect its
+	// effect and Environment the environment that it runs for.
+	Command     string `json:"command"`
+	Effect      string `json:"effect"`
+	Environment string `json:"environment"`
+	// Reads tells that the command changes nothing: it reads, or plans.
+	Reads bool `json:"reads"`
+	// Reason tells why the command is not allowed, and hint what the
+	// agent does then.
+	Reason string `json:"reason,omitempty"`
+	hint   string
+	// root is the directory of the project, and args the command line.
+	root string
+	args []string
+}
+
+// agentChecked is the error that ends a command that was only checked
+// against the policy, by agent check, before it runs anything.
+type agentChecked struct{ verdict agentVerdict }
+
+func (agentChecked) Error() string { return "the command was checked and did not run" }
+
 // checkAgent refuses cmd when an AI agent runs it and the policy of the
 // project does not let agents run it.
 func (app *App) checkAgent(cmd *cobra.Command, args []string) error {
-	words := commandWords(cmd)
+	agent, _ := agentDetected(environ())
 
-	// The ext commands are what the steps of plugins call.
-	if words == "ext" || strings.HasPrefix(words, "ext ") {
+	if !agent && !app.checkOnly {
 		return nil
 	}
 
+	verdict := app.agentVerdict(cmd, args)
+
+	if app.checkOnly {
+		return agentChecked{verdict}
+	}
+
+	switch verdict.Decision {
+	case agentDeny:
+		return agentRefusal{kind: errorDenied, message: verdict.Reason, hint: verdict.hint}
+	case agentAsk:
+		// The person approved the command in the agent program, which
+		// asked them through agent check.
+		if takeApproval(verdict.root, verdict.args) {
+			return nil
+		}
+
+		return agentRefusal{kind: errorApproval, message: verdict.Reason, hint: verdict.hint}
+	}
+
+	return nil
+}
+
+// agentVerdict decides what the policy says of cmd with its arguments.
+func (app *App) agentVerdict(cmd *cobra.Command, args []string) agentVerdict {
+	words := commandWords(cmd)
 	effect := cmp.Or(cmd.Annotations[annotationEffect], effectChange)
 
 	if words == "task run" {
 		effect = app.taskEffect(args)
 	}
 
-	return app.agentGate(words, effect, cmd.Flags().Changed("file"))
-}
-
-// agentGate refuses a command with effect, named by its words, when an AI
-// agent runs it and the policy does not allow it. toFile tells that a
-// command that reads secrets writes them to a file.
-func (app *App) agentGate(words, effect string, toFile bool) error {
-	if app.plan || effect == effectRead || effect == effectLocal {
-		return nil
+	policy, environment, root := app.agentPolicy()
+	verdict := agentVerdict{
+		Decision: agentAllow, Command: words, Effect: effect, Environment: environment,
+		Reads: app.plan || effect == effectRead,
+		root:  root, args: app.args,
 	}
 
-	if agent, _ := agentDetected(environ()); !agent {
-		return nil
+	refuse := func(decision, reason, hint string) agentVerdict {
+		verdict.Decision, verdict.Reason, verdict.hint = decision, reason, hint
+
+		return verdict
 	}
 
-	policy, environment := app.agentPolicy()
-
-	if effect == effectSecrets {
-		if words != "secret read" || toFile || !policy.SecretsDenied() {
-			return nil
+	switch {
+	// An agent cannot answer the question that its program asks the
+	// person.
+	case words == "agent check" && cmd.Flags().Changed("hook"):
+		return refuse(agentDeny,
+			"agents may not run the hook of the agent program themselves", agentNoHint)
+	// The ext commands are what the steps of plugins call.
+	case words == "ext" || strings.HasPrefix(words, "ext "):
+		return verdict
+	case app.plan || effect == effectRead || effect == effectLocal:
+		return verdict
+	case effect == effectSecrets:
+		if words != "secret read" || cmd.Flags().Changed("file") || !policy.SecretsDenied() {
+			return verdict
 		}
 
-		return agentRefusal{
-			kind:    errorDenied,
-			message: "agents may not print secret values (agents.secrets in taito.yaml)",
-			hint: "Write the value to a private file with --file, or let a task read it through secretRefs. " +
+		return refuse(
+			agentDeny,
+			"agents may not print secret values (agents.secrets in taito.yaml)",
+			"Write the value to a private file with --file, or let a task read it through secretRefs. "+
 				"Never print the value.",
-		}
+		)
 	}
 
 	verb := "change"
@@ -182,13 +253,9 @@ func (app *App) agentGate(words, effect string, toFile bool) error {
 
 	switch decision, rule := policy.Decide(environment, effect == effectDestructive); decision {
 	case project.AgentDenied:
-		return agentRefusal{
-			kind: errorDenied,
-			message: fmt.Sprintf(
-				"agents may not %s %s (%s in taito.yaml)", verb, environment, rule,
-			),
-			hint: agentNoHint,
-		}
+		return refuse(agentDeny,
+			fmt.Sprintf("agents may not %s %s (%s in taito.yaml)", verb, environment, rule),
+			agentNoHint)
 	case project.AgentApproval:
 		reason := map[string]string{
 			project.AgentRuleApprove:     "agents.approve in taito.yaml",
@@ -196,20 +263,18 @@ func (app *App) agentGate(words, effect string, toFile bool) error {
 			project.AgentRuleDefault:     "agents.allow in taito.yaml does not name it",
 		}[rule]
 
-		return agentRefusal{
-			kind: errorApproval,
-			message: fmt.Sprintf(
+		return refuse(agentAsk,
+			fmt.Sprintf(
 				"a person must approve when an agent wants to %s %s (%s)",
 				verb,
 				environment,
 				reason,
 			),
-			hint: agentAskHint,
-		}
+			agentAskHint)
 	case project.AgentAllowed:
 	}
 
-	return nil
+	return verdict
 }
 
 // agentSummary tells what the policy lets an AI agent do in the

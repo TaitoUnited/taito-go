@@ -58,10 +58,44 @@ reads the whole configuration as one file with `taito-go config print`.
 
 ## AGENTS.md snippet
 
-Add this to the agent instructions of your project, such as `AGENTS.md` or
-`CLAUDE.md`, and adjust the environment names:
+`taito-go agent init` writes this section to `AGENTS.md`, or to `CLAUDE.md` in
+a project that has only that, with the environments of the project. It keeps
+the section between two comment lines and replaces it when you run it again;
+see [Set the project up](/ai/agent-policy/#set-the-project-up). To add it by
+hand, copy it and adjust the environment names:
 
 ```md title="AGENTS.md"
+## Taito Go
+
+This project uses Taito Go, run as `taito-go` (not `taito`, which is the
+older Bash version); its configuration is `taito.yaml`.
+Docs: https://taitounited.github.io/taito-go/ (add `.md` to a page path,
+without the trailing slash, for Markdown; full text in `llms-full.txt`).
+
+- Discover: `taito-go commands --output json` (every command and what it changes),
+  `taito-go COMMAND --help`, `taito-go config explain --env ENV`, `taito-go task list`,
+  `taito-go doctor --env ENV`.
+- After editing taito.yaml, run `taito-go config validate`.
+- Put options after the command words (`taito-go links --env dev`). For `task run`,
+  `compose exec`, `compose run`, `kubernetes exec` and `database migrate`, put
+  them before the target (`taito-go task run --env dev NAME ARGS`).
+- Environments: local (no `--env`, or `--env local`), dev, prod. Only these exist.
+  Without `--env`, the built-in providers never reach a remote service, but
+  tasks, plugins, image builds and zone workflows can; when a command asks for
+  `--env`, ask me which environment I mean.
+- The project has a policy for agents (`taito-go config explain --env ENV` shows
+  it). A command that it refuses exits with status 77: do not work around it,
+  and do not set `TAITO_AGENT`. Show me the plan and ask me.
+- Before any command that changes an environment, run it with `--plan` (and
+  `--dry-run` for deploy and environment commands) and ask me before running it.
+  Never pass `--yes` unless I ask. A plan skips the operation, but it can
+  execute the plan program of a plugin: read the `plugins` of taito.yaml before
+  planning in a repository you do not know.
+- Never print secret values: no `taito-go secret read` to stdout; use `--file` or pipes.
+- Do not sign in to cloud providers or clusters; tell me when authentication fails.
+- Set `TAITO_ERRORS=json` to get the error of a failed command as JSON on stderr.
+```
+
 ## Next steps
 
 - [How an agent discovers a project](/ai/discover-a-project/): what the
@@ -69,4 +103,7 @@ Add this to the agent instructions of your project, such as `AGENTS.md` or
 - [Safety rules](/ai/safety-rules/): the reasons for the rules of the prompt.
 - [Command-line pitfalls](/ai/command-line-pitfalls/): the option order that
   agents get wrong.
+
+```
+
 ```

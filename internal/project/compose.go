@@ -87,6 +87,15 @@ type ComposeWorktrees struct {
 	// worktree with the number N publishes each port at its number in the
 	// main checkout plus N times `portStep`.
 	PortStep int `yaml:"portStep" schema:"min=1,max=10000" default:"100"`
+	// Shared names services of the Compose files that run once for every
+	// worktree, in a Compose project of their own, such as a database
+	// server. A worktree does not start its own container of a shared
+	// service: its other services reach the shared one by the same name.
+	// Each worktree gets a database of its own on a shared PostgreSQL
+	// server, named after the database and the worktree, such as
+	// `shop_fix_login`, so the migrations of the worktrees stay apart. The
+	// main checkout keeps its own containers.
+	Shared []string `yaml:"shared" schema:"items=name,unique" default:"none: each worktree runs every service"`
 }
 
 // DefaultPortStep is the default of compose.worktrees.portStep.
@@ -97,6 +106,15 @@ const DefaultPortStep = 100
 func (config *Compose) WorktreesEnabled() bool {
 	return config != nil &&
 		(config.Worktrees == nil || config.Worktrees.Enabled == nil || *config.Worktrees.Enabled)
+}
+
+// SharedServices are the Compose services that the worktrees share.
+func (config *Compose) SharedServices() []string {
+	if config == nil || config.Worktrees == nil {
+		return nil
+	}
+
+	return config.Worktrees.Shared
 }
 
 // PortStep is the distance between the ports of two worktrees.

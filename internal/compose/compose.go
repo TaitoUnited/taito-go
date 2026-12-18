@@ -84,7 +84,7 @@ type Request struct {
 func (request Request) validate() error {
 	switch request.Action {
 	case "start", "stop", "restart", "status", "down", "clean", "config":
-	case "deploy":
+	case "deploy", "background":
 		for _, service := range request.Services {
 			if service == "" || strings.HasPrefix(service, "-") ||
 				strings.ContainsRune(service, 0) {
@@ -216,6 +216,12 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 					[]string{"up", "--detach", "--remove-orphans", "--no-build"},
 					services...)...),
 		}, nil
+	case "background":
+		// The services run in the background, and the call returns once
+		// they run, or are healthy when they have a health check.
+		return []process.Command{invocation(
+			append([]string{"up", "--detach", "--wait", "--"}, request.Services...)...,
+		)}, nil
 	case "down":
 		if request.RemoveVolumes {
 			return []process.Command{invocation("down", "--volumes")}, nil

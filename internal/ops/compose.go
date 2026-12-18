@@ -266,5 +266,24 @@ func ComposeStep(
 		return nil, nil, ComposePreflight{}, err
 	}
 
+	if action == "up" {
+		// The stack that the git worktrees share starts first.
+		prepare, err := SharedPrepare(config)
+
+		if err != nil {
+			return nil, nil, ComposePreflight{}, err
+		}
+
+		if len(prepare) > 0 {
+			shifted := make(map[int][]SecretInput, len(inputs))
+
+			for index, input := range inputs {
+				shifted[index+len(prepare)] = input
+			}
+
+			commands, inputs = append(prepare, commands...), shifted
+		}
+	}
+
 	return append(commands, planned...), inputs, NewComposePreflight(config, request), nil
 }

@@ -158,6 +158,19 @@ func (app *App) explainConfig(config project.Effective) error {
 			for _, service := range sortedKeys(tree.Ports) {
 				report.line("Worktree port", fmt.Sprintf("%s → %d", service, tree.Ports[service]))
 			}
+
+			if shared := tree.Shared; shared != nil {
+				report.line("Shared stack", fmt.Sprintf(
+					"%s (instance %d) runs %s for every worktree",
+					shared.Project, shared.Instance, strings.Join(shared.Services, ", "),
+				))
+
+				for _, database := range shared.Databases {
+					report.line("Shared database", fmt.Sprintf(
+						"%s → %s on %s", database.Alias, database.Name, database.Service,
+					))
+				}
+			}
 		}
 
 		for _, alias := range sortedKeys(compose.Targets) {

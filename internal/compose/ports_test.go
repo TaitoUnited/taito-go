@@ -127,3 +127,50 @@ func TestGeneratedReplacesPorts(t *testing.T) {
 		t.Errorf("generated file:\n%s", data)
 	}
 }
+
+func TestServiceNetworks(t *testing.T) {
+	got, err := ServiceNetworks([]File{{Name: "compose.yaml", Data: []byte(`
+services:
+  web: {image: web}
+  api: {networks: [backend]}
+  vpn: {network_mode: host}
+  job: {networks: [backend]}
+`)}, {Name: "compose.override.yaml", Data: []byte(`
+services:
+  job:
+    networks: !reset []
+  cache: {}
+`)}})
+
+	want := map[string]ServiceNetwork{
+		"web": {}, "api": {Named: true}, "vpn": {Mode: true}, "job": {}, "cache": {},
+	}
+
+	if err != nil || len(got) != len(want) {
+		t.Fatalf("%+v, %v", got, err)
+	}
+
+	for name, network := range want {
+		if got[name] != network {
+			t.Errorf("%s: %+v, want %+v", name, got[name], network)
+		}
+	}
+}
+
+func TestGeneratedSharesServices(t *testing.T) {
+	data, err := Generated{
+		Services: []Addition{
+			{Service: "db", Off: true},
+			{Service: "web", Networks: []string{"default", "taito-shared"}},
+		},
+		Networks: []ExternalNetwork{{Key: "taito-shared", Name: "shop-shared_default"}},
+	}.YAML("header")
+
+	want := "# header\nservices:\n  db:\n    scale: 0\n  web:\n    networks:\n      default: {}\n" +
+		"      taito-shared: {}\nnetworks:\n  taito-shared:\n    external: true\n" +
+		"    name: shop-shared_default\n"
+
+	if err != nil || string(data) != want {
+		t.Errorf("%v\n%s\nwant:\n%s", err, data, want)
+	}
+}

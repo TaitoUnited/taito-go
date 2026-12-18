@@ -341,6 +341,15 @@ func (app *App) runComposeCommand(
 	request compose.Request,
 	options composeOptions,
 ) error {
+	// A service that the git worktrees share runs in the shared stack: a
+	// command for it goes there.
+	if request.Service != "" &&
+		ops.SharedService(config, ops.ComposeService(config, request.Service)) {
+		if shared, ok := ops.SharedConfig(config); ok {
+			config = shared
+		}
+	}
+
 	target, err := ops.ComposeProject(config)
 
 	if err != nil {
@@ -367,6 +376,18 @@ func (app *App) runComposeCommand(
 
 	if err != nil {
 		return err
+	}
+
+	// The stack that the git worktrees share starts before that of the
+	// worktree, which needs its network and its databases.
+	if request.Service == "" && (request.Action == "start" || request.Action == "restart") {
+		prepare, err := ops.SharedPrepare(config)
+
+		if err != nil {
+			return err
+		}
+
+		commands = append(prepare, commands...)
 	}
 
 	preflights := []ops.ComposePreflight{ops.NewComposePreflight(config, request)}

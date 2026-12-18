@@ -31,6 +31,15 @@ type Generated struct {
 	// Secrets are the top-level secrets that the services refer to, sorted
 	// by name.
 	Secrets []SecretSource
+	// Networks are networks of other Compose projects that services join,
+	// sorted by key.
+	Networks []ExternalNetwork
+}
+
+// ExternalNetwork is a network that exists outside the Compose project:
+// Key is its name in the Compose file, and Name its name in Docker.
+type ExternalNetwork struct {
+	Key, Name string
 }
 
 // Addition is what Taito adds to one service.
@@ -51,6 +60,13 @@ type Addition struct {
 	// a worktree (Shifted). With them the ports of the generated file
 	// replace those of the Compose files, and are Replace and then Ports.
 	Replace []*yaml.Node
+	// Off runs no container of the service: another Compose project runs
+	// it for this one.
+	Off bool
+	// Networks are the networks that the service joins, by key, next to
+	// those of the Compose files. The files merge them: a service that
+	// names no network there needs "default" here to stay on it.
+	Networks []string
 }
 
 // Port publishes the port Target of a container as Published.
@@ -124,6 +140,26 @@ func (generated Generated) YAML(header string) ([]byte, error) {
 			service.Content = append(service.Content, text("ports"), ports)
 		}
 
+		if addition.Off {
+			service.Content = append(service.Content, text("scale"), &yaml.Node{
+				Kind: yaml.ScalarNode, Tag: "!!int", Value: "0",
+			})
+		}
+
+		if len(addition.Networks) > 0 {
+			networks := &yaml.Node{Kind: yaml.MappingNode}
+
+			for _, key := range addition.Networks {
+				networks.Content = append(
+					networks.Content,
+					text(key),
+					&yaml.Node{Kind: yaml.MappingNode},
+				)
+			}
+
+			service.Content = append(service.Content, text("networks"), networks)
+		}
+
 		if len(addition.Environment)+len(addition.SecretEnvironment) > 0 {
 			environment := &yaml.Node{Kind: yaml.MappingNode}
 
@@ -183,6 +219,22 @@ func (generated Generated) YAML(header string) ([]byte, error) {
 		}
 
 		document.Content = append(document.Content, text("secrets"), secrets)
+	}
+
+	if len(generated.Networks) > 0 {
+		networks := &yaml.Node{Kind: yaml.MappingNode}
+
+		for _, network := range generated.Networks {
+			networks.Content = append(networks.Content, text(network.Key), &yaml.Node{
+				Kind: yaml.MappingNode,
+				Content: []*yaml.Node{
+					text("external"), {Kind: yaml.ScalarNode, Tag: "!!bool", Value: "true"},
+					text("name"), text(network.Name),
+				},
+			})
+		}
+
+		document.Content = append(document.Content, text("networks"), networks)
 	}
 
 	var out strings.Builder

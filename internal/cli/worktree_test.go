@@ -480,3 +480,272 @@ func TestComposeListAndPrune(t *testing.T) {
 		t.Errorf("registry after the named prune: %+v", entries)
 	}
 }
+
+// sharedProject is worktreeProject with the database server shared by the
+// worktrees.
+func sharedProject(t *testing.T, names ...string) string {
+	t.Helper()
+
+	parent := worktreeProject(t, names...)
+
+	for _, name := range append([]string{"main"}, names...) {
+		config := strings.Replace(worktreeConfig, "  projectName: shop\n",
+			"  projectName: shop\n  worktrees: { shared: [db] }\n", 1)
+
+		if err := os.WriteFile(
+			filepath.Join(parent, name, "taito.yaml"),
+			[]byte(config),
+			0o644,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	return parent
+}
+
+// With compose.worktrees.shared the worktrees run one database server,
+// each with a database of its own on it.
+func TestWorktreeSharedServer(t *testing.T) {
+	parent := sharedProject(t, "fix-login", "other")
+	directory := filepath.Join(parent, "fix-login")
+
+	got := runIn(t, directory, "", nil, "compose", "start", "--detach")
+
+	if got.err != nil {
+		t.Fatal(got.err, got.stderr)
+	}
+
+	calls := got.runner.Text()
+	shared := "docker compose --project-name shop-shared -f " + directory + "/compose.yaml -f " +
+		directory + "/.taito/tmp/rendered/compose-local-shared.yaml "
+
+	for _, want := range []string{
+		shared + "up --detach --wait -- db",
+		shared + "exec --index 1 -T -- db sh -c",
+		"select 1 from pg_database where datname = ", "shop_fix_login",
+		"createdb -h 127.0.0.1 -U \"${POSTGRES_USER:-postgres}\" -O ",
+		"docker compose --project-name shop-fix-login -f " + directory + "/compose.yaml -f " +
+			directory + "/.taito/tmp/rendered/compose-local.yaml up --detach",
+	} {
+		if !strings.Contains(calls, want) {
+			t.Errorf("no %q in the calls:\n%s", want, calls)
+		}
+	}
+
+	if strings.Index(calls, "up --detach --wait") > strings.Index(calls, "exec --index") ||
+		strings.Index(
+			calls,
+			"exec --index",
+		) > strings.Index(
+			calls,
+			"compose-local.yaml up --detach",
+		) {
+		t.Errorf("the shared stack does not start first:\n%s", calls)
+	}
+
+	// The shared stack is instance 2: the worktree took 1.
+	var own, stack string
+
+	for _, call := range got.runner.Calls {
+		for _, file := range call.Files {
+			if strings.HasSuffix(file.Path, "-shared.yaml") {
+				stack = string(file.Data)
+			} else {
+				own = string(file.Data)
+			}
+		}
+	}
+
+	if !strings.Contains(stack, "ports: !override\n      - \"127.0.0.1:5633:5432\"\n") ||
+		strings.Contains(stack, "scale") || strings.Contains(stack, "networks") {
+		t.Errorf("the file of the shared stack:\n%s", stack)
+	}
+
+	for _, want := range []string{
+		"  db:\n    scale: 0\n",
+		"  web:\n    ports: !override\n      - \"3100:3000\"\n    networks:\n      default: {}\n" +
+			"      taito-shared: {}\n",
+		"networks:\n  taito-shared:\n    external: true\n    name: shop-shared_default\n",
+	} {
+		if !strings.Contains(own, want) {
+			t.Errorf("no %q in the file of the worktree:\n%s", want, own)
+		}
+	}
+
+	// The database commands reach the database of the worktree on the
+	// shared server, and a database that is not on it keeps its own port.
+	for database, want := range map[string]string{
+		"app":     "psql -h 127.0.0.1 -p 5633 -d shop_fix_login",
+		"reports": "psql -h 127.0.0.1 -p 6100 -d reports",
+	} {
+		connect := runIn(t, directory, "", nil, "database", "connect", database, "--plan")
+
+		if connect.err != nil || !strings.Contains(connect.stdout, want) {
+			t.Errorf("%s: %s, %v", database, connect.stdout, connect.err)
+		}
+	}
+
+	explain := runIn(t, directory, "", nil, "config", "explain")
+
+	for _, want := range []string{
+		"TAITO_DATABASE_APP_NAME = shop_fix_login", "TAITO_PORT_DB = 5633", "TAITO_PORT_WEB = 3100",
+		"shop-shared (instance 2) runs db for every worktree",
+		"app → shop_fix_login on db",
+		"db: runs in the stack that the git worktrees share",
+	} {
+		if !strings.Contains(explain.stdout, want) {
+			t.Errorf("no %q in config explain:\n%s", want, explain.stdout)
+		}
+	}
+
+	// A command for the shared service goes to the shared stack.
+	logs := runIn(t, directory, "", nil, "compose", "logs", "db", "--plan")
+
+	if logs.err != nil || !strings.Contains(logs.stdout, "--project-name shop-shared ") {
+		t.Errorf("logs of the shared service: %s, %v", logs.stdout, logs.err)
+	}
+
+	web := runIn(t, directory, "", nil, "compose", "logs", "web", "--plan")
+
+	if web.err != nil || !strings.Contains(web.stdout, "--project-name shop-fix-login ") {
+		t.Errorf("logs of a service of the worktree: %s, %v", web.stdout, web.err)
+	}
+
+	// The second worktree uses the same server, with its own database.
+	other := runIn(
+		t,
+		filepath.Join(parent, "other"),
+		"",
+		nil,
+		"database",
+		"connect",
+		"app",
+		"--plan",
+	)
+
+	if other.err != nil ||
+		!strings.Contains(other.stdout, "psql -h 127.0.0.1 -p 5633 -d shop_other") {
+		t.Errorf("the second worktree: %s, %v", other.stdout, other.err)
+	}
+
+	// The main checkout keeps its own server and database.
+	main := runIn(t, filepath.Join(parent, "main"), "", nil, "compose", "start", "--plan")
+
+	if main.err != nil || strings.Contains(main.stdout, "shared") ||
+		!strings.Contains(main.stdout, "docker compose --project-name shop up") {
+		t.Errorf("the main checkout: %s, %v", main.stdout, main.err)
+	}
+}
+
+func TestWorktreeSharedServerErrors(t *testing.T) {
+	parent := sharedProject(t, "fix-login")
+	directory := filepath.Join(parent, "fix-login")
+	path := filepath.Join(directory, "taito.yaml")
+	config, _ := os.ReadFile(path)
+
+	write := func(old, replacement string) {
+		t.Helper()
+
+		if !strings.Contains(string(config), old) {
+			t.Fatalf("no %q in the configuration", old)
+		}
+
+		changed := strings.Replace(string(config), old, replacement, 1)
+
+		if err := os.WriteFile(path, []byte(changed), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write("shared: [db]", "shared: [cache]")
+
+	got := runIn(t, directory, "", nil, "compose", "start", "--plan")
+
+	if got.err == nil || !strings.Contains(got.err.Error(),
+		`compose.worktrees.shared names "cache", which is not a service of the Compose files: `+
+			"their services are db, web") {
+		t.Errorf("an unknown service: %v", got.err)
+	}
+
+	write("    dialect: postgres\n    name: shop\n", "    dialect: mysql\n    name: shop\n")
+
+	got = runIn(t, directory, "", nil, "compose", "start", "--plan")
+
+	if got.err == nil ||
+		!strings.Contains(got.err.Error(), "needs PostgreSQL; remove db from shared") {
+		t.Errorf("a MySQL server: %v", got.err)
+	}
+}
+
+func TestComposeListAndPruneShared(t *testing.T) {
+	parent := sharedProject(t, "fix-login", "kept")
+	main := filepath.Join(parent, "main")
+	common := filepath.Join(main, ".git")
+
+	for _, name := range []string{"fix-login", "kept"} {
+		if got := runIn(
+			t,
+			filepath.Join(parent, name),
+			"",
+			nil,
+			"compose",
+			"status",
+			"--plan",
+		); got.err != nil {
+			t.Fatal(got.err)
+		}
+	}
+
+	list := runIn(t, main, "", nil, "compose", "list")
+
+	for _, want := range []string{"shared (by every worktree)", "shop-shared", "shop_fix_login", "shop_kept"} {
+		if !strings.Contains(list.stdout, want) {
+			t.Errorf("no %q in the list:\n%s", want, list.stdout)
+		}
+	}
+
+	if names := runIn(t, main, "", nil, "-w", "shared", "links"); names.err == nil ||
+		!strings.Contains(names.err.Error(), "its worktrees are fix-login, kept, main") {
+		t.Errorf("--worktree shared: %v", names.err)
+	}
+
+	if err := os.RemoveAll(filepath.Join(parent, "fix-login")); err != nil {
+		t.Fatal(err)
+	}
+
+	// With another worktree left, prune drops the database and keeps the
+	// server.
+	pruned := runIn(t, main, "", nil, "compose", "prune", "--yes")
+	calls := pruned.runner.Text()
+
+	for _, want := range []string{
+		"--project-name shop-fix-login down --volumes",
+		"docker compose --project-name shop-shared start",
+		"--project-name shop-shared exec -T db sh -c",
+		"dropdb --if-exists --force -h 127.0.0.1 -U \"${POSTGRES_USER:-postgres}\" ", "shop_fix_login",
+	} {
+		if !strings.Contains(calls, want) {
+			t.Errorf("no %q in the calls of prune:\n%s", want, calls)
+		}
+	}
+
+	if pruned.err != nil || strings.Contains(calls, "shop-shared down") ||
+		strings.Contains(calls, "shop_kept") {
+		t.Errorf("prune: %v\n%s", pruned.err, calls)
+	}
+
+	// The shared stack goes with the last worktree, and its number is free.
+	last := runIn(t, main, "", nil, "-w", "kept", "compose", "prune", "--yes")
+	calls = last.runner.Text()
+
+	if last.err != nil || !strings.Contains(calls, "--project-name shop-kept down --volumes") ||
+		!strings.Contains(calls, "--project-name shop-shared down --volumes") ||
+		strings.Contains(calls, "dropdb") {
+		t.Errorf("prune of the last worktree: %v\n%s", last.err, calls)
+	}
+
+	if entries, _ := worktree.Entries(common); len(entries) != 0 {
+		t.Errorf("registry after the last prune: %+v", entries)
+	}
+}

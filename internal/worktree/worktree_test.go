@@ -185,3 +185,63 @@ func TestName(t *testing.T) {
 		t.Error("a worktree got the name of the main checkout")
 	}
 }
+
+// The stack that the worktrees share has a number like a worktree, the
+// name shared and no directory.
+func TestRegisterShared(t *testing.T) {
+	parent := worktreetest.Repository(t, "a", "shared")
+	common := filepath.Join(parent, "main", ".git")
+
+	first, _ := worktree.Detect(filepath.Join(parent, "a"))
+	entry, _ := worktree.Register(first)
+
+	shared, err := worktree.RegisterShared(common)
+
+	if err != nil || shared.Instance != 2 || !shared.Shared || shared.Name != worktree.SharedName ||
+		!shared.Exists() {
+		t.Fatalf("%+v, %v", shared, err)
+	}
+
+	if again, _ := worktree.RegisterShared(common); again.Instance != shared.Instance {
+		t.Errorf("the number changed: %+v", again)
+	}
+
+	// A worktree whose directory is named shared gets another name.
+	named, _ := worktree.Detect(filepath.Join(parent, "shared"))
+
+	if other, err := worktree.Register(named); err != nil || other.Name == worktree.SharedName ||
+		other.Instance != 3 {
+		t.Errorf("%+v, %v", other, err)
+	}
+
+	database := worktree.Database{Project: "shop-shared", Service: "db", Name: "shop_a"}
+
+	for range 2 {
+		if err := worktree.AddDatabases(
+			common,
+			entry.Path,
+			[]worktree.Database{database},
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := worktree.SetShared(common, "shop-shared"); err != nil {
+		t.Fatal(err)
+	}
+
+	entries, _ := worktree.Entries(common)
+
+	if len(entries) != 3 || len(entries[0].Databases) != 1 || entries[0].Databases[0] != database ||
+		len(entries[1].Projects) != 1 || entries[1].Projects[0] != "shop-shared" {
+		t.Errorf("entries %+v", entries)
+	}
+
+	if err := worktree.ForgetShared(common); err != nil {
+		t.Fatal(err)
+	}
+
+	if entries, _ := worktree.Entries(common); len(entries) != 2 {
+		t.Errorf("entries after ForgetShared: %+v", entries)
+	}
+}

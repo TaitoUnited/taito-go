@@ -157,10 +157,45 @@ func (app *App) applyWorktree(
 	tree worktree.Tree,
 	entry worktree.Entry,
 ) (project.Effective, error) {
-	config, err := ops.ApplyWorktree(config, tree, entry)
+	var (
+		shared worktree.Entry
+		err    error
+	)
+
+	// The stack of compose.worktrees.shared has a number of its own, in
+	// the registry of the repository.
+	if len(config.Compose.SharedServices()) > 0 && tree.Common != "" && entry.Path == tree.Root {
+		if shared, err = worktree.RegisterShared(tree.Common); err != nil {
+			return config, fmt.Errorf("number the stack that the git worktrees share: %w", err)
+		}
+	}
+
+	config, err = ops.ApplyWorktree(config, tree, entry, shared)
 
 	if err != nil || config.Worktree == nil {
 		return config, err
+	}
+
+	// The cleanup drops the databases of the worktree on the shared
+	// servers, and removes the shared stack with the last worktree.
+	if stack := config.Worktree.Shared; stack != nil {
+		if !slices.Contains(shared.Projects, stack.Project) {
+			if err := worktree.SetShared(tree.Common, stack.Project); err != nil {
+				return config, err
+			}
+		}
+
+		databases := make([]worktree.Database, 0, len(stack.Databases))
+
+		for _, database := range stack.Databases {
+			databases = append(databases, worktree.Database{
+				Project: stack.Project, Service: database.Service, Name: database.Name,
+			})
+		}
+
+		if err := worktree.AddDatabases(tree.Common, tree.Root, databases); err != nil {
+			return config, err
+		}
 	}
 
 	// The cleanup finds the stack by its name after the worktree is gone.

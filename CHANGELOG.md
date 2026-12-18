@@ -8,7 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/). The Go versi
 
 ### Local development
 
-- **A local stack for each git worktree.** In a linked git worktree the `compose` and `database` commands of `local` use a Compose project name, published ports, local database ports and local links of the worktree, so the stacks of several worktrees run at the same time and each has its own database and migrations. The main checkout is not changed. `--worktree NAME` (`-w`) and `TAITO_WORKTREE` run a command in another worktree, `taito-go compose list` shows the stacks, and `taito-go compose prune` removes those of worktrees that are gone. `compose.worktrees` sets the distance between the ports or turns it off. It needs Docker Compose 2.24. See [Work in several git worktrees](https://taitounited.github.io/taito-go/guides/local-development/worktrees/).
+- **A local stack for each git worktree.** In a linked git worktree the `compose` and `database` commands of `local` use a Compose project name, published ports, local database ports and local links of the worktree, so the stacks of several worktrees run at the same time and each has its own database and migrations. The main checkout is not changed. `--worktree NAME` (`-w`) and `TAITO_WORKTREE` run a command in another worktree, `taito-go compose list` shows the stacks, and `taito-go compose prune` removes those of worktrees that are gone. `compose.worktrees` sets the distance between the ports or turns it off, and `compose.worktrees.shared` runs one PostgreSQL server for all worktrees, with a database for each on it. It needs Docker Compose 2.24. See [Work in several git worktrees](https://taitounited.github.io/taito-go/guides/local-development/worktrees/).
 
 ## 1.0.0-preview.5
 

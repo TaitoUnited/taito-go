@@ -130,6 +130,7 @@ func ComposeGenerated(config project.Effective) (*ComposeAdditions, error) {
 		)
 	}
 
+	name := "compose-" + config.Environment
 	sources := []string{"compose.services of " + project.ConfigName}
 	reason := "compose.services of " + project.ConfigName
 
@@ -140,7 +141,9 @@ func ComposeGenerated(config project.Effective) (*ComposeAdditions, error) {
 			return nil, err
 		}
 
-		for _, service := range slices.Sorted(maps.Keys(ports)) {
+		// addition returns the addition of a service, which it adds when
+		// the service has none.
+		addition := func(service string) *compose.Addition {
 			index := slices.IndexFunc(generated.Services, func(addition compose.Addition) bool {
 				return addition.Service == service
 			})
@@ -150,7 +153,15 @@ func ComposeGenerated(config project.Effective) (*ComposeAdditions, error) {
 				index = len(generated.Services) - 1
 			}
 
-			generated.Services[index].Replace = ports[service].Entries
+			return &generated.Services[index]
+		}
+
+		for _, service := range slices.Sorted(maps.Keys(ports)) {
+			addition(service).Replace = ports[service].Entries
+		}
+
+		if err := shareServices(config, read, &generated, addition); err != nil {
+			return nil, err
 		}
 
 		slices.SortFunc(generated.Services, func(a, b compose.Addition) int {
@@ -163,6 +174,13 @@ func ComposeGenerated(config project.Effective) (*ComposeAdditions, error) {
 
 		worktree := fmt.Sprintf("the git worktree %s (instance %d)",
 			config.Worktree.Name, config.Worktree.Instance)
+
+		if config.Worktree.Stack {
+			worktree = fmt.Sprintf("the stack that the git worktrees share (instance %d)",
+				config.Worktree.Instance)
+			name += "-" + config.Worktree.Name
+		}
+
 		reason, sources = reason+" and the ports of "+worktree, append(sources, worktree)
 
 		if !services {
@@ -187,7 +205,7 @@ func ComposeGenerated(config project.Effective) (*ComposeAdditions, error) {
 			Path: filepath.Join(
 				config.Directory,
 				filepath.FromSlash(project.RenderedDirectory),
-				"compose-"+config.Environment+".yaml",
+				name+".yaml",
 			),
 			Data:    data,
 			Sources: sources,
@@ -196,6 +214,58 @@ func ComposeGenerated(config project.Effective) (*ComposeAdditions, error) {
 		},
 		SecretRefs: refs,
 	}, nil
+}
+
+// shareServices changes the generated file of a worktree for the stack
+// that it shares with the other worktrees: the worktree runs no container
+// of a shared service, and its other services join the network of the
+// shared stack, where the shared services answer by their names.
+func shareServices(
+	config project.Effective,
+	read []compose.File,
+	generated *compose.Generated,
+	addition func(service string) *compose.Addition,
+) error {
+	shared := config.Worktree.Shared
+
+	if shared == nil || config.Worktree.Stack {
+		return nil
+	}
+
+	networks, err := compose.ServiceNetworks(read)
+
+	if err != nil {
+		return err
+	}
+
+	for _, service := range shared.Services {
+		if _, found := networks[service]; !found {
+			return fmt.Errorf(
+				"compose.worktrees.shared names %q, which is not a service of the Compose files: "+
+					"their services are %s",
+				service, strings.Join(slices.Sorted(maps.Keys(networks)), ", "),
+			)
+		}
+	}
+
+	for _, service := range slices.Sorted(maps.Keys(networks)) {
+		switch network := networks[service]; {
+		case slices.Contains(shared.Services, service):
+			// The ports are those of the shared stack.
+			own := addition(service)
+			own.Off, own.Replace, own.Ports = true, nil, nil
+		case network.Mode:
+			// A service with network_mode joins no network.
+		case network.Named:
+			addition(service).Networks = []string{sharedNetworkKey}
+		default:
+			addition(service).Networks = []string{"default", sharedNetworkKey}
+		}
+	}
+
+	generated.Networks = []compose.ExternalNetwork{{Key: sharedNetworkKey, Name: shared.Network}}
+
+	return nil
 }
 
 // composeFiles returns the Compose files of the project by name, relative
@@ -471,6 +541,15 @@ func ComposeServiceNotes(additions *ComposeAdditions) []string {
 	for _, addition := range additions.Generated.Services {
 		var parts []string
 
+		if addition.Off {
+			notes = append(
+				notes,
+				addition.Service+": runs in the stack that the git worktrees share",
+			)
+
+			continue
+		}
+
 		for _, port := range addition.Replace {
 			if text, err := yaml.Marshal(port); err == nil {
 				parts = append(parts, "port "+strings.Join(strings.Fields(
@@ -500,6 +579,11 @@ func ComposeServiceNotes(additions *ComposeAdditions) []string {
 					parts = append(parts, "secret ref "+name+" → "+alias)
 				}
 			}
+		}
+
+		// A service that only joins the network of the shared stack.
+		if len(parts) == 0 {
+			continue
 		}
 
 		notes = append(notes, cmp.Or(addition.Service, "?")+": "+strings.Join(parts, "; "))

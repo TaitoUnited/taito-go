@@ -164,6 +164,65 @@ git worktree remove ../shop-fix-login
 An agent that creates worktrees should run these two commands when it is
 done with one.
 
+## Share one database server
+
+By default every worktree runs its own database container. To run one
+PostgreSQL server for all worktrees instead, which takes less memory and
+starts faster, name its Compose service under `shared`:
+
+```yaml title="taito.yaml"
+compose:
+  worktrees:
+    shared: [db]
+```
+
+`taito-go compose start` in a worktree then starts the server once, in a
+Compose project of its own (`shop-shared`), and creates a database for the
+worktree on it, named after the database and the worktree:
+
+```text
+Worktree shop-fix-login (instance 1)
+ Container shop-shared-db-1  Healthy
+ Container shop-fix-login-web-1  Started
+```
+
+| What                 | In the main checkout | In the worktree `fix-login`        |
+| -------------------- | -------------------- | ---------------------------------- |
+| Database server      | `shop-db-1`          | `shop-shared-db-1`, for all        |
+| Database name        | `shop`               | `shop_fix_login`                   |
+| Migrations and data  | Its own              | Its own: a database per worktree   |
+| Host name in the app | `db`                 | `db`: the shared server answers it |
+
+The worktree starts no `db` container of its own. Its other services reach
+the shared server by the same service name, and the database commands of the
+worktree reach its database. `taito-go compose logs db` and the other commands
+for the service work on the shared server from every worktree.
+
+The application must read the database name from Taito, since it differs in
+each worktree:
+
+```yaml title="compose.yaml" {5}
+services:
+  web:
+    environment:
+      DATABASE_HOST: db
+      DATABASE_NAME: ${TAITO_DATABASE_APP_NAME:-shop}
+```
+
+`compose prune` drops the database of a worktree with its stack, and removes
+the shared server with the last worktree. `compose list` shows the shared
+stack and the database of each worktree.
+
+<Aside type="note">
+  The shared server runs from the Compose files of the worktree that started it.
+  Roles, extensions and the server version are the same for every worktree: a
+  branch that changes the database image, or whose migrations create roles, runs
+  better with its own server, which is the default.
+</Aside>
+
+A service that is not a database, such as a mail catcher, can be shared in
+the same way. Every worktree then uses the same one.
+
 ## Change the settings
 
 ```yaml title="taito.yaml"
@@ -185,6 +244,9 @@ clone a number by hand with `TAITO_INSTANCE=1` in its terminal.
   a worktree. Test those in the main checkout.
 - **`extends` and `include`.** Taito reads the ports of the Compose files
   of `compose.files`, not of the files that they pull in.
+- **A shared server is for PostgreSQL.** Taito creates a database for each
+  worktree only on a PostgreSQL server of the official image or one built on
+  it. The main checkout always keeps its own server.
 - **Fixed image names.** Two worktrees that build an image with the same
   `image:` name overwrite each other's image. Leave `image:` out of services
   with `build:`, or read `${TAITO_COMPOSE_PROJECT}` in the name.
@@ -198,6 +260,9 @@ clone a number by hand with `TAITO_INSTANCE=1` in its terminal.
 - **`Bind for 0.0.0.0:3100 failed: port is already allocated`** Another
   program uses the port of the worktree. Stop it, or change
   `compose.worktrees.portStep`.
+- **The application of a worktree uses the database of another.** With a
+  shared server, the Compose file must pass
+  `${TAITO_DATABASE_<DATABASE>_NAME}` to the application, not a fixed name.
 - **`the repository has no git worktree named "NAME"`** The message lists the
   names that `--worktree` takes.
 

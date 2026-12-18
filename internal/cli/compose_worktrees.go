@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
@@ -35,6 +36,13 @@ type worktreeStack struct {
 	// answer.
 	Status  string `json:"status,omitempty"`
 	Current bool   `json:"current"`
+	// Shared marks the stack of compose.worktrees.shared, which every
+	// worktree uses and which has no directory.
+	Shared bool `json:"shared,omitempty"`
+	// Databases are the databases of the worktree on shared servers.
+	Databases []string `json:"databases,omitempty"`
+
+	databases []worktree.Database
 }
 
 // worktreeStacks returns the stacks of the repository that the project of
@@ -82,11 +90,18 @@ func (app *App) worktreeStacks(
 	step := config.Compose.PortStep()
 
 	for _, entry := range entries {
-		stacks = append(stacks, worktreeStack{
+		stack := worktreeStack{
 			Name: entry.Name, Instance: entry.Instance, Path: entry.Path, Projects: entry.Projects,
 			PortOffset: entry.Instance * step, Exists: entry.Exists(),
-			Current: tree.Linked && entry.Path == tree.Root,
-		})
+			Current: tree.Linked && entry.Path == tree.Root && !entry.Shared,
+			Shared:  entry.Shared, databases: entry.Databases,
+		}
+
+		for _, database := range entry.Databases {
+			stack.Databases = append(stack.Databases, database.Name)
+		}
+
+		stacks = append(stacks, stack)
 	}
 
 	// One call tells what runs; without Docker the list still shows.
@@ -152,7 +167,15 @@ func (app *App) composeListCommand() *cobra.Command {
 						"Directory",
 					},
 				}
-				gone := 0
+				gone, databases := 0, false
+
+				for _, stack := range stacks {
+					databases = databases || len(stack.Databases) > 0
+				}
+
+				if databases {
+					table.Header = slices.Insert(table.Header, 4, "Databases")
+				}
 
 				for _, stack := range stacks {
 					name, status := stack.Name, stack.Status
@@ -161,15 +184,25 @@ func (app *App) composeListCommand() *cobra.Command {
 						name += " (here)"
 					}
 
+					if stack.Shared {
+						name += " (by every worktree)"
+					}
+
 					if !stack.Exists {
 						status = strings.TrimSpace("gone " + status)
 						gone++
 					}
 
-					table.Row(
-						name, strconv.Itoa(stack.Instance), "+"+strconv.Itoa(stack.PortOffset),
+					row := []string{
+						name, strconv.Itoa(stack.Instance), "+" + strconv.Itoa(stack.PortOffset),
 						strings.Join(stack.Projects, ", "), status, stack.Path,
-					)
+					}
+
+					if databases {
+						row = slices.Insert(row, 4, strings.Join(stack.Databases, ", "))
+					}
+
+					table.Row(row...)
 				}
 
 				blocks := []ui.Block{&table}
@@ -243,8 +276,20 @@ func (app *App) composePruneCommand() *cobra.Command {
 			// A worktree that exists is removed only when it is named.
 			named := app.worktree != "" && tree.Linked
 
+			// The shared stack goes with the last worktree.
+			shared := slices.DeleteFunc(slices.Clone(stacks), func(stack worktreeStack) bool {
+				return !stack.Shared
+			})
+			worktrees := 0
+
+			for _, stack := range stacks {
+				if stack.Instance > 0 && !stack.Shared {
+					worktrees++
+				}
+			}
+
 			stacks = slices.DeleteFunc(stacks, func(stack worktreeStack) bool {
-				if stack.Instance == 0 {
+				if stack.Instance == 0 || stack.Shared {
 					return true
 				}
 
@@ -269,14 +314,51 @@ func (app *App) composePruneCommand() *cobra.Command {
 				names    []string
 			)
 
+			down := func(name string) process.Command {
+				return process.New(
+					config.Directory, "docker", "compose", "--project-name", name,
+					"down", "--volumes", "--remove-orphans", "--rmi", "local",
+				)
+			}
+			last := len(stacks) > 0 && len(stacks) == worktrees
+
+			// started are the shared projects whose containers run.
+			var started []string
+
 			for _, stack := range stacks {
 				names = append(names, stack.Name)
 
 				for _, name := range stack.Projects {
-					commands = append(commands, process.New(
-						config.Directory, "docker", "compose", "--project-name", name,
-						"down", "--volumes", "--remove-orphans", "--rmi", "local",
+					commands = append(commands, down(name))
+				}
+
+				// The shared servers go with their databases.
+				for _, database := range stack.databases {
+					if last {
+						continue
+					}
+
+					if !slices.Contains(started, database.Project) {
+						started = append(started, database.Project)
+						commands = append(
+							commands,
+							ops.SharedStartCommand(config.Directory, database.Project),
+						)
+					}
+
+					commands = append(commands, ops.SharedDropCommand(
+						config.Directory, database.Project, database.Service, database.Name,
 					))
+				}
+			}
+
+			if !last {
+				shared = nil
+			}
+
+			for _, stack := range shared {
+				for _, name := range stack.Projects {
+					commands = append(commands, down(name))
 				}
 			}
 
@@ -307,6 +389,12 @@ func (app *App) composePruneCommand() *cobra.Command {
 
 			for _, stack := range stacks {
 				if err := worktree.Forget(tree.Common, stack.Path); err != nil {
+					return err
+				}
+			}
+
+			if len(shared) > 0 {
+				if err := worktree.ForgetShared(tree.Common); err != nil {
 					return err
 				}
 			}

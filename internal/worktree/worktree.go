@@ -183,10 +183,32 @@ type Entry struct {
 	// Projects are the Compose project names of the stacks that were
 	// started in the worktree, for the cleanup after it is gone.
 	Projects []string `json:"projects,omitempty"`
+	// Databases are the databases that the worktree got on shared servers,
+	// for the cleanup.
+	Databases []Database `json:"databases,omitempty"`
+	// Shared marks the entry of the stack that the worktrees share, which
+	// has a number for its ports, the name SharedName and no directory.
+	Shared bool `json:"shared,omitempty"`
 }
+
+// Database is a database of a worktree on a shared server: the Compose
+// project and service of the server, and the name of the database.
+type Database struct {
+	Project string `json:"project"`
+	Service string `json:"service"`
+	Name    string `json:"name"`
+}
+
+// SharedName is the name of the stack that the worktrees share. No
+// worktree gets it.
+const SharedName = "shared"
 
 // Exists tells whether the worktree of the entry is still there.
 func (entry Entry) Exists() bool {
+	if entry.Shared {
+		return true
+	}
+
 	_, err := os.Lstat(filepath.Join(entry.Path, ".git"))
 
 	return err == nil
@@ -336,9 +358,10 @@ func Register(tree Tree) (Entry, error) {
 		}
 
 		entry.Name = Name(tree.Root, func(name string) bool {
-			return name == MainName || slices.ContainsFunc(data.Entries, func(other Entry) bool {
-				return other.Name == name
-			})
+			return name == MainName || name == SharedName ||
+				slices.ContainsFunc(data.Entries, func(other Entry) bool {
+					return other.Name == name
+				})
 		})
 		data.Entries = append(data.Entries, entry)
 
@@ -348,7 +371,101 @@ func Register(tree Tree) (Entry, error) {
 	return entry, err
 }
 
+// RegisterShared returns the entry of the stack that the worktrees share,
+// and gives it the lowest free instance number when it has none.
+func RegisterShared(common string) (Entry, error) {
+	shared := func(entry Entry) bool { return entry.Shared }
+
+	if data, err := read(common); err == nil {
+		if index := slices.IndexFunc(data.Entries, shared); index >= 0 {
+			return data.Entries[index], nil
+		}
+	}
+
+	var entry Entry
+
+	err := update(common, func(data *registry) error {
+		if index := slices.IndexFunc(data.Entries, shared); index >= 0 {
+			entry = data.Entries[index]
+
+			return nil
+		}
+
+		entry = Entry{Instance: 1, Name: SharedName, Shared: true}
+
+		for slices.ContainsFunc(data.Entries, func(other Entry) bool {
+			return other.Instance == entry.Instance
+		}) {
+			entry.Instance++
+		}
+
+		data.Entries = append(data.Entries, entry)
+
+		return nil
+	})
+
+	return entry, err
+}
+
+// SetShared records the Compose project name of the shared stack.
+func SetShared(common, name string) error {
+	return update(common, func(data *registry) error {
+		for index, entry := range data.Entries {
+			if entry.Shared && !slices.Contains(entry.Projects, name) {
+				data.Entries[index].Projects = append(data.Entries[index].Projects, name)
+			}
+		}
+
+		return nil
+	})
+}
+
+// ForgetShared removes the entry of the shared stack.
+func ForgetShared(common string) error {
+	return update(common, func(data *registry) error {
+		data.Entries = slices.DeleteFunc(
+			data.Entries,
+			func(entry Entry) bool { return entry.Shared },
+		)
+
+		return nil
+	})
+}
+
+// AddDatabases records databases that the worktree at root got on shared
+// servers.
+func AddDatabases(common, root string, databases []Database) error {
+	missing := func(data registry) []Database {
+		index := data.find(root)
+
+		if index < 0 {
+			return nil
+		}
+
+		return slices.DeleteFunc(slices.Clone(databases), func(database Database) bool {
+			return slices.Contains(data.Entries[index].Databases, database)
+		})
+	}
+
+	if data, err := read(common); err == nil && len(missing(data)) == 0 {
+		return nil
+	}
+
+	return update(common, func(data *registry) error {
+		if added := missing(*data); len(added) > 0 {
+			index := data.find(root)
+			data.Entries[index].Databases = append(data.Entries[index].Databases, added...)
+		}
+
+		return nil
+	})
+}
+
 func (data registry) find(root string) int {
+	if root == "" {
+		return -1
+	}
+
 	return slices.IndexFunc(data.Entries, func(entry Entry) bool { return entry.Path == root })
 }
 

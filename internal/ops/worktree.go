@@ -2,17 +2,21 @@ package ops
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"maps"
 	"net"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/TaitoUnited/taito-go/internal/compose"
+	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/worktree"
 )
@@ -29,48 +33,177 @@ func WorktreeApplies(config project.Effective) bool {
 		config.Compose.Host == "" && config.Compose.WorktreesEnabled()
 }
 
+// sharedNetworkKey is the name of the network of the shared stack in the
+// generated Compose file of a worktree.
+const sharedNetworkKey = "taito-shared"
+
 // ApplyWorktree returns config as the linked worktree entry of tree runs
 // it: with a Compose project name of its own, and with the published
 // ports, the ports of the local databases and the local links moved by the
 // number of the worktree times compose.worktrees.portStep. The Compose
 // files are not changed: ComposeGenerated replaces their ports.
+//
+// shared is the entry of the stack of compose.worktrees.shared, or the
+// zero entry without one. The databases of its servers get the port of
+// that stack, and a name of the worktree.
 func ApplyWorktree(
 	config project.Effective,
 	tree worktree.Tree,
-	entry worktree.Entry,
+	entry, shared worktree.Entry,
 ) (project.Effective, error) {
 	if !WorktreeApplies(config) || !tree.Linked || entry.Instance < 1 {
 		return config, nil
 	}
 
-	offset := entry.Instance * config.Compose.PortStep()
+	base := config
+	step := config.Compose.PortStep()
 	stack := *config.Compose
 	stack.ProjectName = WorktreeProject(config, tree, entry.Name)
 	config.Worktree = &project.Worktree{
 		Instance: entry.Instance, Name: entry.Name, Root: tree.Root, Common: tree.Common,
-		MainProject: config.Compose.ProjectName,
-		Offset:      offset, Ports: map[string]int{},
+		MainProject: config.Compose.ProjectName, Base: &base,
+		Offset: entry.Instance * step, Ports: map[string]int{},
 	}
+
+	if services := config.Compose.SharedServices(); len(services) > 0 && shared.Instance > 0 {
+		name := worktreeBase(config, tree) + "-" + worktree.SharedName
+		config.Worktree.Shared = &project.SharedStack{
+			Project: name, Network: name + "_default",
+			Instance: shared.Instance, Offset: shared.Instance * step,
+			Services: slices.Clone(services),
+		}
+	}
+
 	config.Compose = &stack
 
-	// moved are the ports of this computer that the stack uses in the main
-	// checkout.
-	moved := map[int]bool{}
+	return moveStack(config, entry.Name)
+}
+
+// SharedConfig returns the configuration of the stack that the worktree
+// of config shares with the other worktrees: that of the main checkout,
+// with the taito.yaml of this worktree, a Compose project name of its own
+// and its ports moved like those of a worktree. ok is false for a
+// configuration without such a stack.
+func SharedConfig(config project.Effective) (shared project.Effective, ok bool) {
+	tree := config.Worktree
+
+	if tree == nil || tree.Shared == nil || tree.Base == nil {
+		return config, false
+	}
+
+	shared = *tree.Base
+	stack := *shared.Compose
+	stack.ProjectName = tree.Shared.Project
+	shared.Compose = &stack
+	shared.Worktree = &project.Worktree{
+		Instance: tree.Shared.Instance, Name: worktree.SharedName, Root: tree.Root,
+		Common: tree.Common, MainProject: tree.MainProject, Stack: true,
+		Offset: tree.Shared.Offset, Ports: map[string]int{},
+	}
+
+	shared, err := moveStack(shared, worktree.SharedName)
+
+	return shared, err == nil
+}
+
+// SharedService tells whether the worktree of config leaves the Compose
+// service to the shared stack.
+func SharedService(config project.Effective, service string) bool {
+	return config.Worktree != nil && config.Worktree.Shared != nil &&
+		slices.Contains(config.Worktree.Shared.Services, service)
+}
+
+// moveStack moves the local databases, the published ports and the local
+// links of config by the offset of its worktree, and those of the services
+// of a shared stack by the offset of that stack. name is the name of the
+// worktree, for the messages.
+func moveStack(config project.Effective, name string) (project.Effective, error) {
+	tree := config.Worktree
+	shared := tree.Shared
+	// main are the ports of the main checkout by service, and moved what
+	// is added to each port of this computer that the stack uses there.
+	main := map[string]compose.ServicePorts{}
+	moved := map[int]int{}
+
+	// Without the Compose files by name there are no ports to read:
+	// ComposeGenerated says so when a compose command runs.
+	_, read, filesErr := composeFiles(config, "")
+
+	if filesErr == nil {
+		var err error
+
+		if main, err = shiftedPorts(config, read, 0); err != nil {
+			return config, err
+		}
+	}
+
+	offsetOf := func(service string) int {
+		if shared != nil && slices.Contains(shared.Services, service) {
+			return shared.Offset
+		}
+
+		return tree.Offset
+	}
+
+	for service, published := range main {
+		if published.First > 0 {
+			tree.Ports[service] = published.First + offsetOf(service)
+		}
+
+		for _, port := range published.Published {
+			moved[port] = offsetOf(service)
+		}
+	}
+
 	config.Databases = maps.Clone(config.Databases)
 
-	for name, db := range config.Databases {
+	for _, alias := range slices.Sorted(maps.Keys(config.Databases)) {
+		db := config.Databases[alias]
+
 		if db.Remote() {
 			continue
 		}
 
 		_, port := db.ClientEndpoint()
-		moved[port] = true
+		offset := tree.Offset
+
+		if service := sharedServiceOf(config, alias, db, port, main); service != "" {
+			offset = shared.Offset
+
+			if db.Dialect != "postgres" {
+				return config, fmt.Errorf(
+					"compose.worktrees.shared names %s, the server of the %s database %s: a database "+
+						"for each worktree on a shared server needs PostgreSQL; remove %s from shared",
+					service,
+					db.Dialect,
+					alias,
+					service,
+				)
+			}
+
+			for what, value := range map[string]string{"name": db.Name, "user": db.User} {
+				if !sharedIdentifier.MatchString(value) {
+					return config, fmt.Errorf(
+						"the %s of the database %s, %q, must be of letters, digits, _ and - for a "+
+							"database of its own on the shared server %s",
+						what, alias, value, service,
+					)
+				}
+			}
+
+			db.Name = SharedDatabaseName(db.Name, name)
+			shared.Databases = append(shared.Databases, project.SharedDatabase{
+				Alias: alias, Service: service, Name: db.Name, User: db.User,
+			})
+		}
+
+		moved[port] = offset
 
 		if port+offset > 65535 {
 			return config, fmt.Errorf(
 				"the database %s would get the port %d in the worktree %s, which is above 65535: "+
 					"lower compose.worktrees.portStep, or remove worktrees that are gone with compose prune",
-				name, port+offset, entry.Name,
+				alias, port+offset, name,
 			)
 		}
 
@@ -83,45 +216,169 @@ func ApplyWorktree(
 			db.Port = port + offset
 		}
 
-		config.Databases[name] = db
-	}
-
-	// Without the Compose files by name there are no ports to read:
-	// ComposeGenerated says so when a compose command runs.
-	if _, read, err := composeFiles(config, ""); err == nil {
-		ports, err := worktreePorts(config, read)
-
-		if err != nil {
-			return config, err
-		}
-
-		for service, published := range ports {
-			if published.First > 0 {
-				config.Worktree.Ports[service] = published.First
-			}
-
-			for _, port := range published.Published {
-				moved[port] = true
-			}
-		}
+		config.Databases[alias] = db
 	}
 
 	config.Links = maps.Clone(config.Links)
 
 	for name, link := range config.Links {
-		link.URL = shiftLocalURL(link.URL, offset, moved)
+		link.URL = shiftLocalURL(link.URL, moved)
 		config.Links[name] = link
 	}
 
 	return config, nil
 }
 
-// WorktreeProject returns the Compose project name of the worktree name:
-// that of the main checkout, which is compose.projectName, the name of the
-// project or the directory of the main checkout, and the name of the
-// worktree.
-func WorktreeProject(config project.Effective, tree worktree.Tree, name string) string {
+// sharedIdentifier is a database or user name that the commands of a
+// shared server take without quoting.
+var sharedIdentifier = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]*$`)
+
+// sharedServiceOf returns the shared Compose service that runs the server
+// of the local database alias, or "": the service whose compose.services
+// entry names the database, that is the host of the database, or that
+// publishes its port in the main checkout.
+func sharedServiceOf(
+	config project.Effective,
+	alias string,
+	db project.Database,
+	port int,
+	main map[string]compose.ServicePorts,
+) string {
+	if config.Worktree.Shared == nil || config.Worktree.Stack {
+		return ""
+	}
+
+	for _, service := range config.Worktree.Shared.Services {
+		if config.Compose.Services[service].Database == alias || db.Host == service ||
+			slices.Contains(main[service].Published, port) {
+			return service
+		}
+	}
+
+	return ""
+}
+
+// SharedDatabaseName returns the name of the database of a worktree on a
+// shared server: the name of the database and that of the worktree, in
+// what PostgreSQL takes as a name without quotes, of at most 63 bytes.
+func SharedDatabaseName(database, worktreeName string) string {
+	suffix := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			return r
+		}
+
+		return '_'
+	}, strings.ToLower(worktreeName))
+	name := database + "_" + suffix
+
+	if len(name) > 63 {
+		sum := sha256.Sum256([]byte(name))
+		name = name[:56] + "_" + hex.EncodeToString(sum[:])[:6]
+	}
+
+	return name
+}
+
+// SharedPrepare returns the commands that a worktree runs before its own
+// stack starts: they start the shared stack in the background and create
+// the databases of the worktree on its servers, unless they exist. It
+// returns none for a configuration without a shared stack.
+func SharedPrepare(config project.Effective) ([]process.Command, error) {
+	shared, ok := SharedConfig(config)
+
+	if !ok {
+		return nil, nil
+	}
+
+	target, err := ComposeProject(shared)
+
+	if err != nil {
+		return nil, err
+	}
+
+	variables := ComposeEnvironment(shared)
+	request := compose.Request{
+		Project: target, Action: "background", Services: config.Worktree.Shared.Services,
+		Variables: variables.Shown, Inherited: variables.Inherited,
+	}
+
+	commands, err := request.Plan(false)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for _, database := range config.Worktree.Shared.Databases {
+		request.Action, request.Services = "exec", nil
+		request.Service = database.Service
+		request.Command = []string{"sh", "-c", sharedCreateScript(database)}
+
+		create, err := request.Plan(false)
+
+		if err != nil {
+			return nil, err
+		}
+
+		create[0].Label = "create the database " + database.Name
+		commands = append(commands, create...)
+	}
+
+	return commands, nil
+}
+
+// sharedConnection are the options that the PostgreSQL programs of the
+// server image connect with, inside its container: over TCP, which the
+// server only answers once its first start is over, as the user that the
+// image created.
+const sharedConnection = `-h 127.0.0.1 -U "${POSTGRES_USER:-postgres}"`
+
+// sharedWaitScript waits until the server accepts connections, for a
+// minute at most.
+const sharedWaitScript = "n=0; until pg_isready -q " + sharedConnection + "; do n=$((n+1)); " +
+	`if [ "$n" -gt 120 ]; then echo "the database server did not start" >&2; exit 1; fi; ` +
+	"sleep 0.5; done; "
+
+// SharedStartCommand returns the command that starts the containers of
+// the shared Compose project, which may be stopped, before a database is
+// dropped on one of its servers.
+func SharedStartCommand(directory, sharedProject string) process.Command {
+	return process.New(directory, "docker", "compose", "--project-name", sharedProject, "start")
+}
+
+// sharedCreateScript is the shell script that waits for a shared
+// PostgreSQL server and creates the database of a worktree on it, owned by
+// the user of database connections when the server has that user.
+func sharedCreateScript(database project.SharedDatabase) string {
+	psql := "psql " + sharedConnection + " -d postgres -tAc"
+
+	return sharedWaitScript +
+		`[ "$(` + psql + ` "select 1 from pg_database where datname = '` + database.Name + `'")" = 1 ] && exit 0; ` +
+		`if [ "$(` + psql + ` "select 1 from pg_roles where rolname = '` + database.User + `'")" = 1 ]; ` +
+		"then createdb " + sharedConnection + " -O '" + database.User + "' '" + database.Name + "'; " +
+		"else createdb " + sharedConnection + " '" + database.Name + "'; fi"
+}
+
+// SharedDropCommand returns the command that drops the database name on
+// the server service of the shared Compose project, with its connections.
+func SharedDropCommand(directory, sharedProject, service, name string) process.Command {
+	command := process.New(
+		directory, "docker", "compose", "--project-name", sharedProject, "exec", "-T", service,
+		"sh", "-c", sharedWaitScript+"dropdb --if-exists --force "+sharedConnection+" '"+name+"'",
+	)
+	command.Label = "drop the database " + name
+
+	return command
+}
+
+// worktreeBase returns the Compose project name of the main checkout, as
+// the names of the worktree stacks start with it: compose.projectName, the
+// name of the project or the directory of the main checkout.
+func worktreeBase(config project.Effective, tree worktree.Tree) string {
 	base := config.Compose.ProjectName
+
+	if config.Worktree != nil {
+		base = config.Worktree.MainProject
+	}
 
 	for _, candidate := range []string{config.Name, filepath.Base(tree.Main())} {
 		if base == "" && candidate != "" && candidate != "." {
@@ -129,7 +386,13 @@ func WorktreeProject(config project.Effective, tree worktree.Tree, name string) 
 		}
 	}
 
-	base = cmp.Or(base, "taito")
+	return cmp.Or(base, "taito")
+}
+
+// WorktreeProject returns the Compose project name of the worktree name:
+// that of the main checkout and the name of the worktree.
+func WorktreeProject(config project.Effective, tree worktree.Tree, name string) string {
+	base := worktreeBase(config, tree)
 
 	// A worktree directory is often named after the project.
 	return base + "-" + cmp.Or(strings.TrimPrefix(name, base+"-"), name)
@@ -141,10 +404,20 @@ func worktreePorts(
 	config project.Effective,
 	read []compose.File,
 ) (map[string]compose.ServicePorts, error) {
+	return shiftedPorts(config, read, config.Worktree.Offset)
+}
+
+// shiftedPorts returns the ports of the services of the Compose files
+// read, with offset added to each published port.
+func shiftedPorts(
+	config project.Effective,
+	read []compose.File,
+	offset int,
+) (map[string]compose.ServicePorts, error) {
 	values := config.ProjectValues("")
 	dotEnv := dotEnvValues(config.Directory)
 
-	ports, err := compose.Shifted(read, config.Worktree.Offset, func(name string) (string, bool) {
+	ports, err := compose.Shifted(read, offset, func(name string) (string, bool) {
 		// The ports of the worktree are not read from themselves.
 		if strings.HasPrefix(name, taitoPortPrefix) {
 			return "", false
@@ -197,9 +470,9 @@ func dotEnvValues(directory string) map[string]string {
 	return values
 }
 
-// shiftLocalURL adds offset to the port of a URL of this computer whose
-// port is one of ports. Any other URL is returned as it is.
-func shiftLocalURL(text string, offset int, ports map[int]bool) string {
+// shiftLocalURL moves the port of a URL of this computer by what moved
+// holds for the port. Any other URL is returned as it is.
+func shiftLocalURL(text string, moved map[int]int) string {
 	address, err := url.Parse(text)
 
 	if err != nil || address.Port() == "" {
@@ -214,11 +487,11 @@ func shiftLocalURL(text string, offset int, ports map[int]bool) string {
 
 	port, err := strconv.Atoi(address.Port())
 
-	if err != nil || !ports[port] {
+	if err != nil || moved[port] == 0 {
 		return text
 	}
 
-	address.Host = net.JoinHostPort(host, strconv.Itoa(port+offset))
+	address.Host = net.JoinHostPort(host, strconv.Itoa(port+moved[port]))
 
 	return address.String()
 }
@@ -231,7 +504,9 @@ func WorktreeNames(tree worktree.Tree) []string {
 	entries, _ := worktree.Entries(tree.Common)
 
 	for _, entry := range entries {
-		names = append(names, entry.Name)
+		if !entry.Shared {
+			names = append(names, entry.Name)
+		}
 	}
 
 	for _, root := range worktree.Linked(tree.Common) {

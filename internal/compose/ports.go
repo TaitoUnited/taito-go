@@ -312,3 +312,51 @@ func shiftPublished(
 
 	return moved, first, nil
 }
+
+// ServiceNetwork tells how a service of the Compose files is connected.
+type ServiceNetwork struct {
+	// Mode tells that the service sets network_mode, and joins no network.
+	Mode bool
+	// Named tells that the service names its networks, and is not on the
+	// default network unless it names it.
+	Named bool
+}
+
+// ServiceNetworks returns every service of the Compose files with how it
+// is connected, in the order that Docker Compose merges the files.
+func ServiceNetworks(files []File) (map[string]ServiceNetwork, error) {
+	result := map[string]ServiceNetwork{}
+
+	for _, file := range files {
+		roots, err := Documents(file.Data)
+
+		if err != nil {
+			return nil, fmt.Errorf("read the Compose file %s: %w", file.Name, err)
+		}
+
+		for _, root := range roots {
+			services := child(root, "services")
+
+			if services == nil || services.Kind != yaml.MappingNode {
+				continue
+			}
+
+			for index := 0; index+1 < len(services.Content); index += 2 {
+				name, service := services.Content[index].Value, services.Content[index+1]
+				network := result[name]
+
+				if mode := child(service, "network_mode"); mode != nil {
+					network.Mode = mode.Tag != resetTag
+				}
+
+				if networks := child(service, "networks"); networks != nil {
+					network.Named = networks.Tag != resetTag && len(networks.Content) > 0
+				}
+
+				result[name] = network
+			}
+		}
+	}
+
+	return result, nil
+}

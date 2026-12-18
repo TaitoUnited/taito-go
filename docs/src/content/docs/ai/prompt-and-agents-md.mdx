@@ -17,7 +17,8 @@ This project uses Taito Go, run as `taito-go` (`taito` is the older Bash
 version). Its configuration is `taito.yaml` at the project root. Before you
 use Taito, get to know the project:
 
-1. Run `taito-go --help`, and `taito-go COMMAND --help` for each command you need.
+1. Run `taito-go commands --output json` to see every command and what it
+   changes, and `taito-go COMMAND --help` for each command you need.
 2. Run `taito-go config explain` and `taito-go config explain --env ENV` to see
    what the project and an environment resolve to.
 3. Run `taito-go task list` and `taito-go links --env ENV --output json` to see
@@ -27,12 +28,15 @@ use Taito, get to know the project:
 Rules:
 
 - After every change to taito.yaml, run `taito-go config validate`.
-- Add `--output json` when you need to parse the output.
+- Add `--output json` when you need to parse the output, and set
+  `TAITO_ERRORS=json` to get errors as JSON on stderr.
 - Before any command that changes something, run it with `--plan` (and with
   `--dry-run` for deploy and environment commands), show me the result, and
   ask me before you run it for real.
 - Only declared environments exist. Never act on prod, or on an environment
   I did not name, unless I ask.
+- If a command exits with status 77, the project's policy for agents refused
+  it. Do not work around it: show me the plan and ask me to run the command.
 - Never pass `--yes` unless I ask. If a command fails with
   `pass --yes to confirm when stdin is not a terminal`, ask me.
 - Never print secret values: no `taito-go secret read` to stdout. Use `--file`

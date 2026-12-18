@@ -18,12 +18,13 @@ summarizes them.
 | `0`          | The command succeeded.                                                                                                                 |
 | `1`          | The command failed: invalid configuration, a missing target or setting, a provider error, or a failed check such as `taito-go doctor`. |
 | `2`          | Invalid arguments or options. The message is followed by `Run 'taito-go COMMAND --help' for usage.`                                    |
+| `77`         | The policy for AI agents refused the command; see [Limit what an agent may change](/ai/agent-policy/).                                 |
 | `130`        | You declined a confirmation, and Taito printed `Cancelled`. Also Ctrl-C (SIGINT).                                                      |
 | `128 + N`    | A signal ended Taito or the command it ran: `130` for SIGINT (Ctrl-C), `143` for SIGTERM, `129` for SIGHUP.                            |
 | Other values | An external command failed, and Taito exits with its status: `taito-go task run` of a script that exits with `7` exits with `7` too.   |
 
-Scripts can tell an interrupt from a declined confirmation only by the
-message: both exit with `130`.
+An interrupt and a declined confirmation both exit with `130`. Scripts tell
+them apart by the message, or by the `kind` of the [error as JSON](#errors-as-json).
 
 ## Errors and usage errors
 
@@ -61,6 +62,48 @@ taito-go: step 2 of 3 failed: helm upgrade --install acme-dev ./helm
 
 When an external command fails on its own, its stderr has already been shown
 and Taito exits with its status without adding a message.
+
+## Errors as JSON
+
+With `--output json`, or with `TAITO_ERRORS=json` in the environment, a
+failed command prints its error on stderr as one line of JSON in place of
+the message. `TAITO_ERRORS=json` also covers the commands that do not take
+`--output json`. The exit status stays the same.
+
+```json
+{
+  "error": {
+    "kind": "usage",
+    "message": "links does not support --plan",
+    "hint": "Run 'taito-go links --help' for usage.",
+    "command": "taito-go links",
+    "exitStatus": 2
+  }
+}
+```
+
+| Field        | Content                                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `kind`       | What failed; see the table below.                                                                                     |
+| `message`    | The message without the `taito-go:` prefix. Empty when an external command failed on its own and has told why itself. |
+| `hint`       | What to do next, when Taito knows.                                                                                    |
+| `command`    | The command whose usage is wrong, for `usage`.                                                                        |
+| `step`       | The failed step of a command that runs several: its `index`, the `total` and the `command`.                           |
+| `exitStatus` | The exit status of the command.                                                                                       |
+
+| Kind            | Meaning                                                                              | Status                    |
+| --------------- | ------------------------------------------------------------------------------------ | ------------------------- |
+| `usage`         | The command line is wrong.                                                           | `2`                       |
+| `configuration` | `taito.yaml` does not load, or the selected environment is not defined.              | `1`                       |
+| `tool`          | An external command failed. Its own output, before the JSON line, tells why.         | The status of the command |
+| `denied`        | The [policy for AI agents](/ai/agent-policy/) does not let an agent run the command. | `77`                      |
+| `approval`      | The policy needs a person to approve the command.                                    | `77`                      |
+| `cancelled`     | A confirmation was declined.                                                         | `130`                     |
+| `interrupted`   | A signal ended the command.                                                          | `128 + N`                 |
+| `error`         | Anything else, such as a target or a task that the configuration does not have.      | `1`                       |
+
+The output of the tools is not JSON: read the last line of stderr for the
+error.
 
 ## Interrupts and cleanup
 

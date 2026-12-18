@@ -94,6 +94,10 @@ type config struct {
 	// environment to the commit of the branch of another environment. Set
 	// it under `environments.NAME`.
 	Promote *Promote `yaml:"promote"`
+	// Agents is the policy for AI agents: the environments that an agent
+	// may change with the commands of Taito, and whether it may print
+	// secret values.
+	Agents *Agents `yaml:"agents"`
 	// Zone makes the directory an infrastructure zone instead of a project.
 	Zone *Zone `yaml:"zone"`
 	// Bash holds the settings of taito-config.sh in the draft with which
@@ -103,7 +107,7 @@ type config struct {
 
 // rootOnly lists the keys an environment cannot override. An environment
 // overrides the settings of plugins by plugin name instead (pluginOverride).
-var rootOnly = []string{"version", "name", "defaults", "environments", "zone"}
+var rootOnly = []string{"version", "name", "defaults", "environments", "zone", "agents"}
 
 // Task is a project command that `taito-go task run` runs.
 type Task struct {
@@ -157,6 +161,12 @@ type Task struct {
 	// Internal hides the task from `taito-go task list` and refuses to
 	// run it by name: other tasks run it.
 	Internal bool `yaml:"internal,omitempty"`
+	// Effect tells what running the task changes, for the tools that
+	// decide whether an AI agent may run it: `read` changes nothing,
+	// `local` changes only this computer whatever `--env` is, `change`
+	// changes the environment that it runs for, and `destructive` removes
+	// data or resources of that environment.
+	Effect string `yaml:"effect,omitempty" schema:"enum=read|local|change|destructive" default:"change"`
 	// SecretEnv lists environment variables that must be set when the task
 	// runs; their values are passed on to it, and the task fails to start
 	// without them.
@@ -318,7 +328,9 @@ type Effective struct {
 	Branch  string
 	Promote *Promote
 	Tools   *Tools
-	Zone    *Zone
+	// Agents is the policy for AI agents, the same in every environment.
+	Agents *Agents
+	Zone   *Zone
 	// bash is set only in the drafts of config migrate.
 	bash *bashSettings
 }
@@ -859,6 +871,7 @@ func (file File) resolve(name, key string) (Effective, error) {
 		Branch:          data.Branch,
 		Promote:         data.Promote,
 		Tools:           data.Tools,
+		Agents:          data.Agents,
 		Zone:            data.Zone,
 		bash:            data.Bash,
 	}, nil
@@ -1010,6 +1023,7 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 		validateImages(data.Images),
 		validateTasks(data.Tasks),
 		data.Tools.validate(),
+		data.Agents.validate(),
 		data.validateReferences(),
 		data.validateTaitoValues(),
 	}
@@ -1261,8 +1275,16 @@ func (task Task) validate(name string) error {
 		return fmt.Errorf("task %q needs a workingDirectory relative to the project root", name)
 	}
 
+	if !slices.Contains(TaskEffects, task.Effect) && task.Effect != "" {
+		return fmt.Errorf("task %q: effect %q must be one of %s",
+			name, task.Effect, strings.Join(TaskEffects, ", "))
+	}
+
 	return nil
 }
+
+// TaskEffects are the values of the effect of a task.
+var TaskEffects = []string{"read", "local", "change", "destructive"}
 
 func (task Task) validateSecretRefs(name string, secrets map[string]Secret) error {
 	var problems []error

@@ -65,6 +65,9 @@ func runTests(m *testing.M) int {
 
 	defer os.RemoveAll(directory)
 
+	// The suite may run in the shell of an AI agent, and is not one.
+	_ = os.Setenv("TAITO_AGENT", "0")
+
 	taitoBinary = filepath.Join(directory, "taito-go")
 	build := exec.Command("go", "build", "-o", taitoBinary, "../../cmd/taito")
 	build.Stderr = os.Stderr

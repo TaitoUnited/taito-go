@@ -471,6 +471,13 @@ environments:
           job: Release
           idle: true
 `,
+	"agents": `version: 1
+agents:
+  allow: [dev, "pr-*"]
+  approve: [stag]
+  deny: [prod]
+  secrets: deny
+`,
 	"tools": `version: 1
 tools:
   image: ghcr.io/example/tools:2026.12

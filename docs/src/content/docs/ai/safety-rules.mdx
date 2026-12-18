@@ -10,21 +10,56 @@ commands change something, and give the agent rules for them.
 
 ## Know which commands change an environment
 
-| Impact                       | Commands                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read only                    | `--help`, `config validate`, `config explain`, `doctor`, `links`, `task list`, `compose status`, `compose logs`, `kubernetes status`, `kubernetes logs`, `kubernetes show`, `cloud-run status`, `cloud-run logs`, `helm history`, `database status`, `database migrate log`, and any command with `--plan`                                                                                                |
-| Changes your computer        | `compose` commands without `--env`, and `database` commands against the local database                                                                                                                                                                                                                                                                                                                    |
-| Changes a remote environment | `deploy`, `environment apply`, `environment init`, `environment destroy`, `terraform module apply`, `helm upgrade`, `helm rollback`, `kubernetes scale`, `kubernetes restart`, `kubernetes edit`, `cloud-run restart`, `image promote`, `secret write`, `secret generate`, and `database` `import`, `restore`, `create`, `drop`, `recreate`, `kill` and `migrate deploy`, `revert`, `rebase` with `--env` |
-| Reveals secrets              | `secret read` without `--file`                                                                                                                                                                                                                                                                                                                                                                            |
+Every command has an effect: what it changes when it runs without `--plan`.
+`taito-go commands` lists them, and `taito-go commands --output json` gives
+an agent the whole command tree with the effect of each command.
 
-Tasks and plugin commands can do anything. Read their definition in
-`taito.yaml` (or `taito-go config explain`) and their plan before running them.
+```bash
+taito-go commands --effect destructive
+```
+
+```text
+compose down             destructive  Stop and remove the containers of the project
+compose prune            destructive  Remove the local stacks of git worktrees that are gone
+database restore         destructive  Restore a PostgreSQL archive into a database
+database drop            destructive  Drop a database
+…
+```
+
+| Effect        | What the command changes                                                                                | Examples                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `read`        | Nothing. Every command with `--plan` only reads.                                                        | `config explain`, `links`, `compose logs`, `kubernetes status`          |
+| `local`       | This computer only, whatever `--env` is: files, images, sign-ins.                                       | `database dump`, `image bake`, `auth`, `config migrate`                 |
+| `change`      | The environment that it runs for: this computer without `--env`, and a remote environment with `--env`. | `compose start`, `deploy`, `database migrate deploy`, `secret write`    |
+| `destructive` | It removes data or resources of that environment.                                                       | `database drop`, `environment destroy`, `compose down`, `secret remove` |
+| `secrets`     | It prints or writes secret values.                                                                      | `secret read`, `secret export`                                          |
+
+A task counts as `change` unless it declares what it does with
+[`effect`](/reference/config/tasks/) in `taito.yaml`, and a plugin command
+counts as `change`. `taito-go task list --output json` shows the effect of
+each task. The effect of a task is what its author wrote, so read the
+definition of a task that you do not know, and its plan, before running it.
+
+```yaml title="taito.yaml" {4}
+tasks:
+  lint:
+    command: npm run lint
+    effect: read
+```
 
 <Aside type="caution">
   Some commands, such as `taito-go secret write` and `taito-go image promote`,
   change data without asking. Treat every command with `--env` as a change to
-  shared infrastructure unless the table above lists it as read only.
+  shared infrastructure unless its effect is `read` or `local`.
 </Aside>
+
+## Let Taito enforce the rules
+
+Taito refuses the commands that the policy of the project does not let an
+agent run: by default every change outside `local`, and printing secret
+values. See [Limit what an agent may change](/ai/agent-policy/). The rules
+below still apply: the policy covers the commands of Taito, not what the
+agent does with other tools.
 
 ## Rules for agents
 

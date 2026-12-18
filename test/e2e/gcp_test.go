@@ -83,6 +83,8 @@ func newSandbox(t *testing.T) *sandbox {
 			"CLOUDSDK_CONFIG="+gcloud,
 			"GOOGLE_APPLICATION_CREDENTIALS="+credentials,
 			"TF_IN_AUTOMATION=1",
+			// The suite may run in the shell of an AI agent, and is not one.
+			"TAITO_AGENT=0",
 			// libpq of Homebrew is not on PATH by default.
 			"PATH=/opt/homebrew/opt/libpq/bin:"+os.Getenv("PATH"),
 		),

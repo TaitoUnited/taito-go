@@ -744,6 +744,15 @@ var sectionGuides = map[string]sectionGuide{
 			{rootName + " promote", "reference/cli/promote/"},
 		},
 	},
+	"agents": {
+		intro: "Set what an AI agent, such as Claude Code or Codex, may change with the commands of Taito: the environments " +
+			"that it may change, those where a person approves each change, and those that it never changes. " +
+			"Without the section an agent may change `local`, and a person approves every change of another environment.",
+		related: []link{
+			{"Limit what an agent may change", "ai/agent-policy/"},
+			{"Safety rules for agents", "ai/safety-rules/"},
+		},
+	},
 	"tools": {
 		intro: "Pin the tool versions that the project needs, so that everyone finds out when theirs differ, and name the " +
 			"tools image for developers who run the tools in a container. " +

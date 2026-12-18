@@ -149,6 +149,8 @@ func (app *App) explainConfig(config project.Effective) error {
 			report.line("Compose name", compose.ProjectName)
 		}
 
+		report.line("Agents", agentSummary(config))
+
 		if tree := config.Worktree; tree != nil {
 			report.line("Worktree", fmt.Sprintf(
 				"%s (instance %d): each port of the main checkout plus %d",

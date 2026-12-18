@@ -32,6 +32,8 @@ It needs `--env`, also with `--plan`, as it always acts on a remote environment:
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+
 Runs the hooks of plugins that name `cloud-run status`; see [Add a hook](/extend/plugins/#add-a-hook).
 
 **Arguments**
@@ -59,6 +61,8 @@ Restart creates a new revision of a service, or of every service of `cloudRun.ta
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Effect: `change`; see [what the effects mean](/reference/cli/commands/).
 
 Runs the hooks of plugins that name `cloud-run restart`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -88,6 +92,8 @@ It needs `--env`, also with `--plan`, as it always acts on a remote environment:
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+
 Runs the hooks of plugins that name `cloud-run logs`; see [Add a hook](/extend/plugins/#add-a-hook).
 
 **Arguments**
@@ -113,6 +119,8 @@ Shell opens an SSH session to the revision that serves a service, with `gcloud`.
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Effect: `change`; see [what the effects mean](/reference/cli/commands/).
 
 Runs the hooks of plugins that name `cloud-run shell`; see [Add a hook](/extend/plugins/#add-a-hook).
 

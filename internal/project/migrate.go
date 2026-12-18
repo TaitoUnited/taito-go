@@ -2237,6 +2237,7 @@ var sectionOrder = []string{
 	"links",
 	"branch",
 	"promote",
+	"agents",
 	"legacy",
 	"environments",
 }

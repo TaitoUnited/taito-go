@@ -42,6 +42,9 @@ type taskEntry struct {
 	// that it needs, as NAME or NAME=VALUE|VALUE.
 	Aliases  []string `json:"aliases,omitempty"`
 	Requires []string `json:"requires,omitempty"`
+	// Effect is what running the task changes: the effect that it
+	// declares, or change.
+	Effect string `json:"effect"`
 }
 
 // requirementNames are the values that a task requires, each as NAME, or
@@ -88,6 +91,7 @@ func (app *App) listTasks(config project.Effective) error {
 				Sources:     task.Sources,
 				Aliases:     task.Aliases,
 				Requires:    requirementNames(task.Task),
+				Effect:      cmp.Or(task.Effect, effectChange),
 			},
 		)
 	}

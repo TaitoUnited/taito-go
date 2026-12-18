@@ -13,6 +13,7 @@ subdirectory of it:
 
 ```bash
 taito-go --help                                # every command
+taito-go commands --output json                # every command as data, with what it changes
 taito-go database --help                       # the actions of a group
 taito-go database migrate deploy --help        # arguments, options and examples
 taito-go config explain                        # what the project resolves to
@@ -37,6 +38,72 @@ not know first. A few commands that run no tools, such as `links` and
 `--output json` works for plans, `taito-go doctor`, `taito-go config validate`,
 `taito-go config explain`, `taito-go task list`, `taito-go links` and a few other
 commands. See [JSON output](/start/command-line-basics/#json-output).
+
+## Read the commands as data
+
+`taito-go commands --output json` prints the command tree in one call, so
+the agent does not have to read the help of each command:
+
+```json
+{
+  "schemaVersion": 1,
+  "program": "taito-go",
+  "optionOrder": "Options go after the command words, as in 'taito-go links --env dev'. …",
+  "effects": [
+    {
+      "name": "read",
+      "description": "Changes nothing. Every command with --plan is read."
+    }
+  ],
+  "globalOptions": [
+    { "name": "--env", "shorthand": "-e", "type": "string", "description": "…" }
+  ],
+  "commands": [
+    {
+      "command": "database migrate deploy",
+      "usage": "taito-go database migrate deploy TARGET [ARG ...]",
+      "summary": "Apply the pending migrations",
+      "effect": "change",
+      "plan": true,
+      "json": true,
+      "needsEnv": false,
+      "passesArguments": true,
+      "shortForms": ["taito-go db deploy[:DATABASE][:ENV] [SQITCH OPTION ...]"],
+      "options": [{ "name": "--yes", "type": "bool", "description": "…" }],
+      "examples": ["taito-go database migrate deploy --env dev --plan database"]
+    }
+  ]
+}
+```
+
+`effect` tells what the command changes; see
+[Safety rules](/ai/safety-rules/#know-which-commands-change-an-environment).
+`needsEnv` marks a command that fails without `--env`, and `passesArguments`
+one whose options go before the target, as everything after it goes to the
+tool. The tree is that of the program: the tasks of the project are in
+`taito-go task list --output json`.
+
+## Read errors as data
+
+With `TAITO_ERRORS=json` in its environment, or `--output json` on the
+command, a failed command prints its error as one line of JSON on stderr:
+
+```json
+{
+  "error": {
+    "kind": "usage",
+    "message": "deploy needs an environment; pass --env, as in taito-go deploy --env dev app",
+    "hint": "Run 'taito-go deploy --help' for usage.",
+    "command": "taito-go deploy",
+    "exitStatus": 2
+  }
+}
+```
+
+`kind` tells the agent what to do: fix the command line for `usage`, fix
+`taito.yaml` for `configuration`, read the output of the tool for `tool`,
+and ask the user for `cancelled`. See
+[Errors as JSON](/reference/exit-codes/#errors-as-json).
 
 ## Check taito.yaml against its schema
 

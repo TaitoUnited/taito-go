@@ -51,6 +51,8 @@ After the first argument, `--plan`, and `--env` with an environment of taito.yam
 | Variable | Description |
 | --- | --- |
 | `TAITO_VERBOSE` | `1`, `true` or `yes` prints each external command before it runs, like `--verbose`. `taito_verbose` works too. |
+| `TAITO_ERRORS` | `json` prints the error of a failed command as one line of JSON on stderr, as `--output json` does, also for the commands that do not take `--output json`; see [Exit codes and errors](/reference/exit-codes/#errors-as-json). |
+| `TAITO_AGENT` | `1` tells that an AI agent runs the command, so that the [policy for agents](/ai/agent-policy/) applies; `0` tells that a person does, also in the terminal of an agent program. Without it, Taito detects an agent from the variables that agent programs set, such as `CLAUDECODE`. |
 | `taito_mode` | `ci` runs in CI/CD mode: questions take their default answers, `taito-go ext open` prints URLs instead of opening them, and changes that need confirmation need `--yes`. |
 | `TAITO_DEBUG` | `1`, `true` or `yes` makes `--verbose` of `taito-go config migrate` also print the commands that evaluate `taito-config.sh`. `taito_debug` works too. |
 | `TAITO_HOME` | The directory whose `.taito` directory holds the user settings (`taito-config.sh`) and the plugin cache (`plugins`). Defaults to `HOME`. |
@@ -65,7 +67,7 @@ After the first argument, `--plan`, and `--env` with an environment of taito.yam
 
 ## Exit status
 
-Taito exits with status 0 on success, 2 for invalid arguments or options, 130 when a confirmation is declined, and 128 plus the signal number when a signal ends it, such as 130 for Ctrl-C. When an external command fails, Taito exits with its status.
+Taito exits with status 0 on success, 2 for invalid arguments or options, 77 when the policy for AI agents refuses the command, 130 when a confirmation is declined, and 128 plus the signal number when a signal ends it, such as 130 for Ctrl-C. When an external command fails, Taito exits with its status.
 
 ## Related
 

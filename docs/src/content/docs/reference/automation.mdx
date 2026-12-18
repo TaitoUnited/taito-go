@@ -210,6 +210,10 @@ decline a confirmation or press Ctrl-C. When an external command fails, Taito
 exits with its status. [Exit codes and errors](/reference/exit-codes/) has
 every status, signals included, and the common error messages.
 
+To read the error as data, set `TAITO_ERRORS=json`: a failed command then
+prints one line of JSON on stderr with the kind of the error, its message
+and a hint; see [Errors as JSON](/reference/exit-codes/#errors-as-json).
+
 `taito-go doctor` exits with status 0 even when tools are missing. Add `--strict`
 in CI/CD so that a missing or outdated tool fails the pipeline.
 

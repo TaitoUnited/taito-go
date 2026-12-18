@@ -410,6 +410,7 @@ export default defineConfig({
                     'ai/prompt-and-agents-md',
                     'ai/discover-a-project',
                     'ai/safety-rules',
+                    'ai/agent-policy',
                     'ai/command-line-pitfalls',
                   ],
                 },

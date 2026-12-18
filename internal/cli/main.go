@@ -32,13 +32,9 @@ func Main() {
 	stop()
 
 	if err != nil {
-		code, message := exitStatus(err)
-
-		if message != "" {
-			writeNote(os.Stderr, ui.Bad, "%s", message)
-		}
-
-		os.Exit(code)
+		// With --output json the error is data too, on stderr.
+		os.Exit(writeFailure(os.Stderr, err, jsonErrors(app, os.Args[1:], os.Getenv),
+			func(message string) { writeNote(os.Stderr, ui.Bad, "%s", message) }))
 	}
 }
 
@@ -121,6 +117,12 @@ func exitStatus(err error) (int, string) {
 
 	if errors.As(err, &interrupted) {
 		return interrupted.ExitCode(), ""
+	}
+
+	var refusal agentRefusal
+
+	if errors.As(err, &refusal) {
+		return refusal.ExitCode(), refusal.message + "\n" + refusal.hint
 	}
 
 	message := err.Error()

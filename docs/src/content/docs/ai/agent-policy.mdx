@@ -1,0 +1,123 @@
+---
+title: Limit what an agent may change
+description: Set the environments that an AI agent may change with Taito commands, which need your approval and which it never touches.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Taito knows when an AI agent runs it, and refuses the commands that the
+policy of the project does not let an agent run. The policy is the `agents`
+section of `taito.yaml`.
+
+Without the section, an agent may change `local` and read everything, and
+you approve every change of another environment.
+
+## Set the policy
+
+List the environments by what an agent may do in them, by name or by a
+pattern such as `pr-*`:
+
+```yaml title="taito.yaml"
+agents:
+  allow: [dev, 'pr-*'] # an agent may change these
+  approve: [stag] # you approve each change
+  deny: [prod] # an agent never changes these
+```
+
+| Environment                 | What an agent may do                                                           |
+| --------------------------- | ------------------------------------------------------------------------------ |
+| `local`                     | Everything, unless you list `local` under `approve` or `deny`.                 |
+| Under `allow`               | Change it. A command that removes data or resources still needs your approval. |
+| Under `approve`, or nowhere | Read it and plan changes. You approve each change.                             |
+| Under `deny`                | Read it and plan changes. It never changes it.                                 |
+
+`deny` wins over `approve`, which wins over `allow`. The section is the same
+for every environment: an entry under `environments` cannot set it.
+
+Whether a command changes or removes something is its
+[effect](/ai/safety-rules/#know-which-commands-change-an-environment). A
+command with `--plan` only reads, so an agent can always show you what a
+command would run. `taito-go config explain --env ENV` tells what the policy
+says of an environment:
+
+```text
+Agents         a person approves each change of stag by an AI agent (agents.approve)
+```
+
+## What the agent sees
+
+A command that the policy refuses runs nothing and exits with status `77`:
+
+```bash
+taito-go deploy --env prod app
+```
+
+```text
+taito-go: agents may not change prod (agents.deny in taito.yaml)
+Do not try another way to make the change. Tell the person, who can run the command themselves.
+```
+
+A command that needs approval tells the agent to ask you:
+
+```text
+taito-go: a person must approve when an agent wants to change stag (agents.approve in taito.yaml)
+Show the person what it would run, with --plan, and ask them to run the command themselves.
+```
+
+To approve, run the command yourself in your own terminal. With
+`TAITO_ERRORS=json` the agent gets the refusal as data, with the kind
+`denied` or `approval`; see
+[Errors as JSON](/reference/exit-codes/#errors-as-json).
+
+## Keep secret values out of the agent's output
+
+An agent may not print secret values: `taito-go secret read` works for an
+agent only with `--file`, which writes the value to a private file. Tasks
+still get their secrets through `secretRefs`. To let agents print secret
+values, set `secrets`:
+
+```yaml title="taito.yaml"
+agents:
+  secrets: allow
+```
+
+## How Taito detects an agent
+
+Taito treats the caller as an agent when its environment has a variable that
+agent programs set in the shells where they run commands: `CLAUDECODE`
+(Claude Code), a variable that starts with `CODEX_` (Codex), `CURSOR_AGENT`,
+`GEMINI_CLI` or `AI_AGENT`. For another agent, set `TAITO_AGENT=1` in its
+environment.
+
+When you run Taito yourself in the terminal of an agent program, set
+`TAITO_AGENT=0`: it tells Taito that a person runs the command.
+
+<Aside type="caution">
+  The policy is a guardrail, not a security boundary. An agent with a shell can
+  call `kubectl` or `terraform` itself, or change its environment. What an agent
+  can reach is decided by the credentials that it has: give it none for the
+  environments that it must never change.
+</Aside>
+
+## Troubleshooting
+
+### A command of mine is refused
+
+You ran it in the terminal of an agent program, which sets the variables of
+the agent. Run it in your own terminal, or with `TAITO_AGENT=0`.
+
+### A task is refused in an allowed environment, or needs approval
+
+A task counts as a change unless it declares its
+[`effect`](/reference/config/tasks/). Give a task that only reads
+`effect: read`, and one that only changes this computer `effect: local`. A
+task with `effect: destructive` needs approval in every environment but
+`local`.
+
+## Next steps
+
+- [Safety rules for agents](/ai/safety-rules/): the effects of the commands
+  and the rules for the agent.
+- [Prompt and AGENTS.md](/ai/prompt-and-agents-md/): instructions that tell
+  the agent what a refusal means.
+- [`agents` in taito.yaml](/reference/config/agents/): every setting of the section.

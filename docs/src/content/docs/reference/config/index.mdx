@@ -49,6 +49,7 @@ A project can keep sections in files of their own, the parts, in the `.taito` di
 | [`links`](/reference/config/links/) | URLs of the project, such as the application, admin pages and dashboards, that `taito-go links` lists and `taito-go open` opens, by name. |
 | [`branch`](/reference/config/branch/) | The Git branch of the environment, such as `main` for prod, in a project whose CI/CD deploys an environment when its branch gets commits. |
 | [`promote`](/reference/config/promote/) | Configures `taito-go promote`, which moves the branch of the environment to the commit of the branch of another environment. |
+| [`agents`](/reference/config/agents/) | The policy for AI agents: the environments that an agent may change with the commands of Taito, and whether it may print secret values. |
 | [`zone`](/reference/config/zone/) | Makes the directory an infrastructure zone instead of a project. |
 
 ## Validation

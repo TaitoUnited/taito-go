@@ -25,6 +25,9 @@ const (
 	AnnotationRemote = "taito/remote"
 	// AnnotationHooks marks commands that run the hooks of plugins.
 	AnnotationHooks = "taito/hooks"
+	// AnnotationEffect holds what a command changes: read, local, change,
+	// destructive or secrets.
+	AnnotationEffect = "taito/effect"
 )
 
 // link is a link to another page of the site, by root-relative path.
@@ -311,6 +314,19 @@ var cliPages = []cliPage{
 		related: []link{
 			{"Installation", "start/installation/"},
 			{rootName + " version", "reference/cli/version/"},
+		},
+	},
+	{
+		file:        "commands",
+		title:       rootName + " commands",
+		commands:    []string{"commands"},
+		description: "List every command with what it changes, as a table or as JSON for scripts and AI agents.",
+		intro: "Use `" + rootName + " commands` to see which commands only read and which change or remove " +
+			"something, and `--output json` to give an AI agent or a script the whole command tree.",
+		related: []link{
+			{"AI agents", "ai/overview/"},
+			{"Safety rules", "ai/safety-rules/"},
+			{"Exit codes and errors", "reference/exit-codes/"},
 		},
 	},
 	{
@@ -607,6 +623,12 @@ func writeCommand(p *page, cmd *cobra.Command) error {
 		)
 	case cmd.Annotations[AnnotationJSON] != "":
 		p.paragraph("Supports `--output json`.")
+	}
+
+	if effect := cmd.Annotations[AnnotationEffect]; effect != "" {
+		p.paragraph(fmt.Sprintf(
+			"Effect: `%s`; see [what the effects mean](/reference/cli/commands/).", effect,
+		))
 	}
 
 	switch name := strings.TrimPrefix(commandPath(cmd), rootName+" "); cmd.Annotations[AnnotationHooks] {
@@ -957,7 +979,7 @@ func globalOptions(root *cobra.Command) string {
 	p.table([]string{"Variable", "Description"}, rows)
 	p.heading("Exit status")
 	p.paragraph(
-		"Taito exits with status 0 on success, 2 for invalid arguments or options, 130 when a confirmation is declined, " +
+		"Taito exits with status 0 on success, 2 for invalid arguments or options, 77 when the policy for AI agents refuses the command, 130 when a confirmation is declined, " +
 			"and 128 plus the signal number when a signal ends it, such as 130 for Ctrl-C. When an external command fails, Taito exits with its status.",
 	)
 	p.related([]link{
@@ -985,6 +1007,14 @@ var environmentVariables = [][2]string{
 	{
 		"TAITO_VERBOSE",
 		"`1`, `true` or `yes` prints each external command before it runs, like `--verbose`. `taito_verbose` works too.",
+	},
+	{
+		"TAITO_ERRORS",
+		"`json` prints the error of a failed command as one line of JSON on stderr, as `--output json` does, also for the commands that do not take `--output json`; see [Exit codes and errors](/reference/exit-codes/#errors-as-json).",
+	},
+	{
+		"TAITO_AGENT",
+		"`1` tells that an AI agent runs the command, so that the [policy for agents](/ai/agent-policy/) applies; `0` tells that a person does, also in the terminal of an agent program. Without it, Taito detects an agent from the variables that agent programs set, such as `CLAUDECODE`.",
 	},
 	{
 		"taito_mode",

@@ -23,6 +23,10 @@ func TestMain(m *testing.M) {
 	_ = os.Setenv(instanceVariable, "0")
 	_ = os.Unsetenv(worktreeVariable)
 
+	// The tests may run in the shell of an AI agent, and are not one. The
+	// tests of the policy for agents set the environment themselves.
+	_ = os.Setenv(agentVariable, "0")
+
 	// The symbols of styled output depend on the locale.
 	_ = os.Setenv("LC_ALL", "C.UTF-8")
 

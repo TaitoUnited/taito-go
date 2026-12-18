@@ -233,7 +233,7 @@ def main():
         shutil.copytree(DOCS / "scripts" / "sample-project", project)
         home = work / "home"
         home.mkdir()
-        env = dict(os.environ, HOME=str(home), CLICOLOR_FORCE="1", LC_ALL="C.UTF-8")
+        env = dict(os.environ, TAITO_AGENT="0", HOME=str(home), CLICOLOR_FORCE="1", LC_ALL="C.UTF-8")
         env.pop("NO_COLOR", None)
         for name, args in SAMPLES:
             run = subprocess.run([str(TAITO), *args], cwd=project, env=env, capture_output=True, text=True)

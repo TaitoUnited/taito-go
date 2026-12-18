@@ -12,6 +12,9 @@
 # skipped without it.
 set -euo pipefail
 
+# The checks may run in the shell of an AI agent, and are not one.
+export TAITO_AGENT=0
+
 # bash 3.2, the one of macOS, does not stop at a [[ ]] that fails, so each
 # check names what follows a failure.
 failed() {

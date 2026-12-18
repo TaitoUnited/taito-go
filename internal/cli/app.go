@@ -158,7 +158,7 @@ func (app *App) resolve() (project.Effective, error) {
 	file, err := app.load()
 
 	if err != nil {
-		return project.Effective{}, err
+		return project.Effective{}, configuration(err)
 	}
 
 	// A zone directory has no environments: a command without --env, such
@@ -179,7 +179,7 @@ func (app *App) resolve() (project.Effective, error) {
 		config, err = app.inWorktree(config)
 	}
 
-	return config, err
+	return config, configuration(err)
 }
 
 // execute runs commands in order, or prints them in plan mode.

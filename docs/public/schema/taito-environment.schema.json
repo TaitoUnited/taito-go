@@ -2690,6 +2690,24 @@
           ],
           "description": "Shown by `taito-go task list`."
         },
+        "effect": {
+          "anyOf": [
+            {
+              "enum": [
+                "read",
+                "local",
+                "change",
+                "destructive"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "change",
+          "description": "Tells what running the task changes, for the tools that decide whether an AI agent may run it: `read` changes nothing, `local` changes only this computer whatever `--env` is, `change` changes the environment that it runs for, and `destructive` removes data or resources of that environment."
+        },
         "env": {
           "anyOf": [
             {

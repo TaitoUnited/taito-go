@@ -100,6 +100,7 @@ func newRoot(app *App) *cobra.Command {
 		app.extensionCommand(),
 		app.extCommand(),
 		app.randomCommand(),
+		app.commandsCommand(),
 		app.versionCommand(),
 		app.upgradeCommand(),
 		app.docsCommand(),
@@ -131,6 +132,7 @@ func newRoot(app *App) *cobra.Command {
 
 	markWorkflowCommands(root)
 	markShortForms(root)
+	markEffects(root)
 
 	return root
 }
@@ -177,6 +179,10 @@ func (app *App) prepare(cmd *cobra.Command, args []string) error {
 		}
 
 		return app.needsEnvironment(cmd, args)
+	}
+
+	if err := app.checkAgent(cmd, args); err != nil {
+		return err
 	}
 
 	app.Runner = process.Use(app.Runner)

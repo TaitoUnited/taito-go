@@ -28,7 +28,7 @@ taito-go terraform module plan --env dev infra
 `taito-go doctor` shows where the tools of your project run:
 
 ```text
-Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.5, host network)
+Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.6, host network)
 ```
 
 ## Where each kind of command runs its tools
@@ -76,7 +76,7 @@ command that runs a tool pulls it when Docker does not have it yet. Taito
 says so and shows the output of `docker pull`:
 
 ```text
-taito-go: Pulling the tools image ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.5, which is not on this computer.
+taito-go: Pulling the tools image ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.6, which is not on this computer.
 ```
 
 When the pull fails, the command stops before its first tool, with an error
@@ -199,7 +199,7 @@ tools:
 Taito chose it:
 
 ```text
-# Tools image    ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.5 (variant gcp: the project uses Google Cloud in cloudRun)
+# Tools image    ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.6 (variant gcp: the project uses Google Cloud in cloudRun)
 ```
 
 ## Tools on your computer
@@ -251,7 +251,7 @@ Taito Go
 ├── Directory              /home/me/shop
 ├── Config         /home/me/shop/taito.yaml
 ├── Environment    local
-├── Tools          container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.5, host network)
+├── Tools          container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.6, host network)
 ╰── Tools variant  gcp: the project uses Google Cloud in cloudRun
 
 ╭───┬────────────────┬───────────────────────┬──────────╮
@@ -276,7 +276,7 @@ Doctor never pulls the tools image. When Docker does not have it, the `Tools`
 line says so, with what to do, and the tools of the image are not checked:
 
 ```text
-╰── Tools                  container: tools image "ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.5" is not on this computer: the first command that runs a tool pulls it, or run "docker pull ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.5" now; to use another image, set TAITO_TOOLS_IMAGE or tools.image, or TAITO_TOOLS=host to use the tools on PATH
+╰── Tools                  container: tools image "ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.6" is not on this computer: the first command that runs a tool pulls it, or run "docker pull ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.6" now; to use another image, set TAITO_TOOLS_IMAGE or tools.image, or TAITO_TOOLS=host to use the tools on PATH
 ...
 │ ✗ │ psql           │ in the tools image, not checked │ the tools image is not on this computer │
 ```
@@ -344,11 +344,11 @@ The other settings are rarely needed:
 - **The image** is the first of these that is set: `TAITO_TOOLS_IMAGE`,
   `tools.image` of the project, `tools.image` of your settings file
   (`~/.taito/settings.yaml`), and the `taito-tools` image of your Taito
-  version, tagged `VARIANT-VERSION`, such as `gcp-1.0.0-preview.5` or
+  version, tagged `VARIANT-VERSION`, such as `gcp-1.0.0-preview.6` or
   `gcp-1.0.0-preview.1`.
 - **`{variant}`** in any of them stands for the variant that the project
   needs, so the variants also work for an image of your own that has them,
-  such as `ghcr.io/acme/taito-tools:{variant}-1.0.0-preview.5`. An image
+  such as `ghcr.io/acme/taito-tools:{variant}-1.0.0-preview.6`. An image
   without `{variant}` is used as it is, whatever `tools.variant` says.
 - **`TAITO_TOOLS_RUN_OPTIONS`** adds options to `docker run`.
 - **`TAITO_TOOLS_NETWORK`** sets the network of the tool containers: `host`,

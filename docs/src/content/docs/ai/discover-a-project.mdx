@@ -1,0 +1,68 @@
+---
+title: How an agent discovers a project
+description: The commands that show an agent what a Taito project has, and the JSON Schema that checks its taito.yaml.
+---
+
+An agent learns a Taito project from the project itself: its commands, what
+its configuration resolves to, and what a command would run.
+
+## Read the project
+
+The [prompt](/ai/prompt-and-agents-md/) tells the agent to run these commands, in the project root or any
+subdirectory of it:
+
+```bash
+taito-go --help                                # every command
+taito-go database --help                       # the actions of a group
+taito-go database migrate deploy --help        # arguments, options and examples
+taito-go config explain                        # what the project resolves to
+taito-go config explain --env dev              # what an environment resolves to
+taito-go config validate                       # after every change to taito.yaml
+taito-go doctor --env dev                      # the tools that an environment needs
+taito-go task list                             # the project's own commands
+taito-go links --env dev --output json         # the project's links
+taito-go deploy --env dev --image-tag 1.4.2 --plan app                # the tool commands of a change
+taito-go deploy --env dev --image-tag 1.4.2 --plan --output json app  # the same as JSON
+```
+
+`config explain` shows the cluster and namespace, databases and proxies,
+deployment workflows, images, secrets (where they are stored, not their
+values) and tasks.
+
+`--plan` skips the operation and reads no secrets. It can execute the `plan`
+program of a plugin step, so review the plugins of a repository that you do
+not know first. A few commands that run no tools, such as `links` and
+`doctor`, cannot plan and answer `does not support --plan`.
+
+`--output json` works for plans, `taito-go doctor`, `taito-go config validate`,
+`taito-go config explain`, `taito-go task list`, `taito-go links` and a few other
+commands. See [JSON output](/start/command-line-basics/#json-output).
+
+## Check taito.yaml against its schema
+
+`taito.yaml` and plugin manifests have JSON Schemas. Editors and agents that
+use the YAML language server check and complete a file that starts with the
+schema comment:
+
+```yaml title="taito.yaml" {1}
+# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito.schema.json
+version: 1
+```
+
+The schema checks the structure. `taito-go config validate` also checks the
+rules across sections, such as Helm releases that need a `kubernetes`
+section, every environment, and the plugin manifests. Run it as the final
+check.
+
+A `taito-plugin.yaml` takes the comment of
+[`taito-plugin.schema.json`](https://taitounited.github.io/taito-go/schema/taito-plugin.schema.json)
+in the same way; see [Plugin manifest](/reference/config/plugin-manifest/).
+
+## Next steps
+
+- [Validate and explain configuration](/guides/configure/validate-and-explain/):
+  the commands an agent uses to read a project.
+- [Command-line basics](/start/command-line-basics/): the full rules for
+  options, plans and JSON output.
+- [CLI commands](/reference/cli/) and [`taito.yaml`](/reference/config/): the
+  reference.

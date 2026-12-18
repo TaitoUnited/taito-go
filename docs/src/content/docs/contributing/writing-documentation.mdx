@@ -22,6 +22,7 @@ URL: `guides/databases/connect.mdx` is served at
 | `guides/`           | Docs → one group per stage       | Task-oriented guides, one subdirectory per group                    |
 | `providers/`        | Docs → Providers                 | One page per provider                                               |
 | `tutorial/`         | Tutorial                         | The course, `NN-name.mdx`                                           |
+| `ai/`               | AI → AI agents                   | Using Taito with coding agents                                      |
 | `kb/`               | Knowledge base → Troubleshooting | One article per problem or question                                 |
 | `recipes/`          | Knowledge base → Recipes         | Short, copyable answers                                             |
 | `legacy/`           | Knowledge base → Migration       | The migration guide from Taito CLI (Bash)                           |
@@ -31,8 +32,8 @@ URL: `guides/databases/connect.mdx` is served at
 | `extend/`           | Extend → Extend Taito            | Tasks, plugins, remote plugins, SDK, templates                      |
 | `contributing/`     | Extend → Contribute              | Architecture, development setup, testing, docs, releases            |
 
-The site has five topics, shown as tabs in the header: **Docs**, **Tutorial**,
-**Knowledge base**, **Reference** and **Extend**. Each topic has its own
+The site has six topics, shown as tabs in the header: **Docs**, **Tutorial**,
+**AI**, **Knowledge base**, **Reference** and **Extend**. Each topic has its own
 sidebar, with flat groups that follow the life of a project: set it up,
 develop locally, create environments, deploy, operate.
 
@@ -404,9 +405,10 @@ Markdown, because agents read that version.
   page** and **View as Markdown**, and
   `docs/src/components/Head.astro` adds a `<link rel="alternate"
 type="text/markdown">` to each page.
-- **Agents guide:** [Using Taito with AI agents](/guides/ai-agents/) has the
-  discovery steps, safety rules and an `AGENTS.md` snippet. Keep it in step
-  with the command-line rules when they change.
+- **AI topic:** the pages under `ai/`, from
+  [Using Taito with AI agents](/ai/overview/), have the discovery steps,
+  safety rules and an `AGENTS.md` snippet. Keep them in step with the
+  command-line rules when they change.
 
 ## Hosting
 
@@ -426,5 +428,5 @@ that changes the docs; see
 ## Related
 
 - [Testing](/contributing/testing/#documentation-checks)
-- [Using Taito with AI agents](/guides/ai-agents/)
+- [Using Taito with AI agents](/ai/overview/)
 - [CLI reference](/reference/cli/) and [taito.yaml reference](/reference/config/)

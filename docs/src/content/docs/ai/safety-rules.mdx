@@ -1,0 +1,63 @@
+---
+title: Safety rules for agents
+description: Which Taito commands change an environment or reveal secrets, and the rules an agent follows before it runs them.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+An agent has your credentials, so it can change whatever you can. Know which
+commands change something, and give the agent rules for them.
+
+## Know which commands change an environment
+
+| Impact                       | Commands                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read only                    | `--help`, `config validate`, `config explain`, `doctor`, `links`, `task list`, `compose status`, `compose logs`, `kubernetes status`, `kubernetes logs`, `kubernetes show`, `cloud-run status`, `cloud-run logs`, `helm history`, `database status`, `database migrate log`, and any command with `--plan`                                                                                                |
+| Changes your computer        | `compose` commands without `--env`, and `database` commands against the local database                                                                                                                                                                                                                                                                                                                    |
+| Changes a remote environment | `deploy`, `environment apply`, `environment init`, `environment destroy`, `terraform module apply`, `helm upgrade`, `helm rollback`, `kubernetes scale`, `kubernetes restart`, `kubernetes edit`, `cloud-run restart`, `image promote`, `secret write`, `secret generate`, and `database` `import`, `restore`, `create`, `drop`, `recreate`, `kill` and `migrate deploy`, `revert`, `rebase` with `--env` |
+| Reveals secrets              | `secret read` without `--file`                                                                                                                                                                                                                                                                                                                                                                            |
+
+Tasks and plugin commands can do anything. Read their definition in
+`taito.yaml` (or `taito-go config explain`) and their plan before running them.
+
+<Aside type="caution">
+  Some commands, such as `taito-go secret write` and `taito-go image promote`,
+  change data without asking. Treat every command with `--env` as a change to
+  shared infrastructure unless the table above lists it as read only.
+</Aside>
+
+## Rules for agents
+
+- **Plan first.** Run a changing command with `--plan`, and for Terraform and
+  Helm with `--dry-run`, and show the result before running it for real.
+- **Ask before changing a remote environment,** and never touch `prod` (or any
+  environment the user did not name) without an explicit request.
+- **Name the environment.** A command without `--env` runs in `local`, and
+  the built-in providers never reach a remote service in it: a remote command
+  fails with exit status 2 and `needs an environment; pass --env`. Do not pick
+  an environment to make it pass; ask the user which one they mean. Tasks,
+  plugins, image builds and zone workflows are not covered: they run what the
+  project wrote, also without `--env`.
+- **Do not confirm on the user's behalf.** Workflows that destroy resources
+  and the `database` `create`, `drop`, `recreate` and `kill` actions ask for
+  confirmation, as do `import` and `restore` outside `local`. Without a
+  terminal they fail with
+  `pass --yes to confirm when stdin is not a terminal`; that is the cue to ask
+  the user, not to add `--yes`.
+- **Never print secrets.** Do not run `taito-go secret read` to stdout, and do
+  not echo variables that hold passwords. Pipe values between commands, write
+  them to a private file with `taito-go secret read --file`, or let tasks get them
+  through `secretRefs`. `--plan` shows secret bindings without values.
+- **Leave credentials to the user.** Signing in to cloud providers, registries
+  and clusters is the user's job; report an authentication error instead of
+  working around it.
+
+## Next steps
+
+- [Prompt and AGENTS.md](/ai/prompt-and-agents-md/): these rules as
+  instructions for your agent.
+- [Secrets](/concepts/secrets/): how values stay out of the agent's output.
+- [Preview a command](/kb/preview-a-command/): what `--plan` and `--dry-run`
+  show.
+- [Exit codes and errors](/reference/exit-codes/): what a failed command
+  tells the agent.

@@ -1,0 +1,35 @@
+---
+title: Command-line pitfalls
+description: The option order, environment names and interactive commands that coding agents get wrong with Taito.
+---
+
+Agents guess command lines from other tools. These are the rules of Taito
+that they get wrong most often.
+
+- **Options go after the command words:** `taito-go links --env dev`. A
+  command line that starts with an option other than `--env`, `--plan`,
+  `--output` or `--verbose` fails with exit status 2.
+- **For commands that pass arguments on, options go before the target:**
+  `task run`, `compose exec`, `compose run`, `kubernetes exec` and the
+  `database migrate` actions pass everything after the target to the tool, so
+  write `taito-go task run --env dev smoke-test`, not
+  `taito-go task run smoke-test --env dev`.
+- **Environments must be declared** under `environments` in `taito.yaml`,
+  by name or by a pattern such as `pr-*`. `taito-go config explain --env NAME`
+  shows which entry a name selects.
+- **Some commands are interactive**: `database connect`, `compose shell`,
+  `kubernetes shell` and `cloud-run shell` open a session and need a terminal.
+  Use `compose exec` or `kubernetes exec` with a command instead.
+
+See [Command-line basics](/start/command-line-basics/) for the full rules, and
+[Containers and tools](/concepts/containers-and-tools/) for where the tools
+run: Taito reports a missing tool with `taito-go doctor`, and does not install
+it.
+
+## Next steps
+
+- [Command-line basics](/start/command-line-basics/): the full rules.
+- [Global options](/reference/cli/global-options/): the options that every
+  command takes.
+- [Containers and tools](/concepts/containers-and-tools/): where the tools of
+  a command run.

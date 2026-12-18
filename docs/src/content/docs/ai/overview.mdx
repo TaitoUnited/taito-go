@@ -1,0 +1,71 @@
+---
+title: Using Taito with AI agents
+description: Let a coding agent run Taito commands. See what to set up, what to give the agent, and where the rules are.
+---
+
+Let a coding agent, such as Claude Code, Codex or Copilot, run Taito commands
+like any developer on your team. The pages of this section give you a prompt
+and an `AGENTS.md` snippet, and tell the agent how to find its way in a Taito
+project and what to be careful with.
+
+Taito suits agents well: every project has the same commands, `taito.yaml`
+describes the project in one file, and most commands can show what they would
+do before they do it.
+
+## Before you start
+
+- Your project has a `taito.yaml`. See
+  [Write taito.yaml](/guides/configure/write-taito-yaml/).
+- The agent runs in a shell where `taito-go` is on the `PATH`, with the same
+  tools and credentials that you would use. Taito uses your existing cloud
+  sign-ins and `kubectl` contexts, so the agent can reach whatever you can.
+- The command is `taito-go`, so that it can run next to Taito CLI (Bash),
+  which is `taito`; see [Installation](/start/installation/).
+
+## Set up an agent
+
+1. Give the agent its instructions: a prompt for one session, or a snippet
+   that stays in the repository. See
+   [Prompt and AGENTS.md](/ai/prompt-and-agents-md/).
+2. Read the [safety rules](/ai/safety-rules/) yourself, so that you know which
+   commands change an environment and what the agent must ask you first.
+3. Let the agent get to know the project with the commands of
+   [How an agent discovers a project](/ai/discover-a-project/).
+
+## Run several agents at the same time
+
+Give each agent a git worktree. Taito gives the local stack of every worktree
+its own containers, ports, links and database, so the agents do not stop each
+other's containers or migrate each other's database. See
+[Work in several git worktrees](/guides/local-development/worktrees/).
+
+## Migrate a project with an agent
+
+An agent can migrate a project from Taito CLI (Bash). The
+[migration guide](/legacy/migrate/) has the prompt for it, and is written for
+the agent to follow from top to bottom.
+
+## Give the agent these docs
+
+Every page of this site is also available as Markdown, at its path with `.md`
+in place of the trailing slash, such as `/ai/overview.md`. On each page,
+**Copy page** copies its Markdown to the clipboard, and **View as Markdown**
+opens it.
+
+The whole site is available as [llms.txt](https://llmstxt.org/) files, which
+[Read these docs as Markdown](/reference/automation/#read-these-docs-as-markdown)
+lists. `/llms-small.txt` is for small context windows, and
+`/_llms-txt/guides.txt`, `ai-agents.txt`, `reference.txt`, `extending.txt` and
+`tutorial.txt`
+hold one documentation set each.
+
+For a task in a project, point the agent at the guide for that task and the
+reference of the commands it uses, rather than the whole site.
+
+## Next steps
+
+- [Prompt and AGENTS.md](/ai/prompt-and-agents-md/): the instructions to give
+  your agent.
+- [Safety rules](/ai/safety-rules/): which commands change an environment.
+- [Automation reference](/reference/automation/): exit codes, JSON output and
+  environment variables, for agents and scripts.

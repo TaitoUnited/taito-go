@@ -108,6 +108,10 @@ const KB_SIDEBAR = [
 ];
 
 export default defineConfig({
+  // The page that the AI topic replaced; prompts and llms.txt used its URL.
+  redirects: {
+    '/guides/ai-agents': `${base.replace(/\/$/, '')}/ai/overview/`,
+  },
   site,
   base,
   trailingSlash: 'always',
@@ -168,7 +172,7 @@ export default defineConfig({
               '- Environments must be declared under `environments` in `taito.yaml`. Discover a project with `taito-go --help`, `taito-go COMMAND --help`, `taito-go config explain --env NAME`, `taito-go config validate` and `taito-go doctor`; preview with `--plan` before running commands that change an environment.',
               `- JSON Schema of taito.yaml: ${docsUrl}schema/taito.schema.json. JSON Schema of plugin manifests (taito-plugin.yaml): ${docsUrl}schema/taito-plugin.schema.json.`,
               `- Every command is in the CLI reference (${docsUrl}reference/cli/) and every taito.yaml setting in the configuration reference (${docsUrl}reference/config/). Start with the guides for tasks and the concepts for the model.`,
-              `- Every page has a Markdown version: add \`.md\` to its path without the trailing slash, such as ${docsUrl}guides/ai-agents.md. See ${docsUrl}guides/ai-agents/ for how to use Taito in an agent.`,
+              `- Every page has a Markdown version: add \`.md\` to its path without the trailing slash, such as ${docsUrl}ai/overview.md. See ${docsUrl}ai/overview/ for how to use Taito in an agent.`,
             ].join('\n'),
           ].join('\n\n'),
           optionalLinks: [
@@ -197,7 +201,13 @@ export default defineConfig({
                 'recipes/**',
               ],
               description:
-                'getting started, concepts, task-oriented guides (including using Taito with AI agents), cloud provider pages, the knowledge base and recipes',
+                'getting started, concepts, task-oriented guides, cloud provider pages, the knowledge base and recipes',
+            },
+            {
+              label: 'AI agents',
+              paths: ['ai/**', 'guides/local-development/worktrees'],
+              description:
+                'using Taito with coding agents: a prompt and an AGENTS.md snippet, how an agent discovers a project, safety rules, command-line pitfalls, and a local stack for each git worktree',
             },
             {
               label: 'Reference',
@@ -222,7 +232,7 @@ export default defineConfig({
           demote: ['tutorial/**', 'legacy/**'],
           exclude: ['contributing/**'],
         }),
-        // The site has five topics, each with its own sidebar. Header.astro
+        // The site has six topics, each with its own sidebar. Header.astro
         // shows them as tabs.
         starlightSidebarTopics(
           [
@@ -266,7 +276,6 @@ export default defineConfig({
                     'guides/configure/user-and-organization-defaults',
                     'guides/configure/validate-and-explain',
                     'guides/links-and-tools/links',
-                    'guides/ai-agents',
                   ],
                 },
                 {
@@ -384,6 +393,23 @@ export default defineConfig({
                     'tutorial/09-running-in-production',
                     'tutorial/10-custom-tasks-and-plugins',
                     'tutorial/11-zones',
+                  ],
+                },
+              ],
+            },
+            {
+              label: 'AI',
+              link: '/ai/overview/',
+              icon: 'comment-alt',
+              items: [
+                {
+                  label: 'AI agents',
+                  items: [
+                    'ai/overview',
+                    'ai/prompt-and-agents-md',
+                    'ai/discover-a-project',
+                    'ai/safety-rules',
+                    'ai/command-line-pitfalls',
                   ],
                 },
               ],

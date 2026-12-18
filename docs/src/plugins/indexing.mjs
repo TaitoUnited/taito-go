@@ -114,6 +114,11 @@ export async function checkIndexing(dir, indexing) {
 
   for (const page of pages) {
     const html = await readFile(join(dir, page), 'utf8');
+
+    // A redirect of astro.config.mjs is a page of Astro's own, which always
+    // has a plain noindex and a canonical link to its destination.
+    if (/^<!doctype html><title>Redirecting to: /i.test(html)) continue;
+
     const hasTag = ROBOTS_META.test(html);
 
     if (hasTag) tagged++;

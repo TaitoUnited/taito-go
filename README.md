@@ -29,7 +29,7 @@ The documentation is at <https://taitounited.github.io/taito-go/>. Start with:
 - [Installation](https://taitounited.github.io/taito-go/start/installation/) and [Quick start](https://taitounited.github.io/taito-go/start/quick-start/)
 - [Migrate from the Bash version](https://taitounited.github.io/taito-go/legacy/migrate/), for a project that uses Taito CLI (Bash)
 - [Write taito.yaml](https://taitounited.github.io/taito-go/guides/configure/write-taito-yaml/)
-- [Use Taito with AI agents](https://taitounited.github.io/taito-go/guides/ai-agents/)
+- [Use Taito with AI agents](https://taitounited.github.io/taito-go/ai/overview/)
 - [CLI reference](https://taitounited.github.io/taito-go/reference/cli/) and [taito.yaml reference](https://taitounited.github.io/taito-go/reference/config/)
 
 The source of the site is in [`docs/`](docs/); to build and preview it, see [docs/README.md](docs/README.md).

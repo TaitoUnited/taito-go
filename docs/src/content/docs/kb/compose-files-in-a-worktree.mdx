@@ -1,0 +1,108 @@
+---
+title: Fix 'the Compose files cannot run next to the stack of another git worktree'
+description: You see this error in a linked git worktree when a Compose file sets container_name or publishes a port that Taito cannot move, and related errors of --worktree and compose.worktrees.shared.
+---
+
+In a linked git worktree, Taito gives the local stack a Compose project name
+and ports of its own, so that it runs next to the stacks of the other
+worktrees. See
+[Work in several git worktrees](/guides/local-development/worktrees/). When a
+Compose file has something that two stacks cannot both have, the command
+stops and lists each problem:
+
+```text
+taito-go: the Compose files cannot run next to the stack of another git worktree:
+- compose.yaml: the service web sets container_name, which only one stack on this computer can have: remove it, so that Docker Compose names the container after the project
+- compose.yaml: the service api: the published port ${API_PORT} has no value: set the variable API_PORT, or give it a default as in ${API_PORT:-3000}
+To run this worktree with the names and ports of the main checkout instead, set compose.worktrees.enabled to false in taito.yaml
+```
+
+The main checkout does not get the error: it runs the Compose files as they
+are.
+
+## A service sets container_name
+
+Docker allows one container of a name on a computer, so the second stack
+would fail to start. Remove `container_name` from the service. Docker Compose
+then names the container after the project and the service, such as
+`shop-fix-login-web-1`, and `taito-go compose exec web` finds it by the
+service name.
+
+## A published port has no value or is not a number
+
+Taito adds the offset of the worktree to each published port, so it must
+know the number. It reads a variable from `taito.yaml`, the shell and the
+`.env` file of the project.
+
+| Port in the Compose file   | Result                                               |
+| -------------------------- | ---------------------------------------------------- |
+| `"3000:3000"`              | Moved, to `3100:3000` in the first worktree          |
+| `"${WEB_PORT:-3000}:3000"` | Moved, from the value of `WEB_PORT` or from `3000`   |
+| `"6000-6002:6000-6002"`    | Moved as a range                                     |
+| `"3000"`                   | Left as it is: Docker chooses the published port     |
+| `"${WEB_PORT}:3000"`       | Fails when `WEB_PORT` has no value: give a default   |
+| `"${HOST}${PORT}:3000"`    | Fails: write a number, or one variable with a number |
+
+## A port would be above 65535
+
+```text
+compose.yaml: the service web: the published port 65500 would be 65600 in this worktree, which is above 65535: lower compose.worktrees.portStep, or remove worktrees that are gone with compose prune
+```
+
+Worktree N adds N times `compose.worktrees.portStep` (100 by default) to
+each port. Lower the step, or free the numbers of removed worktrees:
+
+```bash
+taito-go compose list
+taito-go compose prune
+```
+
+## compose.worktrees.shared names a service that cannot be shared
+
+```text
+compose.worktrees.shared names "cache", which is not a service of the Compose files: their services are db, web
+```
+
+List Compose service names under `shared`, not the targets of
+`compose.targets` or the names under `databases`.
+
+```text
+compose.worktrees.shared names db, the server of the mysql database app: a database for each worktree on a shared server needs PostgreSQL; remove db from shared
+```
+
+Taito creates a database for each worktree only on a PostgreSQL server.
+Remove the service from `shared`: every worktree then runs its own server.
+
+## The repository has no git worktree named NAME
+
+```text
+the repository has no git worktree named "fix-logn": its worktrees are fix-login, main
+```
+
+`--worktree` and `TAITO_WORKTREE` take the names of the message: `main` for
+the main checkout, and for a linked worktree the name that
+`taito-go compose list` shows, which is the name of its directory in lower
+case. When the message says that the worktree is gone, its directory was
+removed: `taito-go compose prune` removes what it left.
+
+## Run the worktree without a stack of its own
+
+When the Compose files cannot change, turn the feature off. Every worktree
+then uses the names and ports of the main checkout, and only one of them can
+run at a time:
+
+```yaml title="taito.yaml"
+compose:
+  worktrees:
+    enabled: false
+```
+
+## Check the result
+
+```bash
+taito-go compose config
+taito-go config explain
+```
+
+`compose config` prints the Compose configuration with the ports of the
+worktree, and `config explain` lists them under `Worktree port`.

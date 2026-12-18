@@ -253,18 +253,18 @@ clone a number by hand with `TAITO_INSTANCE=1` in its terminal.
 
 ## Troubleshooting
 
-- **`the service web sets container_name`** Remove `container_name` from the
-  Compose file: only one container on a computer can have the name.
-- **`the published port … is not a number`** Write the published port as a
-  number or as one variable with a default, such as `${WEB_PORT:-3000}`.
 - **`Bind for 0.0.0.0:3100 failed: port is already allocated`** Another
   program uses the port of the worktree. Stop it, or change
-  `compose.worktrees.portStep`.
+  `compose.worktrees.portStep`. See
+  [Fix 'port is already allocated'](/kb/port-already-allocated/).
 - **The application of a worktree uses the database of another.** With a
   shared server, the Compose file must pass
   `${TAITO_DATABASE_<DATABASE>_NAME}` to the application, not a fixed name.
-- **`the repository has no git worktree named "NAME"`** The message lists the
-  names that `--worktree` takes.
+- **`the Compose files cannot run next to the stack of another git worktree`**
+  A Compose file sets `container_name`, or publishes a port that Taito cannot
+  move. See
+  [the knowledge base article](/kb/compose-files-in-a-worktree/), which also
+  covers the errors of `--worktree` and `compose.worktrees.shared`.
 
 ## Next steps
 

@@ -11,13 +11,15 @@ its own. Taito gives the stack of each worktree its own containers, ports,
 links and database, so a migration in one worktree never reaches the
 database of another.
 
-There is nothing to configure: a `taito-go` command that runs in a linked
-worktree does it by itself, in the `local` environment. The main checkout and
+There is nothing to configure in a project with a `compose` section: a
+`taito-go` command that runs in a linked worktree does it by itself, in the
+`local` environment. The main checkout and
 every other environment work as before.
 
 ## Before you start
 
-- The project starts with `taito-go compose start`. See
+- `taito.yaml` has a `compose` section, and the project starts with
+  `taito-go compose start`. See
   [Start, stop and restart](/guides/local-development/start-and-stop/).
 - Docker Compose 2.24 or later, which Docker Desktop and the `taito-tools`
   image have.
@@ -157,6 +159,10 @@ database data, and asks once before it does. It never touches the main
 checkout or a worktree that still exists, and it leaves a Compose project or
 a database that another stack uses too. `--plan` shows what it would remove.
 
+Run it before you create a worktree again in the directory of one that you
+removed. Otherwise the new worktree takes over the number, the stack and the
+database of the old one.
+
 To remove the stack of a worktree that still exists, such as right before
 you remove the worktree, name it:
 
@@ -246,6 +252,12 @@ suggests a step that fits.
 
 `enabled: false` turns the feature off: every worktree then uses the names
 and ports of the main checkout, and only one of them can run at a time.
+
+<Aside type="caution">
+  With `enabled: false`, or with `TAITO_INSTANCE=0` in a terminal, a worktree
+  uses the containers and the database of the main checkout. A migration or
+  `taito-go database recreate` there changes the data of the main checkout.
+</Aside>
 
 Two clones of a repository are not worktrees of each other. Give the second
 clone a number by hand with `TAITO_INSTANCE=1` in its terminal.

@@ -157,7 +157,9 @@ func (app *App) composeListCommand() *cobra.Command {
 				return err
 			}
 
-			return app.writeValue(stacks, func(out io.Writer) error {
+			list := worktreeList{SchemaVersion: 1, Worktrees: stacks}
+
+			return app.writeValue(list, func(out io.Writer) error {
 				table := ui.Table{
 					Border: true,
 					Header: []string{
@@ -454,6 +456,12 @@ func (app *App) composePruneCommand() *cobra.Command {
 			)})
 		},
 	})
+}
+
+// worktreeList is the JSON form of compose list.
+type worktreeList struct {
+	SchemaVersion int             `json:"schemaVersion"`
+	Worktrees     []worktreeStack `json:"worktrees"`
 }
 
 // keptNames are the Compose projects and the databases that the stacks

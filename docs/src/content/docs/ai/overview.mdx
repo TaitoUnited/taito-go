@@ -17,9 +17,11 @@ your approval before the agent changes an environment that others use.
 
 - Your project has a `taito.yaml`. See
   [Write taito.yaml](/guides/configure/write-taito-yaml/).
-- The agent runs in a shell where `taito-go` is on the `PATH`, with the same
-  tools and credentials that you would use. Taito uses your existing cloud
-  sign-ins and `kubectl` contexts, so the agent can reach whatever you can.
+- The agent runs in a shell where `taito-go` is on the `PATH`. Taito uses
+  the cloud sign-ins and `kubectl` contexts of that shell, so the agent can
+  reach whatever its credentials reach. Give it none for the environments
+  that it must never change: the policy below covers the commands of Taito,
+  not the other tools.
 - The command is `taito-go`, so that it can run next to Taito CLI (Bash),
   which is `taito`; see [Installation](/start/installation/).
 
@@ -41,7 +43,7 @@ your approval before the agent changes an environment that others use.
 2. Write the instructions for the agent and the hook of Claude Code, and
    commit them:
 
-   ```bash
+   ```sh
    taito-go agent init
    ```
 
@@ -52,7 +54,22 @@ your approval before the agent changes an environment that others use.
 
    See [Instructions for the agent](/ai/prompt-and-agents-md/).
 
-3. Start the agent in the project root, and ask it to get to know the
+   In a project with a `CLAUDE.md`, `agent init` also tells you to add the
+   line `@AGENTS.md` to it: Claude Code reads `CLAUDE.md`, and not
+   `AGENTS.md`. Without that line the agent does not get the instructions.
+
+3. Check what the policy says of a command, without running it:
+
+   ```sh
+   taito-go agent check -- taito-go deploy --env prod app
+   ```
+
+   ```text
+   deny: agents may not change prod (agents.deny in taito.yaml)
+   deploy  change  prod  deny
+   ```
+
+4. Start the agent in the project root, and ask it to get to know the
    project. The instructions tell it which commands to run; see
    [How an agent discovers a project](/ai/discover-a-project/).
 

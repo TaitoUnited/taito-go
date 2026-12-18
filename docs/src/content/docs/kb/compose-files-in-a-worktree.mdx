@@ -81,9 +81,12 @@ the repository has no git worktree named "fix-logn": its worktrees are fix-login
 
 `--worktree` and `TAITO_WORKTREE` take the names of the message: `main` for
 the main checkout, and for a linked worktree the name that
-`taito-go compose list` shows: the name of its directory in lower case,
-without the name of the project in front. When the message says that the worktree is gone, its directory was
-removed: `taito-go compose prune` removes what it left.
+`taito-go compose list` shows. That is the name of its directory in lower
+case, without the name of the project in front, and with `-` for every
+character other than a letter or a digit. A name of more than 24 characters
+is cut, and a name that another worktree has gets a few characters of its
+path at the end, as in `fix-login-3f9a1c`. When the message says that the
+worktree is gone, its directory was removed: `taito-go compose prune` removes what it left.
 
 ## Run the worktree without a stack of its own
 

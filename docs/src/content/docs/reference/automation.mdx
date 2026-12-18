@@ -12,21 +12,24 @@ the machine-readable forms of the configuration and of these docs.
 `--output json` (or `-o json`) prints machine-readable output on stdout from
 the commands that have a JSON form:
 
-| Command                                                    | JSON output                                      |
-| ---------------------------------------------------------- | ------------------------------------------------ |
-| Any command with `--plan`                                  | The plan: the steps that the command runs        |
-| `taito-go doctor`                                          | The configuration and tool checks                |
-| `taito-go config validate`                                 | Whether the configuration is valid               |
-| `taito-go config explain`                                  | The configuration of an environment              |
-| `taito-go task list`                                       | The project and plugin tasks                     |
-| `taito-go links`                                           | The links of the project                         |
-| `taito-go database proxy`                                  | Where to connect to a locally published database |
-| `taito-go environment output`, `taito-go environment info` | The outputs and the state of an environment      |
-| `taito-go zone status`                                     | The outputs and the state of a zone              |
-| `taito-go zone doctor`                                     | The checks of a zone                             |
-| `taito-go random string`, `words`, `uuid`                  | The random value                                 |
-| `taito-go version`                                         | `version` and, when known, `revision`            |
-| `taito-go extension run`, `taito-go ext database env`      | For plugin authors                               |
+| Command                                                    | JSON output                                       |
+| ---------------------------------------------------------- | ------------------------------------------------- |
+| Any command with `--plan`                                  | The plan: the steps that the command runs         |
+| `taito-go doctor`                                          | The configuration and tool checks                 |
+| `taito-go config validate`                                 | Whether the configuration is valid                |
+| `taito-go config explain`                                  | The configuration of an environment               |
+| `taito-go task list`                                       | The project and plugin tasks                      |
+| `taito-go links`                                           | The links of the project                          |
+| `taito-go commands`                                        | Every command, with its effect and options        |
+| `taito-go agent check`                                     | What the policy for agents says of a command line |
+| `taito-go compose list`                                    | The local stacks of the git worktrees             |
+| `taito-go database proxy`                                  | Where to connect to a locally published database  |
+| `taito-go environment output`, `taito-go environment info` | The outputs and the state of an environment       |
+| `taito-go zone status`                                     | The outputs and the state of a zone               |
+| `taito-go zone doctor`                                     | The checks of a zone                              |
+| `taito-go random string`, `words`, `uuid`                  | The random value                                  |
+| `taito-go version`                                         | `version` and, when known, `revision`             |
+| `taito-go extension run`, `taito-go ext database env`      | For plugin authors                                |
 
 ```sh
 taito-go links --env dev --output json
@@ -166,8 +169,12 @@ Two environment variables change the styling:
 
 ### Confirmations
 
-Commands that change or delete something ask for confirmation. When stdin is
-not a terminal, they fail with a usage error instead of waiting for an answer:
+Commands that delete something, and many that change a remote environment,
+ask for confirmation. Some change without asking, such as
+`taito-go secret write` and `taito-go image promote`; the
+[effect](/ai/command-effects/) of a command tells what it changes. When stdin
+is not a terminal, a command that asks fails with a usage error instead of
+waiting for an answer:
 
 ```text
 taito-go: pass --yes to confirm when stdin is not a terminal

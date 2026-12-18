@@ -8,7 +8,10 @@ that they get wrong most often.
 
 - **Options go after the command words:** `taito-go links --env dev`. A
   command line that starts with an option other than `--env`, `--plan`,
-  `--output` or `--verbose` fails with exit status 2.
+  `--output`, `--verbose` or `--worktree` fails with exit status 2.
+- **`--worktree` goes before the command words:**
+  `taito-go --worktree fix-login links`. After them it is refused, so that a
+  command never runs in another checkout than the one you named.
 - **For commands that pass arguments on, options go before the target:**
   `task run`, `compose exec`, `compose run`, `kubernetes exec` and the
   `database migrate` actions pass everything after the target to the tool, so

@@ -46,8 +46,8 @@ Whether a command reads, changes or removes something is its effect; see
 
 Ask what the policy says about a command line, without running it:
 
-```bash
-taito-go agent check "taito-go db drop:prod"
+```sh
+taito-go agent check -- taito-go database drop --env prod app
 ```
 
 ```text
@@ -55,9 +55,12 @@ deny: agents may not remove data or resources of prod (agents.deny in taito.yaml
 database drop  destructive  prod  deny
 ```
 
-The first line is the decision: `allow`, `ask` when you have to approve, or
-`deny`. The second shows how Taito read the command: `db drop:prod` is
-`database drop`, a destructive command, for `prod`.
+The first line is the decision: `allow` for a line that only reads or plans,
+`ask` when you have to approve, `deny`, or `none` for everything else, such
+as a change that the policy allows or a line with other commands. The second
+shows how Taito read the command: `database drop`, a destructive command,
+for `prod`. An [alias](/reference/cli/command-aliases/) is read as the
+command that it stands for.
 
 ## Approve commands in Claude Code
 
@@ -67,7 +70,7 @@ A hook lets you approve a command in the permission prompt of Claude Code.
 
 1. Set the project up, and commit the files that it writes:
 
-   ```bash
+   ```sh
    taito-go agent init
    ```
 
@@ -78,7 +81,8 @@ A hook lets you approve a command in the permission prompt of Claude Code.
 
    `agent init` adds the hook to `.claude/settings.json` and keeps the other
    settings of the file. It also writes the
-   [instructions for the agent](/ai/prompt-and-agents-md/).
+   [instructions for the agent](/ai/prompt-and-agents-md/); see
+   [Set up an agent](/ai/overview/#set-up-an-agent) for the whole setup.
 
 2. Start Claude Code in the project root, where `taito.yaml` is. Claude Code
    reads `.claude/settings.json` only from the directory where a session
@@ -131,7 +135,7 @@ Without the hook, you approve the plan of a command in your own terminal.
 2. Approve the plan in your own terminal. Taito shows the project, the
    command and what it would run, and asks:
 
-   ```bash
+   ```sh
    taito-go approve a41f9c2e
    ```
 

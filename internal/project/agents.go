@@ -64,7 +64,12 @@ func (agents *Agents) validate() error {
 	}
 
 	for _, list := range []string{"allow", "approve", "deny"} {
-		for _, name := range lists[list] {
+		for index, name := range lists[list] {
+			if slices.Contains(lists[list][:index], name) {
+				problem := fmt.Errorf("agents.%s: %q is listed twice", list, name)
+				problems = append(problems, entry(problem, "agents", list))
+			}
+
 			if !environmentKey.MatchString(name) {
 				problem := fmt.Errorf(
 					"agents.%s: %q must be an environment name or a pattern such as pr-*",

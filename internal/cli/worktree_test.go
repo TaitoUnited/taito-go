@@ -365,9 +365,12 @@ func TestComposeListAndPrune(t *testing.T) {
 
 	got := runIn(t, main, "", listing, "compose", "list", "--output", "json")
 
-	var stacks []worktreeStack
+	var list worktreeList
 
-	if err := json.Unmarshal([]byte(got.stdout), &stacks); err != nil || len(stacks) != 3 {
+	err := json.Unmarshal([]byte(got.stdout), &list)
+	stacks := list.Worktrees
+
+	if err != nil || list.SchemaVersion != 1 || len(stacks) != 3 {
 		t.Fatalf("list: %s, %v, %v", got.stdout, got.err, err)
 	}
 

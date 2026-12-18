@@ -376,29 +376,6 @@ export default defineConfig({
               ],
             },
             {
-              label: 'Tutorial',
-              link: '/tutorial/01-start-a-new-project/',
-              icon: 'rocket',
-              items: [
-                {
-                  label: 'From laptop to production',
-                  items: [
-                    'tutorial/01-start-a-new-project',
-                    'tutorial/02-local-development',
-                    'tutorial/03-version-control',
-                    'tutorial/04-remote-environments',
-                    'tutorial/05-configuration-and-secrets',
-                    'tutorial/06-databases-and-files',
-                    'tutorial/07-cloud-services-and-terraform',
-                    'tutorial/08-production-setup',
-                    'tutorial/09-running-in-production',
-                    'tutorial/10-custom-tasks-and-plugins',
-                    'tutorial/11-zones',
-                  ],
-                },
-              ],
-            },
-            {
               label: 'AI',
               link: '/ai/overview/',
               icon: 'comment-alt',
@@ -415,12 +392,6 @@ export default defineConfig({
                   ],
                 },
               ],
-            },
-            {
-              label: 'Knowledge base',
-              link: '/kb/',
-              icon: 'information',
-              items: KB_SIDEBAR,
             },
             {
               label: 'Reference',
@@ -473,6 +444,35 @@ export default defineConfig({
                   ],
                 },
               ],
+            },
+            {
+              label: 'Tutorial',
+              link: '/tutorial/01-start-a-new-project/',
+              icon: 'rocket',
+              items: [
+                {
+                  label: 'From laptop to production',
+                  items: [
+                    'tutorial/01-start-a-new-project',
+                    'tutorial/02-local-development',
+                    'tutorial/03-version-control',
+                    'tutorial/04-remote-environments',
+                    'tutorial/05-configuration-and-secrets',
+                    'tutorial/06-databases-and-files',
+                    'tutorial/07-cloud-services-and-terraform',
+                    'tutorial/08-production-setup',
+                    'tutorial/09-running-in-production',
+                    'tutorial/10-custom-tasks-and-plugins',
+                    'tutorial/11-zones',
+                  ],
+                },
+              ],
+            },
+            {
+              label: 'Knowledge base',
+              link: '/kb/',
+              icon: 'information',
+              items: KB_SIDEBAR,
             },
           ],
           // The landing page has no sidebar and belongs to no topic.

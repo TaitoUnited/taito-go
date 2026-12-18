@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -37,10 +38,15 @@ type App struct {
 	// settings are the user settings.
 	settings userSettings
 
-	env     string
-	output  string
-	plan    bool
-	verbose bool
+	env    string
+	output string
+	plan   bool
+	// worktree is the --worktree option: the git worktree whose project
+	// the command runs in.
+	worktree string
+	// worktreeNote prints the worktree of the command once.
+	worktreeNote sync.Once
+	verbose      bool
 
 	// shortFor is the short form that the command line was, and longForm
 	// the command that it stands for and that runs.
@@ -101,14 +107,18 @@ func (app *App) providers() ops.Providers {
 // workDir returns where the project search starts: Dir, or the working
 // directory.
 func (app *App) workDir() (string, error) {
-	if app.Dir != "" {
-		return app.Dir, nil
+	directory := app.Dir
+
+	if directory == "" {
+		var err error
+
+		if directory, err = os.Getwd(); err != nil {
+			return "", fmt.Errorf("get working directory: %w", err)
+		}
 	}
 
-	directory, err := os.Getwd()
-
-	if err != nil {
-		return "", fmt.Errorf("get working directory: %w", err)
+	if name := cmp.Or(app.worktree, os.Getenv(worktreeVariable)); name != "" {
+		return worktreeDirectory(directory, name)
 	}
 
 	return directory, nil
@@ -165,6 +175,8 @@ func (app *App) resolve() (project.Effective, error) {
 
 	if err == nil {
 		file.MarkShared(&config)
+
+		config, err = app.inWorktree(config)
 	}
 
 	return config, err

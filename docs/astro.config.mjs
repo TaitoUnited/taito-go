@@ -277,6 +277,7 @@ export default defineConfig({
                     'guides/local-development/logs-shell-exec',
                     'guides/local-development/copy-files',
                     'guides/local-development/recreate-and-clean-up',
+                    'guides/local-development/worktrees',
                   ],
                 },
                 {

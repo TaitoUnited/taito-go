@@ -28,6 +28,8 @@ The commands run `docker compose` from the project root, with the project name a
 | [`taito-go compose down`](#taito-go-compose-down) | Stop and remove the containers of the project. | plan |
 | [`taito-go compose copy-secrets`](#taito-go-compose-copy-secrets) | Copy the secrets of an environment to its Compose server. | plan |
 | [`taito-go compose suggest`](#taito-go-compose-suggest) | Suggest compose.services settings from the Compose files. | - |
+| [`taito-go compose list`](#taito-go-compose-list) | List the local stacks of the git worktrees of the repository. | JSON |
+| [`taito-go compose prune`](#taito-go-compose-prune) | Remove the local stacks of git worktrees that are gone. | plan |
 
 Every command also takes the [global options](/reference/cli/global-options/).
 
@@ -519,6 +521,59 @@ Runs the hooks of plugins that name `compose suggest`; see [Add a hook](/extend/
 taito-go compose suggest
 # Make the changes
 taito-go compose suggest --write
+```
+
+## taito-go compose list
+
+List the local stacks of the git worktrees of the repository.
+
+```sh
+taito-go compose list
+```
+
+List shows the local stack of each checkout of the repository: the main checkout, and every linked git worktree in which a taito-go command has run. For each it gives the name that `--worktree` takes, the number of the worktree, what the worktree adds to each port of the main checkout, the Compose project name, what Docker Compose reports for the stack, and the directory. A worktree whose directory is gone is marked: `taito-go compose prune` removes what it left.
+
+Supports `--output json`.
+
+Runs the hooks of plugins that name `compose list`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+**Examples**
+
+```sh
+taito-go compose list
+taito-go compose list --output json
+```
+
+## taito-go compose prune
+
+Remove the local stacks of git worktrees that are gone.
+
+```sh
+taito-go compose prune
+```
+
+Prune removes what the local stacks of removed git worktrees left on this computer: their containers, networks, volumes, with the data of their databases, and the images that Docker Compose built for them. It runs `docker compose down` `--volumes` `--remove-orphans` `--rmi` local for each Compose project name that was started in a worktree whose directory no longer exists, and frees the number of the worktree.
+
+It never touches the main checkout, and leaves every worktree that still exists alone. To remove the stack of a worktree that exists, name it: `taito-go --worktree NAME compose prune`. It lists what it removes and asks once, unless `--yes` is given.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `compose prune`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--yes` | - | boolean | - | Remove without asking. |
+
+**Examples**
+
+```sh
+taito-go compose prune
+# See what it would remove
+taito-go compose prune --plan
+# Remove the stack of a worktree before git worktree remove
+taito-go --worktree fix-login compose prune --yes
 ```
 
 ## Related

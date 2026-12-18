@@ -57,6 +57,8 @@ func newRoot(app *App) *cobra.Command {
 	flags.BoolVarP(&app.plan, "plan", "n", false, "show the commands without running them")
 	flags.BoolVarP(&app.verbose, "verbose", "v", false,
 		"print each external command before it runs")
+	flags.StringVarP(&app.worktree, "worktree", "w", "",
+		"run the command in a git worktree of the repository, by name; main is the main checkout")
 	flags.BoolP("quiet", "q", false, "accepted for compatibility with the Bash CLI")
 	_ = flags.MarkHidden("quiet")
 

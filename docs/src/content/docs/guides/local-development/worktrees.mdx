@@ -1,0 +1,212 @@
+---
+title: Work in several git worktrees
+description: Run the local stack of each git worktree at the same time, with its own containers, ports, links and database.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Develop two features side by side, yourself or with AI agents, each in a
+[git worktree](https://git-scm.com/docs/git-worktree) with a local stack of
+its own. Taito gives the stack of each worktree its own containers, ports,
+links and database, so a migration in one worktree never reaches the
+database of another.
+
+There is nothing to configure: a `taito-go` command that runs in a linked
+worktree does it by itself, in the `local` environment. The main checkout and
+every other environment work as before.
+
+## Before you start
+
+- The project starts with `taito-go compose start`. See
+  [Start, stop and restart](/guides/local-development/start-and-stop/).
+- Docker Compose 2.24 or later, which Docker Desktop and the `taito-tools`
+  image have.
+- The Compose files publish their ports as numbers, or as one variable with a
+  number, such as `"3000:3000"` or `"${WEB_PORT:-3000}:3000"`, and set no
+  `container_name`. Taito tells you when a file does not fit.
+
+## Start the stack of a worktree
+
+```sh
+git worktree add ../shop-fix-login -b fix-login
+cd ../shop-fix-login
+taito-go compose start --detach
+```
+
+```text
+Worktree shop-fix-login (instance 1)
+ Container shop-fix-login-db-1  Started
+ Container shop-fix-login-web-1  Started
+```
+
+Every command in the worktree now works on that stack: `taito-go links`,
+`taito-go compose logs web`, `taito-go database connect app` and
+`taito-go database migrate deploy app` reach the containers and the database
+of the worktree. The first line, on stderr, tells which worktree a command
+runs in.
+
+## What a worktree gets
+
+The first command in a linked worktree gives it a number, from 1. The main
+checkout is 0 and keeps its names and ports.
+
+| What                   | In the main checkout    | In worktree 1                                    |
+| ---------------------- | ----------------------- | ------------------------------------------------ |
+| Compose project name   | `shop`                  | `shop-fix-login`                                 |
+| Published ports        | `3000`, `5432`          | `3100`, `5532`: plus 100 times the number        |
+| Local database ports   | `127.0.0.1:5432`        | `127.0.0.1:5532`                                 |
+| Links to this computer | `http://localhost:3000` | `http://localhost:3100`                          |
+| Containers and volumes | Those of `shop`         | Its own, so its own database data and migrations |
+
+The Compose project name is `compose.projectName`, or else the name of the
+project, and the name of the worktree directory. The Compose files are not
+changed: Taito replaces their ports in the Compose file that it writes while
+a command runs. See it with `taito-go compose config` or `--plan`:
+
+```sh
+taito-go config explain
+```
+
+```text
+Compose name     shop-fix-login
+Worktree         shop-fix-login (instance 1): each port of the main checkout plus 100
+Worktree port    db → 5532
+Worktree port    web → 3100
+```
+
+A link moves when it points to `localhost` or `127.0.0.1` at a port that the
+stack publishes. Other links stay as they are.
+
+<Aside type="caution">
+  A new worktree starts with an empty database. Run the migrations and the seed
+  of the project in it, as after a fresh clone.
+</Aside>
+
+## Read the ports in the application
+
+An application that builds its own URLs, such as the address of its API or
+its CORS origins, reads the port of the worktree from these values, which
+Compose files, tasks and plugins get like the other
+[`TAITO_*` values](/concepts/variables/):
+
+| Value                  | In a worktree                                  |
+| ---------------------- | ---------------------------------------------- |
+| `TAITO_INSTANCE`       | The number of the worktree.                    |
+| `TAITO_PORT_<SERVICE>` | The first published port of a Compose service. |
+
+They are not set in the main checkout, so give them the values of the main
+checkout as defaults:
+
+```yaml title="compose.yaml"
+services:
+  web:
+    ports:
+      - '3000:3000'
+    environment:
+      API_URL: http://localhost:${TAITO_PORT_API:-4000}
+```
+
+## Run a command in another worktree
+
+`--worktree NAME` (`-w`) runs a command in a worktree from anywhere in the
+repository, with the `taito.yaml` of that worktree. `main` is the main
+checkout:
+
+```sh
+taito-go -w shop-fix-login database connect app
+taito-go -w shop-fix-login compose logs web
+taito-go -w main links
+```
+
+`TAITO_WORKTREE=NAME` does the same for every command of a terminal that you
+keep for one worktree.
+
+## List the stacks
+
+```sh
+taito-go compose list
+```
+
+```text
+╭────────────────┬──────────┬───────┬─────────────────┬────────────┬────────────────────────╮
+│ Worktree       │ Instance │ Ports │ Compose project │ Status     │ Directory              │
+├────────────────┼──────────┼───────┼─────────────────┼────────────┼────────────────────────┤
+│ main (here)    │ 0        │ +0    │ shop            │ running(2) │ /home/me/shop          │
+│ shop-fix-login │ 1        │ +100  │ shop-fix-login  │ running(2) │ /home/me/shop-fix-login│
+╰────────────────┴──────────┴───────┴─────────────────┴────────────┴────────────────────────╯
+```
+
+`--output json` gives the same as data, for scripts and agents.
+
+## Clean up
+
+Removing a worktree with `git worktree remove` leaves its containers,
+volumes and images on your computer. `taito-go compose list` and the commands
+in other worktrees remind you, and one command removes them:
+
+```sh
+taito-go compose prune
+```
+
+It removes the stacks of worktrees whose directory is gone, with their
+database data, and asks once before it does. It never touches the main
+checkout or a worktree that still exists. `--plan` shows what it would
+remove.
+
+To remove the stack of a worktree that still exists, such as right before
+you remove the worktree, name it:
+
+```sh
+taito-go -w shop-fix-login compose prune --yes
+git worktree remove ../shop-fix-login
+```
+
+An agent that creates worktrees should run these two commands when it is
+done with one.
+
+## Change the settings
+
+```yaml title="taito.yaml"
+compose:
+  worktrees:
+    portStep: 10 # worktree N adds N × 10 to each port
+```
+
+`enabled: false` turns the feature off: every worktree then uses the names
+and ports of the main checkout, and only one of them can run at a time.
+
+Two clones of a repository are not worktrees of each other. Give the second
+clone a number by hand with `TAITO_INSTANCE=1` in its terminal.
+
+## Limits
+
+- **Outside services with a fixed address.** An OAuth redirect URI or a
+  webhook that is registered as `localhost:3000` does not follow the port of
+  a worktree. Test those in the main checkout.
+- **`extends` and `include`.** Taito reads the ports of the Compose files
+  of `compose.files`, not of the files that they pull in.
+- **Fixed image names.** Two worktrees that build an image with the same
+  `image:` name overwrite each other's image. Leave `image:` out of services
+  with `build:`, or read `${TAITO_COMPOSE_PROJECT}` in the name.
+
+## Troubleshooting
+
+- **`the service web sets container_name`** Remove `container_name` from the
+  Compose file: only one container on a computer can have the name.
+- **`the published port … is not a number`** Write the published port as a
+  number or as one variable with a default, such as `${WEB_PORT:-3000}`.
+- **`Bind for 0.0.0.0:3100 failed: port is already allocated`** Another
+  program uses the port of the worktree. Stop it, or change
+  `compose.worktrees.portStep`.
+- **`the repository has no git worktree named "NAME"`** The message lists the
+  names that `--worktree` takes.
+
+## Next steps
+
+- [Start, stop and restart](/guides/local-development/start-and-stop/): the
+  commands that every stack takes.
+- [Schema migrations](/guides/databases/migrations/): bring the database of a new
+  worktree up to date.
+- [Using Taito with AI agents](/guides/ai-agents/): rules for agents that run Taito.
+- [`taito-go compose` reference](/reference/cli/compose/): every command and
+  option.

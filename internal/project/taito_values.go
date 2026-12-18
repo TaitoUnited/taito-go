@@ -30,6 +30,8 @@ const (
 	TaitoImageTag       = "TAITO_IMAGE_TAG"
 	TaitoComposeProject = "TAITO_COMPOSE_PROJECT"
 	TaitoNamespace      = "TAITO_NAMESPACE"
+	TaitoInstance       = "TAITO_INSTANCE"
+	taitoPortPrefix     = "TAITO_PORT_"
 	taitoDatabasePrefix = "TAITO_DATABASE_"
 )
 
@@ -54,6 +56,20 @@ var TaitoValues = []TaitoValue{
 		TaitoComposeProject,
 		"`compose.projectName`",
 		"The name of the Docker Compose project. Set when the environment sets `compose.projectName`.",
+	},
+	{
+		TaitoInstance,
+		"the git worktree",
+		"The number of the linked git worktree that the local stack runs in, from 1. Not set in the " +
+			"main checkout and in other environments, so read it as `${TAITO_INSTANCE:-0}`.",
+	},
+	{
+		taitoPortPrefix + "<SERVICE>",
+		"the git worktree",
+		"The port of this computer that the first published port of a Compose service has in a " +
+			"linked git worktree, for each service that publishes one. `<SERVICE>` is formed as `<DB>` " +
+			"is. Not set in the main checkout: read it with the port of the main checkout as the " +
+			"default, such as `${TAITO_PORT_WEB:-3000}`.",
 	},
 	{
 		TaitoNamespace,
@@ -114,6 +130,14 @@ func (config Effective) TaitoValues() map[string]string {
 
 	if config.Kubernetes != nil && config.Kubernetes.Namespace != "" {
 		values[TaitoNamespace] = config.Kubernetes.Namespace
+	}
+
+	if config.Worktree != nil {
+		values[TaitoInstance] = strconv.Itoa(config.Worktree.Instance)
+
+		for service, port := range config.Worktree.Ports {
+			values[taitoPortPrefix+TaitoDatabaseSegment(service)] = strconv.Itoa(port)
+		}
 	}
 
 	for name, db := range config.Databases {

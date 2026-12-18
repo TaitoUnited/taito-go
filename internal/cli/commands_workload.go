@@ -311,6 +311,7 @@ func (app *App) composeCommand() *cobra.Command {
 
 	commands = append(commands, app.composeSecretsCommand())
 	commands = append(commands, app.composeSuggestCommand())
+	commands = append(commands, app.composeListCommand(), app.composePruneCommand())
 
 	cmd := app.group(
 		"compose",

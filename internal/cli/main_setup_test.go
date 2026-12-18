@@ -17,6 +17,12 @@ func TestMain(m *testing.M) {
 	_ = os.Unsetenv("TAITO_TOOLS")
 	_ = os.Unsetenv("TAITO_TOOLS_IMAGE")
 
+	// A checkout of this repository in a linked git worktree must not turn
+	// the projects of the tests into stacks of that worktree. The tests of
+	// worktrees unset it.
+	_ = os.Setenv(instanceVariable, "0")
+	_ = os.Unsetenv(worktreeVariable)
+
 	// The symbols of styled output depend on the locale.
 	_ = os.Setenv("LC_ALL", "C.UTF-8")
 

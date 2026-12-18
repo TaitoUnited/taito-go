@@ -35,6 +35,8 @@ Next to the variables of this section, Taito provides a fixed set of values for 
 | `TAITO_ENV` | `--env` | The name of the environment that the command runs for, such as `dev` or `pr-123`; `local` without `--env`. |
 | `TAITO_IMAGE_TAG` | `--image-tag` | The image tag given to `deploy` or an `environment` command. Set only with `--image-tag`. |
 | `TAITO_COMPOSE_PROJECT` | `compose.projectName` | The name of the Docker Compose project. Set when the environment sets `compose.projectName`. |
+| `TAITO_INSTANCE` | the git worktree | The number of the linked git worktree that the local stack runs in, from 1. Not set in the main checkout and in other environments, so read it as `${TAITO_INSTANCE:-0}`. |
+| `TAITO_PORT_<SERVICE>` | the git worktree | The port of this computer that the first published port of a Compose service has in a linked git worktree, for each service that publishes one. `<SERVICE>` is formed as `<DB>` is. Not set in the main checkout: read it with the port of the main checkout as the default, such as `${TAITO_PORT_WEB:-3000}`. |
 | `TAITO_NAMESPACE` | `kubernetes.namespace` | The Kubernetes namespace of the environment. Set when the environment has a `kubernetes` section. |
 | `TAITO_DATABASE_<DATABASE>_HOST` | `databases.DATABASE.host` | The host of a database, as `taito.yaml` gives it: with a `local` proxy the address inside the network of the database, such as a Compose service name. |
 | `TAITO_DATABASE_<DATABASE>_PORT` | `databases.DATABASE.port` | The port of `host`, or the default port of the dialect. |

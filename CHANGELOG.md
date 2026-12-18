@@ -4,6 +4,12 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### Local development
+
+- **A local stack for each git worktree.** In a linked git worktree the `compose` and `database` commands of `local` use a Compose project name, published ports, local database ports and local links of the worktree, so the stacks of several worktrees run at the same time and each has its own database and migrations. The main checkout is not changed. `--worktree NAME` (`-w`) and `TAITO_WORKTREE` run a command in another worktree, `taito-go compose list` shows the stacks, and `taito-go compose prune` removes those of worktrees that are gone. `compose.worktrees` sets the distance between the ports or turns it off. It needs Docker Compose 2.24. See [Work in several git worktrees](https://taitounited.github.io/taito-go/guides/local-development/worktrees/).
+
 ## 1.0.0-preview.5
 
 ### Installation

@@ -149,6 +149,17 @@ func (app *App) explainConfig(config project.Effective) error {
 			report.line("Compose name", compose.ProjectName)
 		}
 
+		if tree := config.Worktree; tree != nil {
+			report.line("Worktree", fmt.Sprintf(
+				"%s (instance %d): each port of the main checkout plus %d",
+				tree.Name, tree.Instance, tree.Offset,
+			))
+
+			for _, service := range sortedKeys(tree.Ports) {
+				report.line("Worktree port", fmt.Sprintf("%s → %d", service, tree.Ports[service]))
+			}
+		}
+
 		for _, alias := range sortedKeys(compose.Targets) {
 			report.line("Compose target", alias+" → "+compose.Targets[alias])
 		}

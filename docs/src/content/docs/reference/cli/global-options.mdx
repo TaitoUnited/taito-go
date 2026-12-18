@@ -17,6 +17,7 @@ Every command takes these options in addition to its own.
 | `--output` | `-o` | string | `text` | Output format: text or json. |
 | `--plan` | `-n` | boolean | - | Show the commands without running them. |
 | `--verbose` | `-v` | boolean | - | Print each external command before it runs. |
+| `--worktree` | `-w` | string | - | Run the command in a git worktree of the repository, by name; main is the main checkout. |
 
 Put global options after the command words, as in `taito-go links --env dev` or `taito-go database connect --env dev database`. They also work before the command words, as in `taito-go --env dev links`. An option of a command does not work there.
 

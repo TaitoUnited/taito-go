@@ -116,13 +116,16 @@ environment that a command runs for. Files read them like variables, and
 | `TAITO_IMAGE_TAG`                | `--image-tag`                    |
 | `TAITO_COMPOSE_PROJECT`          | `compose.projectName`            |
 | `TAITO_NAMESPACE`                | `kubernetes.namespace`           |
+| `TAITO_INSTANCE`                 | The git worktree                 |
+| `TAITO_PORT_<SERVICE>`           | The git worktree                 |
 | `TAITO_DATABASE_<DATABASE>_HOST` | `databases.DATABASE.host`        |
 | `TAITO_DATABASE_<DATABASE>_PORT` | `databases.DATABASE.port`        |
 | `TAITO_DATABASE_<DATABASE>_NAME` | `databases.DATABASE.name`        |
 | `TAITO_DATABASE_<DATABASE>_USER` | The user of database connections |
 
 A value is set only when its setting is: a project without a `kubernetes`
-section has no `TAITO_NAMESPACE`. `<DATABASE>` is the name of the database in
+section has no `TAITO_NAMESPACE`, and the two values of a git worktree are set
+only in a [linked worktree](/guides/local-development/worktrees/). `<DATABASE>` is the name of the database in
 upper case, with `_` for every other character than a letter or a digit:
 `TAITO_DATABASE_REPORT_DB_HOST` for `report-db`. The
 [`variables` reference](/reference/config/variables/#values-that-taito-provides)

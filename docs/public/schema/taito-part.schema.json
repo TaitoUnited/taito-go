@@ -380,6 +380,10 @@
             "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
           },
           "type": "object"
+        },
+        "worktrees": {
+          "$ref": "#/$defs/ComposeWorktrees",
+          "description": "Sets how the local stack runs in a linked git worktree (`git worktree add`). There Taito gives the stack a Compose project name, published ports, local database ports and local links of its own, so that it runs next to the stacks of the main checkout and of the other worktrees. The main checkout is not changed."
         }
       },
       "type": "object"
@@ -509,6 +513,17 @@
             }
           ],
           "description": "Maps target names to Compose service names. Other names are used as service names as is."
+        },
+        "worktrees": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComposeWorktreesOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Sets how the local stack runs in a linked git worktree (`git worktree add`). There Taito gives the stack a Compose project name, published ports, local database ports and local links of its own, so that it runs next to the stacks of the main checkout and of the other worktrees. The main checkout is not changed."
         }
       },
       "type": "object"
@@ -771,6 +786,56 @@
             }
           ],
           "description": "Maps environment variables of the container to names of secrets, whose values Taito reads from their store when a command creates containers. Anyone who may inspect the container can read an environment variable; prefer `secretFiles`."
+        }
+      },
+      "type": "object"
+    },
+    "ComposeWorktrees": {
+      "additionalProperties": false,
+      "description": "ComposeWorktrees are the settings of the local stack in a linked git worktree.",
+      "properties": {
+        "enabled": {
+          "description": "Set to `false` runs every worktree with the names and ports of the main checkout, as if it were the main checkout: only one of them can run at a time.",
+          "type": "boolean"
+        },
+        "portStep": {
+          "default": 100,
+          "description": "The distance between the ports of two worktrees: the worktree with the number N publishes each port at its number in the main checkout plus N times `portStep`.",
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ComposeWorktreesOverlay": {
+      "additionalProperties": false,
+      "description": "ComposeWorktrees are the settings of the local stack in a linked git worktree.",
+      "properties": {
+        "enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set to `false` runs every worktree with the names and ports of the main checkout, as if it were the main checkout: only one of them can run at a time."
+        },
+        "portStep": {
+          "anyOf": [
+            {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 100,
+          "description": "The distance between the ports of two worktrees: the worktree with the number N publishes each port at its number in the main checkout plus N times `portStep`."
         }
       },
       "type": "object"

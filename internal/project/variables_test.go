@@ -306,7 +306,9 @@ func TestTaitoValuesAreTheDocumentedSet(t *testing.T) {
 	var documented []string
 
 	for _, value := range TaitoValues {
-		documented = append(documented, strings.Replace(value.Name, "<DATABASE>", "REPORT_DB", 1))
+		documented = append(documented, strings.NewReplacer(
+			"<DATABASE>", "REPORT_DB", "<SERVICE>", "WEB_APP",
+		).Replace(value.Name))
 
 		if !strings.HasPrefix(value.Name, TaitoPrefix) || value.From == "" ||
 			value.Description == "" {
@@ -314,7 +316,10 @@ func TestTaitoValuesAreTheDocumentedSet(t *testing.T) {
 		}
 	}
 
-	values := resolveVariables(t, variablesConfig, "").ProjectValues("tag")
+	config := resolveVariables(t, variablesConfig, "")
+	// The values of a linked git worktree.
+	config.Worktree = &Worktree{Instance: 1, Ports: map[string]int{"web-app": 3100}}
+	values := config.ProjectValues("tag")
 
 	for name := range values {
 		if strings.HasPrefix(name, TaitoPrefix) && !slices.Contains(documented, name) {

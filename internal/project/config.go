@@ -300,8 +300,12 @@ type Effective struct {
 	Images         map[string]Image
 	Deployments    Deployments
 	Compose        *Compose
-	Kubernetes     *Kubernetes
-	Tasks          map[string]ResolvedTask
+	// Worktree is the linked git worktree that the local stack of the
+	// configuration belongs to, or nil in the main checkout and where
+	// worktrees do not apply.
+	Worktree   *Worktree
+	Kubernetes *Kubernetes
+	Tasks      map[string]ResolvedTask
 	// DisabledTasks are the tasks of plugins that do not apply to the
 	// environment.
 	DisabledTasks map[string]DisabledTask

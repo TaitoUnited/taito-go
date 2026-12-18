@@ -47,6 +47,10 @@ type Addition struct {
 	SecretEnvironment map[string]string
 	// Secrets are the files of the service under SecretsDirectory.
 	Secrets []ServiceSecret
+	// Replace are the ports of the service in the Compose files, moved for
+	// a worktree (Shifted). With them the ports of the generated file
+	// replace those of the Compose files, and are Replace and then Ports.
+	Replace []*yaml.Node
 }
 
 // Port publishes the port Target of a container as Published.
@@ -103,8 +107,13 @@ func (generated Generated) YAML(header string) ([]byte, error) {
 	for _, addition := range generated.Services {
 		service := &yaml.Node{Kind: yaml.MappingNode}
 
-		if len(addition.Ports) > 0 {
+		if len(addition.Ports)+len(addition.Replace) > 0 {
 			ports := &yaml.Node{Kind: yaml.SequenceNode}
+
+			if len(addition.Replace) > 0 {
+				ports.Tag = OverrideTag
+				ports.Content = append(ports.Content, addition.Replace...)
+			}
 
 			for _, port := range addition.Ports {
 				ports.Content = append(ports.Content, text(fmt.Sprintf(

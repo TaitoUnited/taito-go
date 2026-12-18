@@ -68,6 +68,44 @@ type Compose struct {
 	// entry is left as the Compose files define it. It applies in `local`;
 	// an environment with `host` does not use it.
 	Services map[string]ComposeService `yaml:"services" schema:"keys=name"`
+	// Worktrees sets how the local stack runs in a linked git worktree
+	// (`git worktree add`). There Taito gives the stack a Compose project
+	// name, published ports, local database ports and local links of its
+	// own, so that it runs next to the stacks of the main checkout and of
+	// the other worktrees. The main checkout is not changed.
+	Worktrees *ComposeWorktrees `yaml:"worktrees"`
+}
+
+// ComposeWorktrees are the settings of the local stack in a linked git
+// worktree.
+type ComposeWorktrees struct {
+	// Enabled set to `false` runs every worktree with the names and ports
+	// of the main checkout, as if it were the main checkout: only one of
+	// them can run at a time.
+	Enabled *bool `yaml:"enabled" default:"true"`
+	// PortStep is the distance between the ports of two worktrees: the
+	// worktree with the number N publishes each port at its number in the
+	// main checkout plus N times `portStep`.
+	PortStep int `yaml:"portStep" schema:"min=1,max=10000" default:"100"`
+}
+
+// DefaultPortStep is the default of compose.worktrees.portStep.
+const DefaultPortStep = 100
+
+// WorktreesEnabled tells whether a linked worktree gets a local stack of
+// its own.
+func (config *Compose) WorktreesEnabled() bool {
+	return config != nil &&
+		(config.Worktrees == nil || config.Worktrees.Enabled == nil || *config.Worktrees.Enabled)
+}
+
+// PortStep is the distance between the ports of two worktrees.
+func (config *Compose) PortStep() int {
+	if config == nil || config.Worktrees == nil || config.Worktrees.PortStep == 0 {
+		return DefaultPortStep
+	}
+
+	return config.Worktrees.PortStep
 }
 
 // ComposeService is what Taito adds to one service of the Compose files.
@@ -188,6 +226,13 @@ func (config *Compose) validate() error {
 				entry(fmt.Errorf("compose.host %w", err), "compose", "host"),
 			)
 		}
+	}
+
+	if step := config.PortStep(); step < 1 || step > 10000 {
+		problems = append(problems, entry(
+			errors.New("compose.worktrees.portStep must be from 1 to 10000"),
+			"compose", "worktrees", "portStep",
+		))
 	}
 
 	if config.ImageTagVariable != "" &&

@@ -40,7 +40,8 @@ without the trailing slash, for Markdown; full text in `llms-full.txt`).
   `--env`, ask me which environment I mean.
 - The project has a policy for agents (`taito-go config explain --env ENV` shows
   it). A command that it refuses exits with status 77: do not work around it,
-  and do not set `TAITO_AGENT`. Show me the plan and ask me.
+  and do not set `TAITO_AGENT`. Show me the plan and ask me; when the message
+  names a plan, ask me to run `taito-go approve PLAN`, and then run the command again.
 - Before any command that changes an environment, run it with `--plan` (and
   `--dry-run` for deploy and environment commands) and ask me before running it.
   Never pass `--yes` unless I ask. A plan skips the operation, but it can
@@ -88,7 +89,9 @@ Rules:
 - Only declared environments exist. Never act on prod, or on an environment
   I did not name, unless I ask.
 - If a command exits with status 77, the project's policy for agents refused
-  it. Do not work around it: show me the plan and ask me to run the command.
+  it. Do not work around it: show me the plan and ask me. When the message
+  names a plan, ask me to run `taito-go approve PLAN`, and then run the
+  command again.
 - Never pass `--yes` unless I ask. If a command fails with
   `pass --yes to confirm when stdin is not a terminal`, ask me.
 - Never print secret values: no `taito-go secret read` to stdout. Use `--file`

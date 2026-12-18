@@ -193,6 +193,17 @@ func (app *App) checkAgent(cmd *cobra.Command, args []string) error {
 			return nil
 		}
 
+		// Or the person approved the plan of the command with approve.
+		approved, plan := app.takePlanApproval(cmd.Context(), verdict.root)
+
+		if approved {
+			return nil
+		}
+
+		if plan != "" {
+			verdict.hint = approveHint(plan)
+		}
+
 		return agentRefusal{kind: errorApproval, message: verdict.Reason, hint: verdict.hint}
 	}
 
@@ -227,6 +238,9 @@ func (app *App) agentVerdict(cmd *cobra.Command, args []string) agentVerdict {
 	case words == "agent check" && cmd.Flags().Changed("hook"):
 		return refuse(agentDeny,
 			"agents may not run the hook of the agent program themselves", agentNoHint)
+	case words == "approve":
+		return refuse(agentDeny, "agents may not approve a plan",
+			"Ask the person to run the command in their own terminal.")
 	// The ext commands are what the steps of plugins call.
 	case words == "ext" || strings.HasPrefix(words, "ext "):
 		return verdict

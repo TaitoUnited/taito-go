@@ -112,16 +112,46 @@ setting `TAITO_AGENT` or unsetting a variable of the agent program.
 
 ## Approve commands in other agents
 
-Other agent programs have no hook yet. There, a command that needs your
-approval fails with exit status `77` and tells the agent to ask you:
+Without the hook, you approve the plan of a command in your own terminal.
 
-```text
-taito-go: a person must approve when an agent wants to change stag (agents.approve in taito.yaml)
-Show the person what it would run, with --plan, and ask them to run the command themselves.
-```
+<Steps>
 
-To approve, run the command yourself in your own terminal. A denied command
-fails the same way in every agent program:
+1. The agent runs a command that needs your approval. It fails with exit
+   status `77` and names its plan:
+
+   ```text
+   taito-go: a person must approve when an agent wants to change stag (agents.approve in taito.yaml)
+   Show the person the plan, with --plan, and ask them to run 'taito-go approve a41f9c2e' in their own terminal. Then run the command again, within 15 minutes.
+   ```
+
+2. Approve the plan in your own terminal. Taito shows the project, the
+   command and what it would run, and asks:
+
+   ```bash
+   taito-go approve a41f9c2e
+   ```
+
+   ```text
+   Project  /home/me/shop
+   Command  taito-go deploy --env stag app
+   # Configuration  /home/me/shop/taito.yaml
+   # Environment    stag
+   helm upgrade --install shop-stag ./helm …
+   Let an AI agent run this command once? [y/N] y
+   ✓ Approved plan a41f9c2e for 15 minutes
+   ```
+
+3. The agent runs the command again, and it passes.
+
+</Steps>
+
+The approval is for that plan, once, within 15 minutes. When `taito.yaml`, an
+option or what the command would run changes, the plan is another one and
+needs its own approval. `taito-go approve` without a plan lists the plans
+that wait. An agent cannot run `approve`: it needs a terminal and a person.
+
+A denied command fails the same way in every agent program, and has no plan
+to approve:
 
 ```text
 taito-go: agents may not change prod (agents.deny in taito.yaml)

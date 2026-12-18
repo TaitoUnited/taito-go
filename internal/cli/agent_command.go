@@ -341,7 +341,8 @@ func agentInstructions(environments []string) string {
 		"  `--env`, ask me which environment I mean.\n" +
 		"- The project has a policy for agents (`" + rootName + " config explain --env ENV` shows\n" +
 		"  it). A command that it refuses exits with status 77: do not work around it,\n" +
-		"  and do not set `TAITO_AGENT`. Show me the plan and ask me.\n" +
+		"  and do not set `TAITO_AGENT`. Show me the plan and ask me; when the message\n" +
+		"  names a plan, ask me to run `" + rootName + " approve PLAN`, and then run the command again.\n" +
 		"- Before any command that changes an environment, run it with `--plan` (and\n" +
 		"  `--dry-run` for deploy and environment commands) and ask me before running it.\n" +
 		"  Never pass `--yes` unless I ask. A plan skips the operation, but it can\n" +

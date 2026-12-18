@@ -40,6 +40,7 @@ func newRoot(app *App) *cobra.Command {
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			return app.prepare(cmd, args)
 		},
+		PersistentPostRun:     func(cmd *cobra.Command, args []string) { app.notePlan(cmd, args) },
 		CompletionOptions:     cobra.CompletionOptions{DisableDefaultCmd: true},
 		DisableFlagsInUseLine: true,
 	}
@@ -101,6 +102,7 @@ func newRoot(app *App) *cobra.Command {
 		app.extCommand(),
 		app.randomCommand(),
 		app.agentCommand(),
+		app.approveCommand(),
 		app.commandsCommand(),
 		app.versionCommand(),
 		app.upgradeCommand(),
@@ -181,6 +183,8 @@ func (app *App) prepare(cmd *cobra.Command, args []string) error {
 
 		return app.needsEnvironment(cmd, args)
 	}
+
+	app.rawRunner = app.Runner
 
 	if err := app.checkAgent(cmd, args); err != nil {
 		return err

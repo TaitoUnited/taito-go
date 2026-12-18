@@ -66,6 +66,10 @@ type App struct {
 	// checkOnly ends every command before it runs, with what the policy
 	// for AI agents says of it: see agentChecked.
 	checkOnly bool
+	// rawRunner is the Runner as the App got it, for the commands that the
+	// App runs within itself, and nested marks an App that one runs.
+	rawRunner process.Runner
+	nested    bool
 	// hooks are the plugin hooks of the command that runs.
 	hooks *commandPlugins
 	// zone is the configuration of the zone that a zone command resolved,

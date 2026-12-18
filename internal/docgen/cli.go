@@ -330,6 +330,18 @@ var cliPages = []cliPage{
 		},
 	},
 	{
+		file:        "approve",
+		title:       rootName + " approve",
+		commands:    []string{"approve"},
+		description: "Approve the plan of a command that an AI agent wants to run and the policy makes a person approve.",
+		intro: "Run `" + rootName + " approve` in your own terminal when an agent asks you to approve a plan. " +
+			"In Claude Code with the hook of `" + rootName + " agent init` you approve in its permission prompt instead.",
+		related: []link{
+			{"Limit what an agent may change", "ai/agent-policy/"},
+			{"`" + rootName + " agent`", "reference/cli/agent/"},
+		},
+	},
+	{
 		file:        "commands",
 		title:       rootName + " commands",
 		commands:    []string{"commands"},
@@ -1081,6 +1093,7 @@ var environmentVariables = [][2]string{
 // and argument, or by argument alone.
 var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not credentials.
 	"agent check [COMMAND LINE ...]":          "A shell command line as one argument in quotes, or the words of one command after `--`.",
+	"approve [PLAN]":                          "The name of the plan, such as `a41f9c2e`. Without it, the plans that wait are listed.",
 	"upgrade [VERSION]":                       "The version to install, such as `1.0.0-preview.5` or `v1.0.0-preview.5`. Defaults to the latest release.",
 	"extension migrate DIR":                   "The extension directory, whose plugin directories have handler files.",
 	"extension run MANIFEST":                  "The taito-plugin.yaml of the plugin.",

@@ -146,6 +146,7 @@ var effects = map[string]string{
 	"commands":        effectRead,
 	"agent check":     effectRead,
 	"agent init":      effectLocal,
+	"approve":         effectLocal,
 
 	"extension fetch":   effectLocal,
 	"extension migrate": effectLocal,

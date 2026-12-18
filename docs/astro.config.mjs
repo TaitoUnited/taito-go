@@ -407,10 +407,10 @@ export default defineConfig({
                   label: 'AI agents',
                   items: [
                     'ai/overview',
+                    'ai/agent-policy',
                     'ai/prompt-and-agents-md',
                     'ai/discover-a-project',
-                    'ai/safety-rules',
-                    'ai/agent-policy',
+                    'ai/command-effects',
                     'ai/command-line-pitfalls',
                   ],
                 },

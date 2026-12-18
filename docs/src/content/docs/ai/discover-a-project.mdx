@@ -8,7 +8,7 @@ its configuration resolves to, and what a command would run.
 
 ## Read the project
 
-The [prompt](/ai/prompt-and-agents-md/) tells the agent to run these commands, in the project root or any
+The [instructions](/ai/prompt-and-agents-md/) tell the agent to run these commands, in the project root or any
 subdirectory of it:
 
 ```bash
@@ -77,7 +77,7 @@ the agent does not have to read the help of each command:
 ```
 
 `effect` tells what the command changes; see
-[Safety rules](/ai/safety-rules/#know-which-commands-change-an-environment).
+[What commands change](/ai/command-effects/).
 `needsEnv` marks a command that fails without `--env`, and `passesArguments`
 one whose options go before the target, as everything after it goes to the
 tool. The tree is that of the program: the tasks of the project are in

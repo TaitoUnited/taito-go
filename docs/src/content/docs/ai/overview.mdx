@@ -3,14 +3,15 @@ title: Using Taito with AI agents
 description: Let a coding agent run Taito commands. See what to set up, what to give the agent, and where the rules are.
 ---
 
+import { Steps } from '@astrojs/starlight/components';
+
 Let a coding agent, such as Claude Code, Codex or Copilot, run Taito commands
-like any developer on your team. The pages of this section give you a prompt
-and an `AGENTS.md` snippet, and tell the agent how to find its way in a Taito
-project and what to be careful with.
+like any developer on your team, within limits that you set.
 
 Taito suits agents well: every project has the same commands, `taito.yaml`
 describes the project in one file, and most commands can show what they would
-do before they do it.
+do before they do it. Taito also knows when an agent runs it, and asks for
+your approval before the agent changes an environment that others use.
 
 ## Before you start
 
@@ -24,17 +25,41 @@ do before they do it.
 
 ## Set up an agent
 
-1. Give the agent its instructions: a prompt for one session, or a snippet
-   that stays in the repository. See
-   [Prompt and AGENTS.md](/ai/prompt-and-agents-md/).
-2. Read the [safety rules](/ai/safety-rules/) yourself, so that you know which
-   commands change an environment and what the agent must ask you first.
-3. Set what the agent may change, and run `taito-go agent init`, which
-   writes the instructions and the hook that lets you approve commands in
-   Claude Code: see [Limit what an agent may change](/ai/agent-policy/).
-   Without a policy, you approve every change outside `local`.
-4. Let the agent get to know the project with the commands of
+<Steps>
+
+1. Set which environments an agent may change, in `taito.yaml`. Without this
+   section, you approve every change outside `local`:
+
+   ```yaml title="taito.yaml"
+   agents:
+     allow: [dev]
+     deny: [prod]
+   ```
+
+   See [Limit what an agent may change](/ai/agent-policy/).
+
+2. Write the instructions for the agent and the hook of Claude Code, and
+   commit them:
+
+   ```bash
+   taito-go agent init
+   ```
+
+   ```text
+   • Wrote .claude/settings.json: the hook of Claude Code
+   • Wrote AGENTS.md: the instructions for agents
+   ```
+
+   See [Instructions for the agent](/ai/prompt-and-agents-md/).
+
+3. Start the agent in the project root, and ask it to get to know the
+   project. The instructions tell it which commands to run; see
    [How an agent discovers a project](/ai/discover-a-project/).
+
+</Steps>
+
+The policy covers the commands of Taito, not everything an agent can do; see
+[What the policy does not cover](/ai/agent-policy/#what-the-policy-does-not-cover).
 
 ## Run several agents at the same time
 
@@ -68,8 +93,10 @@ reference of the commands it uses, rather than the whole site.
 
 ## Next steps
 
-- [Prompt and AGENTS.md](/ai/prompt-and-agents-md/): the instructions to give
-  your agent.
-- [Safety rules](/ai/safety-rules/): which commands change an environment.
+- [Limit what an agent may change](/ai/agent-policy/): the policy, and
+  approving commands in Claude Code.
+- [Instructions for the agent](/ai/prompt-and-agents-md/): what `agent init`
+  writes, and a prompt for one session.
+- [What commands change](/ai/command-effects/): the effect of each command.
 - [Automation reference](/reference/automation/): exit codes, JSON output and
   environment variables, for agents and scripts.

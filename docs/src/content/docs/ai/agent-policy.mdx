@@ -3,19 +3,19 @@ title: Limit what an agent may change
 description: Set the environments that an AI agent may change with Taito commands, which need your approval and which it never touches.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
-Taito knows when an AI agent runs it, and refuses the commands that the
-policy of the project does not let an agent run. The policy is the `agents`
-section of `taito.yaml`.
+An agent has your credentials, so it can change whatever you can. Taito
+knows when an AI agent runs it, and refuses the commands that the project
+does not let an agent run.
 
-Without the section, an agent may change `local` and read everything, and
-you approve every change of another environment.
+By default an agent may read everything and change `local`. You approve every
+change to another environment.
 
 ## Set the policy
 
-List the environments by what an agent may do in them, by name or by a
-pattern such as `pr-*`:
+Add an `agents` section to `taito.yaml`, and list the environments by what an
+agent may do in them. An entry is a name or a pattern such as `pr-*`:
 
 ```yaml title="taito.yaml"
 agents:
@@ -24,74 +24,27 @@ agents:
   deny: [prod] # an agent never changes these
 ```
 
-| Environment                 | What an agent may do                                                           |
-| --------------------------- | ------------------------------------------------------------------------------ |
-| `local`                     | Everything, unless you list `local` under `approve` or `deny`.                 |
-| Under `allow`               | Change it. A command that removes data or resources still needs your approval. |
-| Under `approve`, or nowhere | Read it and plan changes. You approve each change.                             |
-| Under `deny`                | Read it and plan changes. It never changes it.                                 |
+| Environment               | What an agent may do                                                   |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `local`                   | Everything.                                                            |
+| In `allow`                | Change it. You still approve a command that removes data or resources. |
+| In `approve`, or unlisted | Read it and plan changes. You approve each change.                     |
+| In `deny`                 | Read it and plan changes. It cannot change it, and you are not asked.  |
 
-`deny` wins over `approve`, which wins over `allow`. The section is the same
-for every environment: an entry under `environments` cannot set it.
+- **Reading is always allowed,** and so is `--plan`, which shows what a
+  command would run without running it. An agent can always show you the plan
+  of a command that it may not run.
+- **`deny` wins over `approve`, which wins over `allow`.** List `local` in
+  `approve` or `deny` to limit it too.
+- **The policy is for the whole project.** An entry under `environments`
+  cannot set `agents`.
 
-Whether a command changes or removes something is its
-[effect](/ai/safety-rules/#know-which-commands-change-an-environment). A
-command with `--plan` only reads, so an agent can always show you what a
-command would run. `taito-go config explain --env ENV` tells what the policy
-says of an environment:
+Whether a command reads, changes or removes something is its effect; see
+[What commands change](/ai/command-effects/).
 
-```text
-Agents         a person approves each change of stag by an AI agent (agents.approve)
-```
+## Check the policy
 
-## Set the project up
-
-Run this once in the project, and commit what it writes:
-
-```bash
-taito-go agent init
-```
-
-```text
-• Wrote .claude/settings.json: the hook of Claude Code
-• Wrote AGENTS.md: the instructions for agents
-```
-
-- **The hook** makes Claude Code ask Taito before it runs a shell command;
-  see [Approve a command in Claude Code](#approve-a-command-in-claude-code).
-  The other settings of `.claude/settings.json` stay.
-- **The instructions** are the
-  [AGENTS.md snippet](/ai/prompt-and-agents-md/#agentsmd-snippet) with the
-  environments of the project. Claude Code reads `CLAUDE.md`: add the line
-  `@AGENTS.md` to it, or keep the instructions in `CLAUDE.md`, where
-  `agent init` writes them when the project has no `AGENTS.md`.
-
-The command changes neither `taito.yaml` nor the policy. Run it again after
-you add an environment.
-
-## Approve a command in Claude Code
-
-With the hook, Claude Code asks `taito-go agent check` about every shell
-command before it runs it:
-
-| The command                                               | What Claude Code does                                                     |
-| --------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Only reads or plans, and the line has only Taito commands | Runs it without a permission prompt.                                      |
-| Needs approval                                            | Shows its permission prompt with the reason. Your answer is the approval. |
-| Is refused by the policy                                  | Blocks it, and tells the agent why.                                       |
-| Anything else                                             | Decides by its own permission settings, as without the hook.              |
-
-```text
-taito-go deploy (change, stag): a person must approve when an agent wants to
-change stag (agents.approve in taito.yaml)
-```
-
-When you allow the command, it passes the policy once: the same command
-line, in the same project, within an hour. The hook reads the command line as
-Taito runs it, with aliases such as `db drop:prod`, and it asks you when a
-command line sets `TAITO_AGENT` or unsets a variable of the agent program.
-
-To see what the policy says of a command line, ask yourself:
+Ask what the policy says about a command line, without running it:
 
 ```bash
 taito-go agent check "taito-go db drop:prod"
@@ -102,36 +55,81 @@ deny: agents may not remove data or resources of prod (agents.deny in taito.yaml
 database drop  destructive  prod  deny
 ```
 
-<Aside>
-  Claude Code reads `.claude/settings.json` of the directory where the session
-  starts. Start it in the project root, where `taito.yaml` is. Other agent
-  programs have no hook yet: there the agent asks you to run the command.
-</Aside>
+The first line is the decision: `allow`, `ask` when you have to approve, or
+`deny`. The second shows how Taito read the command: `db drop:prod` is
+`database drop`, a destructive command, for `prod`.
 
-## What the agent sees
+## Approve commands in Claude Code
 
-A command that the policy refuses runs nothing and exits with status `77`:
+A hook lets you approve a command in the permission prompt of Claude Code.
 
-```bash
-taito-go deploy --env prod app
-```
+<Steps>
 
-```text
-taito-go: agents may not change prod (agents.deny in taito.yaml)
-Do not try another way to make the change. Tell the person, who can run the command themselves.
-```
+1. Set the project up, and commit the files that it writes:
 
-A command that needs approval tells the agent to ask you:
+   ```bash
+   taito-go agent init
+   ```
+
+   ```text
+   • Wrote .claude/settings.json: the hook of Claude Code
+   • Wrote AGENTS.md: the instructions for agents
+   ```
+
+   `agent init` adds the hook to `.claude/settings.json` and keeps the other
+   settings of the file. It also writes the
+   [instructions for the agent](/ai/prompt-and-agents-md/).
+
+2. Start Claude Code in the project root, where `taito.yaml` is. Claude Code
+   reads `.claude/settings.json` only from the directory where a session
+   starts.
+
+3. Let the agent work. When it runs a command that needs your approval,
+   Claude Code shows its permission prompt with the reason:
+
+   ```text
+   taito-go deploy (change, stag): a person must approve when an agent wants to
+   change stag (agents.approve in taito.yaml)
+   ```
+
+   Allow it, and the command runs. Your answer approves that command line
+   for one run within the hour.
+
+</Steps>
+
+With the hook, Claude Code asks Taito about every shell command before it
+runs it:
+
+| The command                                               | What Claude Code does                                     |
+| --------------------------------------------------------- | --------------------------------------------------------- |
+| Only reads or plans, and the line has only Taito commands | Runs it without a permission prompt.                      |
+| Needs your approval                                       | Shows its permission prompt with the reason.              |
+| Is denied by the policy                                   | Blocks it, and tells the agent why.                       |
+| Anything else                                             | Decides by its own permission settings, as without Taito. |
+
+The hook also asks you when a command line tries to turn the policy off, by
+setting `TAITO_AGENT` or unsetting a variable of the agent program.
+
+## Approve commands in other agents
+
+Other agent programs have no hook yet. There, a command that needs your
+approval fails with exit status `77` and tells the agent to ask you:
 
 ```text
 taito-go: a person must approve when an agent wants to change stag (agents.approve in taito.yaml)
 Show the person what it would run, with --plan, and ask them to run the command themselves.
 ```
 
-Without the hook, you approve by running the command yourself in your own
-terminal. With
-`TAITO_ERRORS=json` the agent gets the refusal as data, with the kind
-`denied` or `approval`; see
+To approve, run the command yourself in your own terminal. A denied command
+fails the same way in every agent program:
+
+```text
+taito-go: agents may not change prod (agents.deny in taito.yaml)
+Do not try another way to make the change. Tell the person, who can run the command themselves.
+```
+
+With `TAITO_ERRORS=json` the agent gets the refusal as data, with the kind
+`approval` or `denied`; see
 [Errors as JSON](/reference/exit-codes/#errors-as-json).
 
 ## Keep secret values out of the agent's output
@@ -145,6 +143,34 @@ values, set `secrets`:
 agents:
   secrets: allow
 ```
+
+## What the policy does not cover
+
+The policy covers the built-in commands of Taito. The
+[instructions for the agent](/ai/prompt-and-agents-md/) tell it the rest:
+
+- **Other tools.** An agent with a shell can call `kubectl`, `terraform` or
+  a cloud CLI itself. Give it no credentials for the environments that it
+  must never change.
+- **Tasks and plugins.** A task has the effect that its author declared, and
+  runs what the project wrote, also without `--env`. See
+  [Declare the effect of a task](/ai/command-effects/#declare-the-effect-of-a-task).
+- **Plans of plugins.** `--plan` skips the operation, but it can execute the
+  `plan` program of a plugin step. Review the plugins of a repository that
+  you do not know.
+- **Confirmations in `local`.** Commands such as `taito-go database drop` ask
+  for confirmation, and without a terminal they fail with
+  `pass --yes to confirm when stdin is not a terminal`. That is the cue for
+  the agent to ask you, not to add `--yes`.
+- **Which environment.** A remote command without `--env` fails with
+  `needs an environment; pass --env`. The agent asks you which environment
+  you mean, and does not pick one to make the command pass.
+- **Secrets outside `secret read`.** The policy does not stop an agent from
+  printing a variable that holds a password, or a file that
+  `taito-go secret read --file` wrote.
+- **Signing in.** Signing in to cloud providers, registries and clusters is
+  your job. The agent reports an authentication error and does not work
+  around it.
 
 ## How Taito detects an agent
 
@@ -166,23 +192,21 @@ When you run Taito yourself in the terminal of an agent program, set
 
 ## Troubleshooting
 
-### A command of mine is refused
+### Taito refuses a command that I run myself
 
-You ran it in the terminal of an agent program, which sets the variables of
-the agent. Run it in your own terminal, or with `TAITO_AGENT=0`.
+You ran it in the terminal of an agent program, where the variables of the
+agent are set. Run it in your own terminal, or with `TAITO_AGENT=0`.
 
-### A task is refused in an allowed environment, or needs approval
+### A task that only reads needs approval
 
-A task counts as a change unless it declares its
-[`effect`](/reference/config/tasks/). Give a task that only reads
-`effect: read`, and one that only changes this computer `effect: local`. A
-task with `effect: destructive` needs approval in every environment but
-`local`.
+A task counts as a change unless it declares its effect. Give a task that
+only reads `effect: read`; see
+[Declare the effect of a task](/ai/command-effects/#declare-the-effect-of-a-task).
 
 ## Next steps
 
-- [Safety rules for agents](/ai/safety-rules/): the effects of the commands
-  and the rules for the agent.
-- [Prompt and AGENTS.md](/ai/prompt-and-agents-md/): instructions that tell
-  the agent what a refusal means.
+- [What commands change](/ai/command-effects/): the effects that the policy
+  decides by.
+- [Instructions for the agent](/ai/prompt-and-agents-md/): what `agent init`
+  writes, and a prompt for one session.
 - [`agents` in taito.yaml](/reference/config/agents/): every setting of the section.

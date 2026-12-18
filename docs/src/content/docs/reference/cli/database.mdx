@@ -48,7 +48,7 @@ Without `--env`, the database commands run in local and refuse a database with a
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `change`; see [what the effects mean](/reference/cli/commands/).
+Effect: `change`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database connect`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -88,7 +88,7 @@ Status lists the sessions of a database. For PostgreSQL it shows the user, proce
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database status`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -114,7 +114,7 @@ Dump writes the contents of a database as SQL to `FILE`, with `pg_dump` for Post
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `local`; see [what the effects mean](/reference/cli/commands/).
+Effect: `local`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database dump`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -145,7 +145,7 @@ Import runs the SQL statements of `FILE` in a database with `psql` or `mysql`, a
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `change`; see [what the effects mean](/reference/cli/commands/).
+Effect: `change`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database import`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -184,7 +184,7 @@ Restore restores an archive that `pg_dump --format=custom` wrote into a PostgreS
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `destructive`; see [what the effects mean](/reference/cli/commands/).
+Effect: `destructive`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database restore`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -220,7 +220,7 @@ When `roles.manager` of the database has a `passwordEnv` or `passwordSecret`, cr
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `change`; see [what the effects mean](/reference/cli/commands/).
+Effect: `change`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database create`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -254,7 +254,7 @@ Drop drops the database of a target: with `psql` for PostgreSQL, connecting to t
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `destructive`; see [what the effects mean](/reference/cli/commands/).
+Effect: `destructive`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database drop`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -288,7 +288,7 @@ Recreate drops a database and creates it again empty: for PostgreSQL it first en
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `destructive`; see [what the effects mean](/reference/cli/commands/).
+Effect: `destructive`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database recreate`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -322,7 +322,7 @@ Kill ends every session of a database except its own, such as before a drop or a
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `change`; see [what the effects mean](/reference/cli/commands/).
+Effect: `change`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database kill`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -356,7 +356,7 @@ Users creates the users of a database that has managed users, those of roles wit
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `change`; see [what the effects mean](/reference/cli/commands/).
+Effect: `change`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database users`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -394,7 +394,7 @@ Add creates the deploy, revert and verify scripts of a new change in the `migrat
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `local`; see [what the effects mean](/reference/cli/commands/).
+Effect: `local`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database migrate add`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -430,7 +430,7 @@ Deploy applies the changes that the database does not have yet: with `sqitch dep
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `change`; see [what the effects mean](/reference/cli/commands/).
+Effect: `change`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database migrate deploy`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -469,7 +469,7 @@ Revert reverts deployed changes with `sqitch revert`: all of them, or those afte
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `destructive`; see [what the effects mean](/reference/cli/commands/).
+Effect: `destructive`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database migrate revert`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -505,7 +505,7 @@ Rebase reverts changes and deploys them again with `sqitch rebase`, such as afte
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `destructive`; see [what the effects mean](/reference/cli/commands/).
+Effect: `destructive`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database migrate rebase`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -541,7 +541,7 @@ Log prints the deployment history of a database with `sqitch log`, or runs the t
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database migrate log`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -578,7 +578,7 @@ Status tells which changes the database has and which are pending, with sqitch s
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database migrate status`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -615,7 +615,7 @@ Verify checks that the deployed changes are in place, with the verify scripts of
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database migrate verify`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -658,7 +658,7 @@ Without `--env`, the database commands run in local and refuse a database with a
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `database proxy`; see [Add a hook](/extend/plugins/#add-a-hook).
 

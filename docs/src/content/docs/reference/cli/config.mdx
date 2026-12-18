@@ -40,7 +40,7 @@ With `--output` json it prints an object with `valid`, `configPath`, `parts`, `d
 
 Supports `--output json`.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 **Options**
 
@@ -77,7 +77,7 @@ With `--output` json it prints the resolved sections under `config`, with the fi
 
 Supports `--output json`.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 Runs the hooks of plugins that name `config explain`; see [Add a hook](/extend/plugins/#add-a-hook).
 
@@ -102,7 +102,7 @@ Print writes the configuration of the project as one `taito.yaml`: the file with
 
 Use it to read a split configuration as a whole, to give it to a tool that reads one file, or to go back to one file: save the output as `taito.yaml` and delete the directory. It checks the base configuration as every command does, and changes nothing.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 **Examples**
 
@@ -130,7 +130,7 @@ Without `--write`, migrate changes nothing: it prints `taito.yaml` to stdout and
 
 `~/.taito/taito-config.sh` is read first, unless `--no-user-config` is given. With `--user-defaults` migrate runs that file instead and drafts `~/.taito/defaults.yaml`, the user defaults of the Go version; `--write` writes it. Without `--user-defaults` it never writes outside the project.
 
-Effect: `local`; see [what the effects mean](/reference/cli/commands/).
+Effect: `local`; see [what the effects mean](/ai/command-effects/).
 
 **Options**
 

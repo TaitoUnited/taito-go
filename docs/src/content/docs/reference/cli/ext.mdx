@@ -31,7 +31,7 @@ taito-go ext title TEXT
 
 Title prints `TEXT` as a heading in the style of the built-in steps, such as at the start of a step.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 **Arguments**
 
@@ -55,7 +55,7 @@ taito-go ext note TEXT ...
 
 Note prints a highlighted note in the style of the built-in steps. Each `TEXT` is a line of the note.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 **Arguments**
 
@@ -79,7 +79,7 @@ taito-go ext confirm QUESTION
 
 Confirm asks `QUESTION` on stderr and reads the answer from stdin. It exits with status 0 for yes and 1 for no. In CI/CD, and for an empty answer or the end of input, the `--default` answer applies.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 **Arguments**
 
@@ -110,7 +110,7 @@ taito-go ext open URL
 
 Open opens `URL` in the default browser. In CI/CD, where there is no browser, it prints `URL` instead.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 **Arguments**
 
@@ -134,7 +134,7 @@ taito-go ext secret get NAME
 
 Get prints the value of a secret that the step declares in its `secretEnv`, followed by a newline. An empty secret prints an empty line. A secret that the command did not fetch is an error.
 
-Effect: `secrets`; see [what the effects mean](/reference/cli/commands/).
+Effect: `secrets`; see [what the effects mean](/ai/command-effects/).
 
 **Arguments**
 
@@ -159,7 +159,7 @@ taito-go ext secret set NAME
 
 Set reads a value from stdin and records it as the new value of a secret of the step, without passing it through arguments; one trailing newline is dropped. The workflow saves it to the secret store after the step. The value is stored as given: the secret method of the configuration, such as random, does not apply.
 
-Effect: `change`; see [what the effects mean](/reference/cli/commands/).
+Effect: `change`; see [what the effects mean](/ai/command-effects/).
 
 **Arguments**
 
@@ -185,7 +185,7 @@ Env prints the type, name, host, port and username of a database of the step as 
 
 Supports `--output json`.
 
-Effect: `secrets`; see [what the effects mean](/reference/cli/commands/).
+Effect: `secrets`; see [what the effects mean](/ai/command-effects/).
 
 **Arguments**
 

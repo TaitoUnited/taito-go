@@ -32,7 +32,7 @@ With `--hook claude-code` it is a PreToolUse hook of Claude Code, which `taito-g
 
 Supports `--output json`.
 
-Effect: `read`; see [what the effects mean](/reference/cli/commands/).
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
 
 **Arguments**
 
@@ -70,7 +70,7 @@ It writes a section on Taito, with the commands, the rules and the environments 
 
 The policy itself is the `agents` section of `taito.yaml`, which init does not change. Commit the files, so that everyone who works on the project with an agent gets them.
 
-Effect: `local`; see [what the effects mean](/reference/cli/commands/).
+Effect: `local`; see [what the effects mean](/ai/command-effects/).
 
 **Examples**
 
@@ -81,6 +81,6 @@ taito-go agent init
 ## Related
 
 - [Limit what an agent may change](/ai/agent-policy/)
-- [Safety rules for agents](/ai/safety-rules/)
+- [What commands change](/ai/command-effects/)
 - [`agents` in taito.yaml](/reference/config/agents/)
 

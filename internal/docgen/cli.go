@@ -325,7 +325,7 @@ var cliPages = []cliPage{
 			"to see what the policy says of a command before an agent runs it.",
 		related: []link{
 			{"Limit what an agent may change", "ai/agent-policy/"},
-			{"Safety rules for agents", "ai/safety-rules/"},
+			{"What commands change", "ai/command-effects/"},
 			{"`agents` in taito.yaml", "reference/config/agents/"},
 		},
 	},
@@ -338,7 +338,7 @@ var cliPages = []cliPage{
 			"something, and `--output json` to give an AI agent or a script the whole command tree.",
 		related: []link{
 			{"AI agents", "ai/overview/"},
-			{"Safety rules", "ai/safety-rules/"},
+			{"What commands change", "ai/command-effects/"},
 			{"Exit codes and errors", "reference/exit-codes/"},
 		},
 	},
@@ -640,7 +640,7 @@ func writeCommand(p *page, cmd *cobra.Command) error {
 
 	if effect := cmd.Annotations[AnnotationEffect]; effect != "" {
 		p.paragraph(fmt.Sprintf(
-			"Effect: `%s`; see [what the effects mean](/reference/cli/commands/).", effect,
+			"Effect: `%s`; see [what the effects mean](/ai/command-effects/).", effect,
 		))
 	}
 

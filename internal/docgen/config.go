@@ -750,7 +750,7 @@ var sectionGuides = map[string]sectionGuide{
 			"Without the section an agent may change `local`, and a person approves every change of another environment.",
 		related: []link{
 			{"Limit what an agent may change", "ai/agent-policy/"},
-			{"Safety rules for agents", "ai/safety-rules/"},
+			{"What commands change", "ai/command-effects/"},
 		},
 	},
 	"tools": {

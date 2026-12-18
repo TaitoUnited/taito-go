@@ -1,0 +1,74 @@
+---
+title: What commands change
+description: The effect of each Taito command, which tells whether it reads, changes or removes something, and how a task declares its own.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Every Taito command has an effect, which tells whether it reads, changes or
+removes something. You and the agent can look it up before a command runs,
+and the [policy for agents](/ai/agent-policy/) decides by it.
+
+## See the effect of a command
+
+`taito-go commands` lists the commands with their effects, and `--effect`
+shows the commands of one effect:
+
+```bash
+taito-go commands --effect destructive
+```
+
+```text
+compose down             destructive  Stop and remove the containers of the project
+compose prune            destructive  Remove the local stacks of git worktrees that are gone
+database restore         destructive  Restore a PostgreSQL archive into a database
+database drop            destructive  Drop a database
+…
+```
+
+| Effect        | What the command changes                                                                                | Examples                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `read`        | Nothing. Every command only reads with `--plan`.                                                        | `config explain`, `links`, `compose logs`, `kubernetes status`          |
+| `local`       | This computer only, whatever `--env` is: files, images, sign-ins.                                       | `database dump`, `image bake`, `auth`, `config migrate`                 |
+| `change`      | The environment that it runs for: this computer without `--env`, and a remote environment with `--env`. | `compose start`, `deploy`, `database migrate deploy`, `secret write`    |
+| `destructive` | It removes data or resources of that environment.                                                       | `database drop`, `environment destroy`, `compose down`, `secret remove` |
+| `secrets`     | It prints or writes secret values.                                                                      | `secret read`, `secret export`                                          |
+
+<Aside type="caution">
+  Some commands, such as `taito-go secret write` and `taito-go image promote`,
+  change data without asking. Treat every command with `--env` as a change to
+  shared infrastructure unless its effect is `read` or `local`.
+</Aside>
+
+The [CLI reference](/reference/cli/) shows the effect of each command. An
+agent reads the effects of all commands at once with
+`taito-go commands --output json`; see
+[Read the commands as data](/ai/discover-a-project/#read-the-commands-as-data).
+
+## Declare the effect of a task
+
+A task counts as `change` unless it declares what it does with
+[`effect`](/reference/config/tasks/) in `taito.yaml`: `read`, `local`,
+`change` or `destructive`.
+
+```yaml title="taito.yaml" {4}
+tasks:
+  lint:
+    command: npm run lint
+    effect: read
+```
+
+`taito-go task list --output json` shows the effect of each task. A plugin
+command counts as `change`.
+
+The effect of a task is what its author wrote. Read the definition of a task
+that you do not know, and its plan, before you let an agent run it.
+
+## Next steps
+
+- [Limit what an agent may change](/ai/agent-policy/): the policy that
+  decides by these effects.
+- [`taito-go commands`](/reference/cli/commands/): the options and the JSON
+  form.
+- [Preview a command](/kb/preview-a-command/): what `--plan` and `--dry-run`
+  show.

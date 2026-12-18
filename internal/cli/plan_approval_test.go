@@ -24,13 +24,21 @@ func asPerson(t *testing.T) func() {
 }
 
 func TestPlanlessArgs(t *testing.T) {
-	for _, test := range []struct{ args, want string }{
-		{"task run --plan --env stag x", "task run --env stag x"},
-		{"-n --output json deploy --env dev app", "deploy --env dev app"},
-		{"deploy --output=json -o json --env dev app", "deploy --env dev app"},
-		{"task run x -- --plan", "task run x -- --plan"},
+	for _, test := range []struct {
+		args      string
+		forwarded int
+		want      string
+	}{
+		{"task run --plan --env stag x", 1, "task run --env stag x"},
+		{"-n --output json deploy --env dev app", 0, "deploy --env dev app"},
+		{"deploy --output=json -o json --env dev app", 0, "deploy --env dev app"},
+		{"task run x -- --plan", 3, "task run x -- --plan"},
+		// What goes to the task is not an option of Taito.
+		{"task run --plan x --output other -n", 4, "task run x --output other -n"},
 	} {
-		if got := strings.Join(planlessArgs(strings.Fields(test.args)), " "); got != test.want {
+		got := strings.Join(planlessArgs(strings.Fields(test.args), test.forwarded), " ")
+
+		if got != test.want {
 			t.Errorf("planlessArgs(%q) = %q", test.args, got)
 		}
 	}

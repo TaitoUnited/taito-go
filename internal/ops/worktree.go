@@ -66,7 +66,7 @@ func ApplyWorktree(
 	}
 
 	if services := config.Compose.SharedServices(); len(services) > 0 && shared.Instance > 0 {
-		name := worktreeBase(config, tree) + "-" + worktree.SharedName
+		name := WorktreeBase(config, tree) + "-" + worktree.SharedName
 		config.Worktree.Shared = &project.SharedStack{
 			Project: name, Network: name + "_default",
 			Instance: shared.Instance, Offset: shared.Instance * step,
@@ -155,6 +155,20 @@ func moveStack(config project.Effective, name string) (project.Effective, error)
 		}
 	}
 
+	// The port of a database that compose.services publishes is not in
+	// the Compose files.
+	for service, settings := range config.Compose.Services {
+		db, found := config.Databases[settings.Database]
+
+		if !found || db.Remote() || tree.Ports[service] > 0 {
+			continue
+		}
+
+		if _, port := db.ClientEndpoint(); port > 0 {
+			tree.Ports[service] = port + offsetOf(service)
+		}
+	}
+
 	config.Databases = maps.Clone(config.Databases)
 
 	for _, alias := range slices.Sorted(maps.Keys(config.Databases)) {
@@ -219,6 +233,10 @@ func moveStack(config project.Effective, name string) (project.Effective, error)
 		config.Databases[alias] = db
 	}
 
+	if err := portsOverlap(config, slices.Sorted(maps.Keys(moved))); err != nil {
+		return config, err
+	}
+
 	config.Links = maps.Clone(config.Links)
 
 	for name, link := range config.Links {
@@ -227,6 +245,67 @@ func moveStack(config project.Effective, name string) (project.Effective, error)
 	}
 
 	return config, nil
+}
+
+// portsOverlap fails when two ports of the stack are as far apart as two
+// of its worktrees are: with 3000 and 3100 and a step of 100, the first
+// worktree would publish the 3100 of the main checkout. ports are the
+// ports of the main checkout, in order.
+func portsOverlap(config project.Effective, ports []int) error {
+	tree := config.Worktree
+	step := config.Compose.PortStep()
+	// The worktrees that have a number are that many steps apart at most.
+	apart := tree.Instance
+
+	if tree.Shared != nil {
+		apart = max(apart, tree.Shared.Instance)
+	}
+
+	entries, _ := worktree.Entries(tree.Common)
+
+	for _, entry := range entries {
+		apart = max(apart, entry.Instance)
+	}
+
+	for index, low := range ports {
+		for _, high := range ports[index+1:] {
+			if distance := high - low; step > 0 && distance%step == 0 && distance/step <= apart {
+				return fmt.Errorf(
+					"the ports %d and %d of the stack are %d apart, and each git worktree moves its "+
+						"ports by %d: two stacks would use the same port. Set compose.worktrees.portStep "+
+						"in %s to a number that the distance between two ports is no multiple of, such as %d",
+					low,
+					high,
+					distance,
+					step,
+					project.ConfigName,
+					freeStep(ports, step),
+				)
+			}
+		}
+	}
+
+	return nil
+}
+
+// freeStep returns a step above step that no two of ports are a multiple
+// of apart.
+func freeStep(ports []int, step int) int {
+	for _, candidate := range []int{200, 500, 1000, 2000, 5000, 10000} {
+		free := candidate > step
+
+		for index, low := range ports {
+			for _, high := range ports[index+1:] {
+				free = free && (high-low)%candidate != 0
+			}
+		}
+
+		if free {
+			return candidate
+		}
+	}
+
+	return step*10 + 1
 }
 
 // sharedIdentifier is a database or user name that the commands of a
@@ -269,7 +348,10 @@ func SharedDatabaseName(database, worktreeName string) string {
 
 		return '_'
 	}, strings.ToLower(worktreeName))
-	name := database + "_" + suffix
+
+	// Two underscores, which the name of a worktree never has: shop of
+	// the worktree x-y and shop_x of the worktree y are two names.
+	name := database + "__" + suffix
 
 	if len(name) > 63 {
 		sum := sha256.Sum256([]byte(name))
@@ -370,10 +452,10 @@ func SharedDropCommand(directory, sharedProject, service, name string) process.C
 	return command
 }
 
-// worktreeBase returns the Compose project name of the main checkout, as
+// WorktreeBase returns the Compose project name of the main checkout, as
 // the names of the worktree stacks start with it: compose.projectName, the
 // name of the project or the directory of the main checkout.
-func worktreeBase(config project.Effective, tree worktree.Tree) string {
+func WorktreeBase(config project.Effective, tree worktree.Tree) string {
 	base := config.Compose.ProjectName
 
 	if config.Worktree != nil {
@@ -392,10 +474,7 @@ func worktreeBase(config project.Effective, tree worktree.Tree) string {
 // WorktreeProject returns the Compose project name of the worktree name:
 // that of the main checkout and the name of the worktree.
 func WorktreeProject(config project.Effective, tree worktree.Tree, name string) string {
-	base := worktreeBase(config, tree)
-
-	// A worktree directory is often named after the project.
-	return base + "-" + cmp.Or(strings.TrimPrefix(name, base+"-"), name)
+	return WorktreeBase(config, tree) + "-" + name
 }
 
 // worktreePorts returns the ports of the services of the Compose files

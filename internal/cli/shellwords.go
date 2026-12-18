@@ -93,7 +93,28 @@ func splitShell(line string) []shellCommand {
 
 				word.WriteRune(runes[index])
 			}
-		case '$', '`', '(', ')', '{', '}', '<', '>', '*', '?', '[', '~', '#', '!':
+		case '<', '>':
+			// A redirection is not a word of the command: the number
+			// before it, the operator and the file or descriptor after
+			// it are left out.
+			if inWord && strings.Trim(word.String(), "0123456789") == "" {
+				word.Reset()
+
+				inWord = false
+			}
+
+			endWord()
+
+			current.unclear = true
+
+			for index+1 < len(runes) && strings.ContainsRune("<>&| \t", runes[index+1]) {
+				index++
+			}
+
+			for index+1 < len(runes) && !strings.ContainsRune(" \t\n;&|<>", runes[index+1]) {
+				index++
+			}
+		case '$', '`', '(', ')', '{', '}', '*', '?', '[', '~', '#', '!':
 			current.unclear = true
 			inWord = true
 

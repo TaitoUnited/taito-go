@@ -99,7 +99,7 @@ func TestCommandsListsTheTree(t *testing.T) {
 
 	deploy := entries["database migrate deploy"]
 
-	if deploy.Effect != effectChange || !deploy.Plan || !deploy.JSON || deploy.NeedsEnv ||
+	if deploy.Effect != effectChange || !deploy.Plan || deploy.JSON || deploy.NeedsEnv ||
 		!deploy.PassesArguments || len(deploy.ShortForms) == 0 || len(deploy.Examples) == 0 ||
 		deploy.Usage != rootName+" database migrate deploy TARGET [ARG ...]" {
 		t.Errorf("database migrate deploy = %+v", deploy)

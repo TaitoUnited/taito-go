@@ -65,7 +65,12 @@ type App struct {
 	args []string
 	// checkOnly ends every command before it runs, with what the policy
 	// for AI agents says of it: see agentChecked.
-	checkOnly bool
+	// records tells that the command may create what the cleanup of git
+	// worktrees removes: it neither plans nor only reads.
+	records bool
+	// loadedWorktree is the worktree that the configuration was read for.
+	loadedWorktree string
+	checkOnly      bool
 	// rawRunner is the Runner as the App got it, for the commands that the
 	// App runs within itself, and nested marks an App that one runs.
 	rawRunner process.Runner
@@ -133,11 +138,28 @@ func (app *App) workDir() (string, error) {
 	return directory, nil
 }
 
+// checkWorktree refuses a command whose configuration was read for
+// another checkout than the one that --worktree names: an option after
+// the command words that routing did not see.
+func (app *App) checkWorktree() error {
+	selected := cmp.Or(app.worktree, os.Getenv(worktreeVariable))
+
+	if app.loadFile == nil || selected == app.loadedWorktree {
+		return nil
+	}
+
+	return fmt.Errorf(
+		"put --worktree %s before the command: the configuration was read for %s",
+		selected, cmp.Or(app.loadedWorktree, "the checkout of the working directory"),
+	)
+}
+
 // load reads the nearest taito.yaml. The file is read once and shared by
 // routing, completion and the command itself.
 func (app *App) load() (project.File, error) {
 	if app.loadFile == nil {
 		app.loadFile = sync.OnceValues(func() (project.File, error) {
+			app.loadedWorktree = cmp.Or(app.worktree, os.Getenv(worktreeVariable))
 			directory, err := app.workDir()
 
 			if err != nil {

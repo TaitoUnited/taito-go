@@ -34,7 +34,7 @@ taito-go compose start --detach
 ```
 
 ```text
-Worktree shop-fix-login (instance 1)
+Worktree fix-login (instance 1)
  Container shop-fix-login-db-1  Started
  Container shop-fix-login-web-1  Started
 ```
@@ -58,9 +58,12 @@ checkout is 0 and keeps its names and ports.
 | Links to this computer | `http://localhost:3000` | `http://localhost:3100`                          |
 | Containers and volumes | Those of `shop`         | Its own, so its own database data and migrations |
 
-The Compose project name is `compose.projectName`, or else the name of the
-project, and the name of the worktree directory. The Compose files are not
-changed: Taito replaces their ports in the Compose file that it writes while
+The name of a worktree is the name of its directory in lower case, without
+the name of the project in front: the directory `shop-fix-login` is the
+worktree `fix-login`. Two worktrees never get the same name: the second one
+gets a few characters of its path at the end. The Compose project name is
+`compose.projectName`, or else the name of the project, and the name of the
+worktree. The Compose files are not changed: Taito replaces their ports in the Compose file that it writes while
 a command runs. See it with `taito-go compose config` or `--plan`:
 
 ```sh
@@ -113,13 +116,14 @@ repository, with the `taito.yaml` of that worktree. `main` is the main
 checkout:
 
 ```sh
-taito-go -w shop-fix-login database connect app
-taito-go -w shop-fix-login compose logs web
+taito-go -w fix-login database connect app
+taito-go -w fix-login compose logs web
 taito-go -w main links
 ```
 
 `TAITO_WORKTREE=NAME` does the same for every command of a terminal that you
-keep for one worktree.
+keep for one worktree. Put `--worktree` before the command: after it, the
+command fails and tells you so.
 
 ## List the stacks
 
@@ -132,7 +136,7 @@ taito-go compose list
 │ Worktree       │ Instance │ Ports │ Compose project │ Status     │ Directory              │
 ├────────────────┼──────────┼───────┼─────────────────┼────────────┼────────────────────────┤
 │ main (here)    │ 0        │ +0    │ shop            │ running(2) │ /home/me/shop          │
-│ shop-fix-login │ 1        │ +100  │ shop-fix-login  │ running(2) │ /home/me/shop-fix-login│
+│ fix-login      │ 1        │ +100  │ shop-fix-login  │ running(2) │ /home/me/shop-fix-login│
 ╰────────────────┴──────────┴───────┴─────────────────┴────────────┴────────────────────────╯
 ```
 
@@ -150,14 +154,14 @@ taito-go compose prune
 
 It removes the stacks of worktrees whose directory is gone, with their
 database data, and asks once before it does. It never touches the main
-checkout or a worktree that still exists. `--plan` shows what it would
-remove.
+checkout or a worktree that still exists, and it leaves a Compose project or
+a database that another stack uses too. `--plan` shows what it would remove.
 
 To remove the stack of a worktree that still exists, such as right before
 you remove the worktree, name it:
 
 ```sh
-taito-go -w shop-fix-login compose prune --yes
+taito-go -w fix-login compose prune --yes
 git worktree remove ../shop-fix-login
 ```
 
@@ -181,7 +185,7 @@ Compose project of its own (`shop-shared`), and creates a database for the
 worktree on it, named after the database and the worktree:
 
 ```text
-Worktree shop-fix-login (instance 1)
+Worktree fix-login (instance 1)
  Container shop-shared-db-1  Healthy
  Container shop-fix-login-web-1  Started
 ```
@@ -189,7 +193,7 @@ Worktree shop-fix-login (instance 1)
 | What                 | In the main checkout | In the worktree `fix-login`        |
 | -------------------- | -------------------- | ---------------------------------- |
 | Database server      | `shop-db-1`          | `shop-shared-db-1`, for all        |
-| Database name        | `shop`               | `shop_fix_login`                   |
+| Database name        | `shop`               | `shop__fix_login`                  |
 | Migrations and data  | Its own              | Its own: a database per worktree   |
 | Host name in the app | `db`                 | `db`: the shared server answers it |
 
@@ -223,6 +227,10 @@ stack and the database of each worktree.
 A service that is not a database, such as a mail catcher, can be shared in
 the same way. Every worktree then uses the same one.
 
+`taito-go compose stop db`, `restart db` and `recreate db` in a worktree work
+on the shared server, so they ask before they run: the other worktrees lose
+the service for that time. `--yes` answers the question.
+
 ## Change the settings
 
 ```yaml title="taito.yaml"
@@ -230,6 +238,11 @@ compose:
   worktrees:
     portStep: 10 # worktree N adds N × 10 to each port
 ```
+
+Two ports of a stack must not be as far apart as two worktrees are: with the
+ports `3000` and `3100` and the default step of 100, the first worktree would
+publish the `3100` of the main checkout. Taito stops with a message that
+suggests a step that fits.
 
 `enabled: false` turns the feature off: every worktree then uses the names
 and ports of the main checkout, and only one of them can run at a time.
@@ -247,6 +260,13 @@ clone a number by hand with `TAITO_INSTANCE=1` in its terminal.
 - **A shared server is for PostgreSQL.** Taito creates a database for each
   worktree only on a PostgreSQL server of the official image or one built on
   it. The main checkout always keeps its own server.
+- **Volumes with a fixed name, and bind mounts.** A volume that sets `name:`
+  and a host directory outside the checkout are the same in every worktree,
+  so the worktrees share their data. Leave `name:` out, so that Docker
+  Compose names the volume after the project.
+- **Promises of `compose prune`.** It removes what a command that starts or
+  changes a stack has recorded for a worktree. It does not look for other
+  containers, and it does not lock: do not start a worktree while it runs.
 - **Fixed image names.** Two worktrees that build an image with the same
   `image:` name overwrite each other's image. Leave `image:` out of services
   with `build:`, or read `${TAITO_COMPOSE_PROJECT}` in the name.

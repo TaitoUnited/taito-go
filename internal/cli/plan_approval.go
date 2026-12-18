@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -36,7 +37,11 @@ type planRecord struct {
 	Root string   `json:"root"`
 	Args []string `json:"args"`
 	// Plan is what the command would run, as --plan prints it.
-	Plan    string    `json:"plan"`
+	Plan string `json:"plan"`
+	// Inputs is a digest of the values that the plan does not show: the
+	// variables of taito.yaml and the values that Taito provides, as they
+	// resolve for the environment.
+	Inputs  string    `json:"inputs"`
 	Created time.Time `json:"created"`
 	// Approved is until when the approval holds, or zero for a plan that
 	// waits for the person.
@@ -45,11 +50,19 @@ type planRecord struct {
 
 var planIDPattern = regexp.MustCompile(`^[0-9a-f]{8}$`)
 
-// planID names the plan of a command in the project directory root: the
-// same directory and the same plan give the same name, so that a plan
-// that changed is another plan.
-func planID(root, plan string) string {
-	sum := sha256.Sum256([]byte(root + "\x00" + plan))
+// planID names the plan of the command line args in the project directory
+// root: the same directory, command line and plan give the same name, so
+// that a plan that changed is another plan. The name is short, for a
+// person to type; an approval holds for the whole record, see matches.
+func planID(root string, args []string, plan, inputs string) string {
+	sum := sha256.Sum256([]byte(
+		resolvedRoot(
+			root,
+		) + "\x00" + strings.Join(
+			args,
+			"\x00",
+		) + "\x00\x00" + plan + "\x00" + inputs,
+	))
 
 	return hex.EncodeToString(sum[:4])
 }
@@ -76,7 +89,7 @@ func readPlan(id string) (planRecord, bool) {
 
 	data, err := os.ReadFile(path) //nolint:gosec // The path is built from a checked name.
 
-	if err != nil || json.Unmarshal(data, &record) != nil || record.ID != id {
+	if err != nil || json.Unmarshal(data, &record) != nil || !record.valid(id) {
 		return record, false
 	}
 
@@ -89,6 +102,51 @@ func readPlan(id string) (planRecord, bool) {
 	return record, true
 }
 
+// valid tells whether the record is one that Taito writes under id: its
+// name is that of its content, and its times are possible.
+func (record planRecord) valid(id string) bool {
+	return record.ID == id &&
+		planID(record.Root, record.Args, record.Plan, record.Inputs) == id &&
+		!record.Created.After(now()) &&
+		!record.Approved.After(now().Add(planApprovedLifetime))
+}
+
+// matches tells whether the record is the plan of the command line args
+// in root, to the letter.
+func (record planRecord) matches(root string, args []string, plan, inputs string) bool {
+	return record.Root == resolvedRoot(root) && slices.Equal(record.Args, args) &&
+		record.Plan == plan && record.Inputs == inputs
+}
+
+// planInputs is a digest of the values of the configuration of app that a
+// plan leaves out, since it shows the names of variables and not their
+// values. It is empty outside a project.
+func (app *App) planInputs() string {
+	file, err := app.load()
+
+	if err != nil {
+		return ""
+	}
+
+	config, err := file.Resolve(app.env)
+
+	if err != nil {
+		return ""
+	}
+
+	hash := sha256.New()
+
+	for _, values := range []map[string]string{config.Variables, config.TaitoValues()} {
+		for _, name := range slices.Sorted(maps.Keys(values)) {
+			_, _ = fmt.Fprintf(hash, "%s=%s\x00", name, values[name])
+		}
+
+		_, _ = hash.Write([]byte{1})
+	}
+
+	return hex.EncodeToString(hash.Sum(nil))
+}
+
 func writePlanRecord(record planRecord) error {
 	path := planPath(record.ID)
 
@@ -96,25 +154,18 @@ func writePlanRecord(record planRecord) error {
 		return fmt.Errorf("no home directory to keep the plan in")
 	}
 
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-
-	data, err := json.Marshal(record)
-
-	if err != nil {
-		return err
-	}
-
-	return os.WriteFile(path, data, 0o600)
+	return writeRecord(path, record)
 }
 
-// planlessArgs is the command line args without --plan and --output, as
-// far as the options of Taito go: up to a --.
-func planlessArgs(args []string) []string {
+// planlessArgs is the command line args without --plan and --output. The
+// last forwarded words are those that the command passes on to a task or
+// a tool, and stay as they are, as does what follows a --.
+func planlessArgs(args []string, forwarded int) []string {
 	var kept []string
 
-	for index := 0; index < len(args); index++ {
+	own := max(len(args)-forwarded, 0)
+
+	for index := 0; index < own; index++ {
 		switch arg := args[index]; {
 		case arg == "--":
 			return append(kept, args[index:]...)
@@ -127,15 +178,38 @@ func planlessArgs(args []string) []string {
 		}
 	}
 
-	return kept
+	return append(kept, args[min(own, len(args)):]...)
+}
+
+// forwardedWords is how many of the last words of the command line of app
+// the command cmd passes on, with its target: the positional arguments
+// args of a command that stops reading options at its target.
+func (app *App) forwardedWords(cmd *cobra.Command, args []string) int {
+	if cmd.Annotations[annotationForwards] == "" || len(args) == 0 {
+		return 0
+	}
+
+	if len(args) <= len(app.args) && slices.Equal(app.args[len(app.args)-len(args):], args) {
+		return len(args)
+	}
+
+	// A short form names its target in another way: what follows the first
+	// word of the arguments that the command line has is passed on.
+	for _, arg := range args[1:] {
+		if index := slices.Index(app.args, arg); index >= 0 {
+			return len(app.args) - index
+		}
+	}
+
+	return 0
 }
 
 // currentPlan runs the command line of app with --plan, and returns what
 // it would run, as text, with the command line without --plan.
-func (app *App) currentPlan(ctx context.Context) ([]string, string, error) {
+func (app *App) currentPlan(ctx context.Context, forwarded int) ([]string, string, error) {
 	var out bytes.Buffer
 
-	args := planlessArgs(app.args)
+	args := planlessArgs(app.args, forwarded)
 	sub := &App{
 		Stdin: strings.NewReader(""), Stdout: &out, Stderr: io.Discard,
 		Runner: app.rawRunner, Dir: app.Dir, nested: true, cachedPlugins: app.cachedPlugins,
@@ -149,40 +223,47 @@ func (app *App) currentPlan(ctx context.Context) ([]string, string, error) {
 }
 
 // expectPlan records the plan of the command line of app, which a person
-// has to approve, and returns its name. A plan that is recorded keeps its
-// state.
-func (app *App) expectPlan(ctx context.Context, root string) (string, error) {
-	args, plan, err := app.currentPlan(ctx)
+// has to approve, and returns its record. A plan that is recorded keeps
+// its state.
+func (app *App) expectPlan(ctx context.Context, root string, forwarded int) (planRecord, error) {
+	args, plan, err := app.currentPlan(ctx, forwarded)
 
 	if err != nil {
-		return "", err
+		return planRecord{}, err
 	}
 
-	id := planID(root, plan)
+	inputs := app.planInputs()
+	id := planID(root, args, plan, inputs)
 
-	if _, found := readPlan(id); found {
-		return id, nil
+	if record, found := readPlan(id); found && record.matches(root, args, plan, inputs) {
+		return record, nil
 	}
 
-	return id, writePlanRecord(planRecord{
-		ID: id, Root: root, Args: args, Plan: plan, Created: now(),
-	})
+	record := planRecord{
+		ID: id, Root: resolvedRoot(root), Args: args, Plan: plan, Inputs: inputs, Created: now(),
+	}
+
+	return record, writePlanRecord(record)
 }
 
 // takePlanApproval tells whether a person approved the plan that the
 // command line of app has now, and uses the approval up. id is the name
 // of the plan, or empty for a command that cannot plan.
-func (app *App) takePlanApproval(ctx context.Context, root string) (bool, string) {
-	id, err := app.expectPlan(ctx, root)
+func (app *App) takePlanApproval(ctx context.Context, root string, forwarded int) (bool, string) {
+	record, err := app.expectPlan(ctx, root, forwarded)
 
 	if err != nil {
 		return false, ""
 	}
 
-	record, found := readPlan(id)
+	if record.Approved.IsZero() {
+		return false, record.ID
+	}
 
-	if !found || record.Approved.IsZero() {
-		return false, id
+	// The approval is for one run: of the commands that take it at once,
+	// one gets it.
+	if _, claimed := claimRecord(planPath(record.ID)); !claimed {
+		return false, record.ID
 	}
 
 	if now().After(record.Approved) {
@@ -190,12 +271,10 @@ func (app *App) takePlanApproval(ctx context.Context, root string) (bool, string
 		record.Approved = time.Time{}
 		_ = writePlanRecord(record)
 
-		return false, id
+		return false, record.ID
 	}
 
-	_ = os.Remove(planPath(id))
-
-	return true, id
+	return true, record.ID
 }
 
 // approveHint tells an agent how the person approves the plan of id.
@@ -226,7 +305,9 @@ func (app *App) notePlan(cmd *cobra.Command, args []string) {
 		return
 	}
 
-	if id, err := app.expectPlan(cmd.Context(), verdict.root); err == nil {
+	record, err := app.expectPlan(cmd.Context(), verdict.root, app.forwardedWords(cmd, args))
+
+	if id := record.ID; err == nil {
 		writeNote(
 			app.Stderr,
 			ui.Muted,

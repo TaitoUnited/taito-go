@@ -209,9 +209,12 @@ func (entry Entry) Exists() bool {
 		return true
 	}
 
+	// Only a worktree that is known to be gone counts as gone: one that
+	// cannot be read, for its permissions or its file system, may be
+	// there, and its stack is not for the cleanup to remove.
 	_, err := os.Lstat(filepath.Join(entry.Path, ".git"))
 
-	return err == nil
+	return !errors.Is(err, fs.ErrNotExist)
 }
 
 // registry is the file of the common directory that numbers the linked
@@ -328,7 +331,11 @@ func mustCompact(content []byte) []byte {
 // Register returns the entry of the linked worktree tree, and gives it the
 // lowest free instance number and a name when it has none. A worktree that
 // is gone keeps its number until Forget, because its stack may still run.
-func Register(tree Tree) (Entry, error) {
+//
+// prefix is left out of the name: the name of the project and a dash, for
+// a worktree directory that is named after the project. The names of the
+// repository stay unique, so that the names made from them are.
+func Register(tree Tree, prefix string) (Entry, error) {
 	if !tree.Linked {
 		return Entry{}, errors.New("the main checkout has no instance of its own")
 	}
@@ -357,7 +364,7 @@ func Register(tree Tree) (Entry, error) {
 			entry.Instance++
 		}
 
-		entry.Name = Name(tree.Root, func(name string) bool {
+		entry.Name = NameWithout(tree.Root, prefix, func(name string) bool {
 			return name == MainName || name == SharedName ||
 				slices.ContainsFunc(data.Entries, func(other Entry) bool {
 					return other.Name == name
@@ -511,6 +518,12 @@ func Forget(common, root string) error {
 // replaced by "-". A name that is long, or that taken reports as used, gets
 // a suffix from the path.
 func Name(root string, taken func(string) bool) string {
+	return NameWithout(root, "", taken)
+}
+
+// NameWithout is Name without prefix at the start of the name, when
+// something follows it.
+func NameWithout(root, prefix string, taken func(string) bool) string {
 	name := strings.Trim(strings.Map(func(r rune) rune {
 		switch {
 		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
@@ -524,6 +537,10 @@ func Name(root string, taken func(string) bool) string {
 
 	for strings.Contains(name, "--") {
 		name = strings.ReplaceAll(name, "--", "-")
+	}
+
+	if short, found := strings.CutPrefix(name, prefix); found && prefix != "" && short != "" {
+		name = short
 	}
 
 	name = cmp.Or(name, "worktree")

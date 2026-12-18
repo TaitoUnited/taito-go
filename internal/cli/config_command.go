@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -128,6 +129,8 @@ func (app *App) explainConfig(config project.Effective) error {
 		report.line("Taito value", name+" = "+taito[name])
 	}
 
+	report.line("Agents", agentSummary(config))
+
 	switch compose := config.Compose; {
 	case compose == nil:
 	case !ops.ComposeRuns(config):
@@ -148,8 +151,6 @@ func (app *App) explainConfig(config project.Effective) error {
 		if compose.ProjectName != "" {
 			report.line("Compose name", compose.ProjectName)
 		}
-
-		report.line("Agents", agentSummary(config))
 
 		if tree := config.Worktree; tree != nil {
 			report.line("Worktree", fmt.Sprintf(
@@ -582,7 +583,7 @@ func (app *App) validateDefaults(path string) error {
 	}
 
 	if !report.Valid {
-		return process.ExitStatus(1)
+		return resultFailure{process.ExitStatus(1)}
 	}
 
 	return nil
@@ -700,7 +701,7 @@ func (app *App) validateConfig(fetch bool) error {
 	}
 
 	if !report.Valid {
-		return process.ExitStatus(1)
+		return resultFailure{process.ExitStatus(1)}
 	}
 
 	return nil
@@ -749,6 +750,41 @@ type explanation struct {
 	// from and, for an image with a variant, which variant and why. It is
 	// left out when no image is set.
 	ToolsImage *toolsImageChoice `json:"toolsImage,omitempty"`
+	// Agents is what the policy for AI agents says of the environment.
+	Agents explainedAgents `json:"agents"`
+}
+
+// explainedAgents is the policy for AI agents in one environment: what it
+// decides for a command that changes the environment, for one that
+// removes data or resources and for printing secret values, each allow,
+// approve or deny, and the same as a sentence.
+type explainedAgents struct {
+	Change      string `json:"change"`
+	Destructive string `json:"destructive"`
+	Secrets     string `json:"secrets"`
+	Summary     string `json:"summary"`
+}
+
+// explainAgents returns the policy for AI agents of config as data.
+func explainAgents(config project.Effective) explainedAgents {
+	environment := cmp.Or(config.Environment, project.ZoneEnvironment)
+	names := map[project.AgentDecision]string{
+		project.AgentAllowed:  "allow",
+		project.AgentApproval: "approve",
+		project.AgentDenied:   "deny",
+	}
+	change, _ := config.Agents.Decide(environment, false)
+	destructive, _ := config.Agents.Decide(environment, true)
+	secrets := "allow"
+
+	if config.Agents.SecretsDenied() {
+		secrets = "deny"
+	}
+
+	return explainedAgents{
+		Change: names[change], Destructive: names[destructive], Secrets: secrets,
+		Summary: agentSummary(config),
+	}
 }
 
 // localProxyAddress is the address on this computer of db, which has a
@@ -843,6 +879,7 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 		Parts:         relativeParts(config.Directory, config.Parts),
 		TaitoValues:   config.TaitoValues(),
 		Config:        map[string]any{},
+		Agents:        explainAgents(config),
 	}
 
 	if len(config.Variables) > 0 {

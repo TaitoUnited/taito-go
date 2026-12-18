@@ -354,7 +354,7 @@ volumes:
 	// A second start finds the database, and creates nothing.
 	second.ok("", "compose", "start", "--detach")
 
-	if got := query(&first, "select current_database()"); got != "shop_first" {
+	if got := query(&first, "select current_database()"); got != "shop__first" {
 		t.Fatalf("the database of the first worktree: %q", got)
 	}
 
@@ -362,7 +362,7 @@ volumes:
 
 	count := "select count(*) from pg_tables where tablename = 'only_in_first'"
 
-	if got := query(&second, "select current_database()"); got != "shop_second" {
+	if got := query(&second, "select current_database()"); got != "shop__second" {
 		t.Fatalf("the database of the second worktree: %q", got)
 	}
 
@@ -383,7 +383,7 @@ volumes:
 	}
 
 	if out := first.ok("", "database", "connect", "app", "--plan"); !strings.Contains(
-		out, fmt.Sprintf("-p %d -d shop_first", published)) {
+		out, fmt.Sprintf("-p %d -d shop__first", published)) {
 		t.Fatalf("the database commands of the first worktree: %s", out)
 	}
 
@@ -400,7 +400,7 @@ volumes:
 		"--no-align",
 		"--command",
 		"select string_agg(datname, ',' order by datname) from pg_database where datname like 'shop%'",
-	); strings.TrimSpace(out) != "shop,shop_first,shop_second" {
+	); strings.TrimSpace(out) != "shop,shop__first,shop__second" {
 		t.Fatalf("the databases of the shared server: %q", out)
 	}
 
@@ -433,7 +433,7 @@ volumes:
 		"--no-align",
 		"--command",
 		"select string_agg(datname, ',' order by datname) from pg_database where datname like 'shop%'",
-	); strings.TrimSpace(out) != "shop,shop_first" {
+	); strings.TrimSpace(out) != "shop,shop__first" {
 		t.Fatalf("the databases after prune: %q", out)
 	}
 

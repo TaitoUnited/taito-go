@@ -37,8 +37,9 @@ type commandEntry struct {
 	Summary string `json:"summary"`
 	// Effect is what the command changes without --plan.
 	Effect string `json:"effect"`
-	// Plan and JSON tell whether the command takes --plan and --output
-	// json; a command with --plan takes --output json for its plan.
+	// Plan tells whether the command takes --plan, and then --output json
+	// for its plan. JSON tells whether it prints its result as JSON with
+	// --output json when it runs.
 	Plan bool `json:"plan"`
 	JSON bool `json:"json"`
 	// NeedsEnv tells that the command always acts on an environment that
@@ -112,7 +113,7 @@ func commandEntries(root *cobra.Command) []commandEntry {
 			Summary:         cmd.Short,
 			Effect:          annotations[annotationEffect],
 			Plan:            annotations[annotationPlan] != "",
-			JSON:            annotations[annotationJSON] != "" || annotations[annotationPlan] != "",
+			JSON:            annotations[annotationJSON] != "",
 			NeedsEnv:        annotations[annotationRemote] != "",
 			PassesArguments: annotations[annotationForwards] != "",
 			Options:         commandOptions(cmd.LocalFlags()),

@@ -184,6 +184,13 @@ func run(ctx context.Context, app *App, args []string) error {
 	root := newRoot(app)
 	app.args = args
 
+	// The options before the command tell which checkout the command is
+	// for, with --worktree. They are read before the configuration is,
+	// which routing reads for a short form: the short form of a command
+	// must not run in another checkout than its long form.
+	leading := withoutQuiet(args)
+	globalEnvironment(root, leading[:len(leading)-len(withoutGlobals(root, leading))])
+
 	// Completion reads the configuration only: it fetches no plugins.
 	mode, prefix, discover := discovery(args)
 

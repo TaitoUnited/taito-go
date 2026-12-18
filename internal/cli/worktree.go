@@ -127,7 +127,10 @@ func (app *App) inWorktree(config project.Effective) (project.Effective, error) 
 		// A clone is numbered by hand, and named after its directory.
 		if !found || !tree.Linked {
 			tree = worktree.Tree{Root: config.Directory, Common: tree.Common, Linked: true}
-			name := worktree.Name(config.Directory, func(string) bool { return false })
+			name := worktree.NameWithout(
+				config.Directory, ops.WorktreeBase(config, tree)+"-",
+				func(name string) bool { return name == worktree.SharedName },
+			)
 
 			return app.applyWorktree(config, tree, worktree.Entry{
 				Instance: number, Name: name, Path: config.Directory,
@@ -139,7 +142,8 @@ func (app *App) inWorktree(config project.Effective) (project.Effective, error) 
 		return config, nil
 	}
 
-	entry, err := worktree.Register(tree)
+	// A worktree directory is often named after the project.
+	entry, err := worktree.Register(tree, ops.WorktreeBase(config, tree)+"-")
 
 	if err != nil {
 		return config, fmt.Errorf("number the git worktree %s: %w", tree.Root, err)
@@ -176,9 +180,13 @@ func (app *App) applyWorktree(
 		return config, err
 	}
 
+	// The cleanup removes what is recorded here. A command that only
+	// reads or plans creates nothing, and records nothing.
+	records := app.records && tree.Common != ""
+
 	// The cleanup drops the databases of the worktree on the shared
 	// servers, and removes the shared stack with the last worktree.
-	if stack := config.Worktree.Shared; stack != nil {
+	if stack := config.Worktree.Shared; stack != nil && records {
 		if !slices.Contains(shared.Projects, stack.Project) {
 			if err := worktree.SetShared(tree.Common, stack.Project); err != nil {
 				return config, err
@@ -199,7 +207,7 @@ func (app *App) applyWorktree(
 	}
 
 	// The cleanup finds the stack by its name after the worktree is gone.
-	if tree.Common != "" && !slices.Contains(entry.Projects, config.Compose.ProjectName) {
+	if records && !slices.Contains(entry.Projects, config.Compose.ProjectName) {
 		if err := worktree.AddProject(
 			tree.Common,
 			tree.Root,

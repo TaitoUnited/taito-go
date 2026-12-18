@@ -72,19 +72,33 @@ func (app *App) checkCommands(
 	check := agentCheck{SchemaVersion: 1, Decision: agentNone, Commands: []agentVerdict{}}
 	others, unclear, tampering := false, false, false
 
-	for _, command := range commands {
+	for index := 0; index < len(commands); index++ {
+		command := commands[index]
 		tampering = tampering || agentTampering(command)
 
+		// What the shell changes, and the variables that a line sets, can
+		// make any command of the line another one.
+		unclear = unclear || command.unclear || len(command.assignments) > 0
+
+		words, wrapped := unwrapCommand(command.words)
+		others = others || wrapped
+
 		switch {
-		case len(command.words) == 0:
-		case command.words[0] == "cd" && len(command.words) == 2 && !command.unclear:
-			if target := command.words[1]; filepath.IsAbs(target) {
+		case len(words) == 0:
+		case words[0] == "cd" && len(words) == 2 && !command.unclear:
+			if target := words[1]; filepath.IsAbs(target) {
 				directory = target
 			} else {
 				directory = filepath.Join(directory, target)
 			}
-		case filepath.Base(command.words[0]) == rootName:
-			unclear = unclear || command.unclear
+
+		// The line that a shell runs with -c holds commands as well.
+		case shellWithLine(words) != "":
+			others = true
+			commands = slices.Insert(commands, index+1, splitShell(shellWithLine(words))...)
+		case filepath.Base(words[0]) == rootName:
+			// Only the bare name is known to be this program.
+			others = others || words[0] != rootName
 			sub := &App{
 				Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard,
 				Runner: app.Runner, Dir: directory, checkOnly: true, cachedPlugins: true,
@@ -94,7 +108,7 @@ func (app *App) checkCommands(
 
 			// A command that ends before the check, such as one for help
 			// or one with wrong usage, runs nothing.
-			if err := run(ctx, sub, command.words[1:]); errors.As(err, &checked) {
+			if err := run(ctx, sub, words[1:]); errors.As(err, &checked) {
 				check.Commands = append(check.Commands, checked.verdict)
 			} else if err != nil {
 				others = true
@@ -127,6 +141,55 @@ func (app *App) checkCommands(
 	}
 
 	return check
+}
+
+// commandWrappers are the commands that run the command that follows
+// them.
+var commandWrappers = []string{"env", "command", "exec", "nohup", "time", "sudo"}
+
+// unwrapCommand returns the words of the command that words run through
+// env, command and the like, and whether there was such a wrapper. The
+// options and assignments of the wrapper are left out.
+func unwrapCommand(words []string) ([]string, bool) {
+	wrapped := false
+
+	for len(words) > 0 && slices.Contains(commandWrappers, filepath.Base(words[0])) {
+		wrapped = true
+		words = words[1:]
+
+		for len(words) > 0 {
+			name, _, assignment := strings.Cut(words[0], "=")
+
+			if !strings.HasPrefix(words[0], "-") && (!assignment || !environmentName(name)) {
+				break
+			}
+
+			words = words[1:]
+		}
+	}
+
+	return words, wrapped
+}
+
+// shellWithLine returns the command line that words give a shell with -c,
+// or nothing.
+func shellWithLine(words []string) string {
+	if len(words) < 3 || !slices.Contains([]string{"sh", "bash", "zsh"}, filepath.Base(words[0])) {
+		return ""
+	}
+
+	for index, word := range words[1 : len(words)-1] {
+		if strings.HasPrefix(word, "-") && !strings.HasPrefix(word, "--") &&
+			strings.HasSuffix(word, "c") {
+			return words[index+2]
+		}
+
+		if !strings.HasPrefix(word, "-") {
+			return ""
+		}
+	}
+
+	return ""
 }
 
 // claudeCodeInput is what Claude Code gives a PreToolUse hook on stdin.
@@ -179,12 +242,19 @@ func (app *App) runClaudeCodeHook(ctx context.Context) error {
 	var reasons []string
 
 	for _, verdict := range check.Commands {
-		if verdict.Decision == agentAsk {
-			// The answer of the person in Claude Code is the approval:
-			// the command passes the policy once when it runs.
+		switch {
+		// The answer of the person in Claude Code is the approval: the
+		// command passes the policy once when it runs. Claude Code asks
+		// only when nothing of the line is refused.
+		case verdict.Decision == agentAsk && check.Decision == agentAsk:
 			if err := expectApproval(verdict.root, verdict.args); err != nil {
 				return err
 			}
+
+		// An approval that waits from an earlier question is not for a
+		// line that is refused.
+		case verdict.Decision == agentAsk:
+			forgetApproval(verdict.root, verdict.args)
 		}
 
 		if verdict.Decision == check.Decision && verdict.Reason != "" {
@@ -245,7 +315,7 @@ func (app *App) agentCheckCommand() *cobra.Command {
 			"sets up: it reads the question of Claude Code on stdin and answers it. Claude Code then runs what\n" +
 			"only reads without asking, asks the person before a command that needs approval, with the\n" +
 			"reason, and blocks what the policy refuses. The answer of the person is the approval: the\n" +
-			"command passes the policy once, within an hour. An agent may not run the hook itself.",
+			"command passes the policy once, within ten minutes. An agent may not run the hook itself.",
 		example: examples(
 			rootName+" agent check -- "+rootName+" deploy --env prod app",
 			rootName+" agent check \"cd app && "+rootName+" db deploy:stag\"",
@@ -399,7 +469,7 @@ const claudeCodeHookCommand = rootName + " agent check --hook " + hookClaudeCode
 // and tells whether the file changed. The settings keep what they have;
 // their keys are written in the order of the alphabet.
 func writeClaudeCodeHook(path string) (bool, error) {
-	settings := map[string]any{}
+	var settings map[string]any
 
 	data, err := os.ReadFile(path) //nolint:gosec // A file of the project.
 
@@ -408,22 +478,41 @@ func writeClaudeCodeHook(path string) (bool, error) {
 	case err != nil:
 		return false, err
 	case len(bytes.TrimSpace(data)) > 0:
-		if err := json.Unmarshal(data, &settings); err != nil {
-			return false, fmt.Errorf("%s is not valid JSON: %w", path, err)
+		if err := json.Unmarshal(data, &settings); err != nil || settings == nil {
+			return false, fmt.Errorf("%s does not hold a JSON object: fix or remove it", path)
 		}
 	}
 
-	if bytes.Contains(data, []byte("agent check --hook")) {
-		return false, nil
+	if settings == nil {
+		settings = map[string]any{}
 	}
 
-	hooks, _ := settings["hooks"].(map[string]any)
+	// What is there and is not what Claude Code reads is not rewritten.
+	hooks, isObject := settings["hooks"].(map[string]any)
+
+	if _, set := settings["hooks"]; set && !isObject {
+		return false, fmt.Errorf(
+			"%s: hooks is not an object: fix it, and run the command again",
+			path,
+		)
+	}
 
 	if hooks == nil {
 		hooks = map[string]any{}
 	}
 
-	before, _ := hooks["PreToolUse"].([]any)
+	before, isList := hooks["PreToolUse"].([]any)
+
+	if _, set := hooks["PreToolUse"]; set && !isList {
+		return false, fmt.Errorf(
+			"%s: hooks.PreToolUse is not a list: fix it, and run the command again", path,
+		)
+	}
+
+	if hasClaudeCodeHook(before) {
+		return false, nil
+	}
+
 	hooks["PreToolUse"] = append(before, map[string]any{
 		"matcher": "Bash",
 		"hooks": []any{
@@ -454,6 +543,33 @@ func writeClaudeCodeHook(path string) (bool, error) {
 		out.Bytes(),
 		0o644,
 	) //nolint:gosec // Settings of the project are for everyone to read.
+}
+
+// hasClaudeCodeHook tells whether the PreToolUse entries hold the hook of
+// Taito for shell commands: a command hook that runs agent check --hook,
+// under a matcher that takes Bash.
+func hasClaudeCodeHook(entries []any) bool {
+	for _, entry := range entries {
+		group, _ := entry.(map[string]any)
+		matcher, _ := group["matcher"].(string)
+		commands, _ := group["hooks"].([]any)
+
+		if matcher != "" && matcher != "*" &&
+			!slices.Contains(strings.Split(matcher, "|"), "Bash") {
+			continue
+		}
+
+		for _, command := range commands {
+			hook, _ := command.(map[string]any)
+			line, _ := hook["command"].(string)
+
+			if hook["type"] == "command" && strings.Contains(line, "agent check --hook") {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 func (app *App) agentInitCommand() *cobra.Command {

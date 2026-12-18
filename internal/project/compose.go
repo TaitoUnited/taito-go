@@ -93,7 +93,7 @@ type ComposeWorktrees struct {
 	// service: its other services reach the shared one by the same name.
 	// Each worktree gets a database of its own on a shared PostgreSQL
 	// server, named after the database and the worktree, such as
-	// `shop_fix_login`, so the migrations of the worktrees stay apart. The
+	// `shop__fix_login`, so the migrations of the worktrees stay apart. The
 	// main checkout keeps its own containers.
 	Shared []string `yaml:"shared" schema:"items=name,unique" default:"none: each worktree runs every service"`
 }

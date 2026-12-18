@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -347,8 +348,8 @@ func TestComposeListAndPrune(t *testing.T) {
 			"",
 			nil,
 			"compose",
-			"status",
-			"--plan",
+			"start",
+			"--detach",
 		); got.err != nil {
 			t.Fatal(got.err)
 		}
@@ -523,7 +524,7 @@ func TestWorktreeSharedServer(t *testing.T) {
 	for _, want := range []string{
 		shared + "up --detach --wait -- db",
 		shared + "exec --index 1 -T -- db sh -c",
-		"select 1 from pg_database where datname = ", "shop_fix_login",
+		"select 1 from pg_database where datname = ", "shop__fix_login",
 		"createdb -h 127.0.0.1 -U \"${POSTGRES_USER:-postgres}\" -O ",
 		"docker compose --project-name shop-fix-login -f " + directory + "/compose.yaml -f " +
 			directory + "/.taito/tmp/rendered/compose-local.yaml up --detach",
@@ -576,7 +577,7 @@ func TestWorktreeSharedServer(t *testing.T) {
 	// The database commands reach the database of the worktree on the
 	// shared server, and a database that is not on it keeps its own port.
 	for database, want := range map[string]string{
-		"app":     "psql -h 127.0.0.1 -p 5633 -d shop_fix_login",
+		"app":     "psql -h 127.0.0.1 -p 5633 -d shop__fix_login",
 		"reports": "psql -h 127.0.0.1 -p 6100 -d reports",
 	} {
 		connect := runIn(t, directory, "", nil, "database", "connect", database, "--plan")
@@ -589,9 +590,9 @@ func TestWorktreeSharedServer(t *testing.T) {
 	explain := runIn(t, directory, "", nil, "config", "explain")
 
 	for _, want := range []string{
-		"TAITO_DATABASE_APP_NAME = shop_fix_login", "TAITO_PORT_DB = 5633", "TAITO_PORT_WEB = 3100",
+		"TAITO_DATABASE_APP_NAME = shop__fix_login", "TAITO_PORT_DB = 5633", "TAITO_PORT_WEB = 3100",
 		"shop-shared (instance 2) runs db for every worktree",
-		"app → shop_fix_login on db",
+		"app → shop__fix_login on db",
 		"db: runs in the stack that the git worktrees share",
 	} {
 		if !strings.Contains(explain.stdout, want) {
@@ -625,7 +626,7 @@ func TestWorktreeSharedServer(t *testing.T) {
 	)
 
 	if other.err != nil ||
-		!strings.Contains(other.stdout, "psql -h 127.0.0.1 -p 5633 -d shop_other") {
+		!strings.Contains(other.stdout, "psql -h 127.0.0.1 -p 5633 -d shop__other") {
 		t.Errorf("the second worktree: %s, %v", other.stdout, other.err)
 	}
 
@@ -690,8 +691,8 @@ func TestComposeListAndPruneShared(t *testing.T) {
 			"",
 			nil,
 			"compose",
-			"status",
-			"--plan",
+			"start",
+			"--detach",
 		); got.err != nil {
 			t.Fatal(got.err)
 		}
@@ -699,7 +700,7 @@ func TestComposeListAndPruneShared(t *testing.T) {
 
 	list := runIn(t, main, "", nil, "compose", "list")
 
-	for _, want := range []string{"shared (by every worktree)", "shop-shared", "shop_fix_login", "shop_kept"} {
+	for _, want := range []string{"shared (by every worktree)", "shop-shared", "shop__fix_login", "shop__kept"} {
 		if !strings.Contains(list.stdout, want) {
 			t.Errorf("no %q in the list:\n%s", want, list.stdout)
 		}
@@ -723,7 +724,7 @@ func TestComposeListAndPruneShared(t *testing.T) {
 		"--project-name shop-fix-login down --volumes",
 		"docker compose --project-name shop-shared start",
 		"--project-name shop-shared exec -T db sh -c",
-		"dropdb --if-exists --force -h 127.0.0.1 -U \"${POSTGRES_USER:-postgres}\" ", "shop_fix_login",
+		"dropdb --if-exists --force -h 127.0.0.1 -U \"${POSTGRES_USER:-postgres}\" ", "shop__fix_login",
 	} {
 		if !strings.Contains(calls, want) {
 			t.Errorf("no %q in the calls of prune:\n%s", want, calls)
@@ -731,7 +732,7 @@ func TestComposeListAndPruneShared(t *testing.T) {
 	}
 
 	if pruned.err != nil || strings.Contains(calls, "shop-shared down") ||
-		strings.Contains(calls, "shop_kept") {
+		strings.Contains(calls, "shop__kept") {
 		t.Errorf("prune: %v\n%s", pruned.err, calls)
 	}
 
@@ -747,5 +748,247 @@ func TestComposeListAndPruneShared(t *testing.T) {
 
 	if entries, _ := worktree.Entries(common); len(entries) != 0 {
 		t.Errorf("registry after the last prune: %+v", entries)
+	}
+}
+
+// The short form of a command runs in the worktree that --worktree names,
+// as its long form does: never against the database of the main checkout.
+func TestWorktreeOptionWithShortForms(t *testing.T) {
+	parent := worktreeProject(t, "fix")
+	main := filepath.Join(parent, "main")
+
+	long := runIn(t, main, "", nil, "-w", "fix", "--plan", "database", "drop", "app")
+
+	if long.err != nil || !strings.Contains(long.stdout, "5533") {
+		t.Fatalf("the long form: %s, %v", long.stdout, long.err)
+	}
+
+	for _, args := range [][]string{
+		{"-w", "fix", "--plan", "db", "drop:app"},
+		{"--worktree=fix", "--plan", "db", "drop:app"},
+		{"-w", "fix", "--plan", "database", "drop:app"},
+	} {
+		if got := runIn(t, main, "", nil, args...); got.err != nil || got.stdout != long.stdout {
+			t.Errorf("%v: %s, %v\nwant %s", args, got.stdout, got.err, long.stdout)
+		}
+	}
+
+	// An option that routing did not see must not run another checkout.
+	got := runIn(t, main, "", nil, "--plan", "db", "drop:app", "-w", "fix")
+
+	if got.err == nil || strings.Contains(got.stdout, "dropdb") {
+		t.Errorf("--worktree after a short form: %s, %v", got.stdout, got.err)
+	}
+}
+
+// Two worktrees never get the same Compose project, nor that of the
+// shared stack, whatever their directories are called.
+func TestWorktreeProjectNamesAreUnique(t *testing.T) {
+	parent := sharedProject(t, "fix", "shop-fix", "shop-shared", "shared")
+	projects := map[string]string{}
+
+	for _, name := range []string{"fix", "shop-fix", "shop-shared", "shared"} {
+		got := runIn(t, filepath.Join(parent, name), "", nil, "compose", "start", "--plan")
+		match := regexp.MustCompile(`--project-name (\S+) `).FindAllStringSubmatch(got.stdout, -1)
+
+		if got.err != nil || len(match) == 0 {
+			t.Fatalf("%s: %s, %v", name, got.stdout, got.err)
+		}
+
+		project := match[len(match)-1][1]
+
+		if other, taken := projects[project]; taken || project == "shop-shared" ||
+			project == "shop" {
+			t.Errorf("%s runs as %s, as does %q", name, project, other)
+		}
+
+		projects[project] = name
+	}
+}
+
+// The cleanup leaves a Compose project that a stack which stays has
+// recorded too, and treats TAITO_WORKTREE as --worktree.
+func TestComposePruneLeavesWhatOthersUse(t *testing.T) {
+	parent := worktreeProject(t, "gone", "kept")
+	main := filepath.Join(parent, "main")
+	common := filepath.Join(main, ".git")
+
+	for _, name := range []string{"gone", "kept"} {
+		if got := runIn(
+			t, filepath.Join(parent, name), "", nil, "compose", "start", "--detach",
+		); got.err != nil {
+			t.Fatal(got.err)
+		}
+	}
+
+	gone, _ := filepath.EvalSymlinks(filepath.Join(parent, "gone"))
+
+	// A branch that named its project after another stack.
+	for _, name := range []string{"shop-kept", "shop"} {
+		if err := worktree.AddProject(common, gone, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
+	}
+
+	pruned := runIn(t, main, "", nil, "compose", "prune", "--yes")
+	calls := pruned.runner.Text()
+
+	if pruned.err != nil || !strings.Contains(calls, "--project-name shop-gone down") ||
+		strings.Contains(calls, "--project-name shop-kept down") ||
+		strings.Contains(calls, "--project-name shop down") ||
+		!strings.Contains(pruned.stderr, "Left the Compose project") {
+		t.Errorf("prune: %s\n%s\n%v", pruned.stderr, calls, pruned.err)
+	}
+
+	// The worktree that the variable names is the one that is removed.
+	t.Setenv(worktreeVariable, "kept")
+
+	named := runIn(t, main, "", nil, "compose", "prune", "--plan")
+
+	if named.err != nil || !strings.Contains(named.stdout, "--project-name shop-kept down") {
+		t.Errorf("TAITO_WORKTREE=kept: %s, %v", named.stdout, named.err)
+	}
+}
+
+// Two ports that are as far apart as two worktrees are would meet.
+func TestWorktreePortsMustNotOverlap(t *testing.T) {
+	parent := worktreeProject(t, "fix")
+	linked := filepath.Join(parent, "fix")
+	compose := worktreeCompose + "  api:\n    image: api\n    ports: [\"3100:3100\"]\n"
+
+	if err := os.WriteFile(
+		filepath.Join(linked, "compose.yaml"),
+		[]byte(compose),
+		0o644,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	got := runIn(t, linked, "", nil, "compose", "start", "--plan")
+
+	if got.err == nil ||
+		!strings.Contains(got.err.Error(), "the ports 3000 and 3100 of the stack are 100 apart") ||
+		!strings.Contains(got.err.Error(), "such as 200") {
+		t.Errorf("err = %v", got.err)
+	}
+
+	config := strings.Replace(
+		worktreeConfig, "projectName: shop", "projectName: shop\n  worktrees: {portStep: 200}", 1,
+	)
+
+	if err := os.WriteFile(filepath.Join(linked, "taito.yaml"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := runIn(t, linked, "", nil, "compose", "start", "--plan"); got.err != nil {
+		t.Errorf("with a step of 200: %v", got.err)
+	}
+}
+
+// The database port that compose.services publishes, and every port of a
+// range, move with the worktree.
+func TestWorktreePortsOfGeneratedDatabasesAndRanges(t *testing.T) {
+	parent := worktreeProject(t, "fix")
+	linked := filepath.Join(parent, "fix")
+	config := strings.Replace(
+		worktreeConfig,
+		"projectName: shop",
+		"projectName: shop\n  services:\n    db: {database: app}",
+		1,
+	)
+	config = strings.Replace(config, "http://127.0.0.1:9999", "http://127.0.0.1:7001", 1)
+	compose := `services:
+  web:
+    image: web
+    ports:
+      - "7000-7002:7000-7002"
+  db:
+    image: postgres
+`
+
+	for file, content := range map[string]string{"taito.yaml": config, "compose.yaml": compose} {
+		if err := os.WriteFile(filepath.Join(linked, file), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got := runIn(t, linked, "", nil, "config", "explain")
+
+	for _, want := range []string{"TAITO_PORT_DB = 5533", "TAITO_PORT_WEB = 7100"} {
+		if !strings.Contains(got.stdout, want) {
+			t.Errorf("no %q in config explain: %v\n%s", want, got.err, got.stdout)
+		}
+	}
+
+	if got := runIn(t, linked, "", nil, "links"); !strings.Contains(got.stdout, "127.0.0.1:7101") {
+		t.Errorf("the link into the range: %s, %v", got.stdout, got.err)
+	}
+}
+
+// A command that only reads or plans records nothing for the cleanup to
+// remove.
+func TestInspectingAWorktreeRecordsNothing(t *testing.T) {
+	parent := sharedProject(t, "fix")
+	linked := filepath.Join(parent, "fix")
+	common := filepath.Join(parent, "main", ".git")
+
+	for _, args := range [][]string{
+		{"config", "explain"}, {"compose", "start", "--plan"}, {"compose", "status"}, {"links"},
+	} {
+		if got := runIn(t, linked, "", nil, args...); got.err != nil {
+			t.Fatalf("%v: %v", args, got.err)
+		}
+	}
+
+	entries, _ := worktree.Entries(common)
+
+	for _, entry := range entries {
+		if len(entry.Projects) > 0 || len(entry.Databases) > 0 {
+			t.Errorf("recorded %+v", entry)
+		}
+	}
+
+	if got := runIn(t, linked, "", nil, "compose", "start", "--detach"); got.err != nil {
+		t.Fatal(got.err)
+	}
+
+	entries, _ = worktree.Entries(common)
+	recorded := 0
+
+	for _, entry := range entries {
+		recorded += len(entry.Projects) + len(entry.Databases)
+	}
+
+	if recorded < 3 {
+		t.Errorf("a start recorded %+v", entries)
+	}
+}
+
+// Stopping or recreating a service that the worktrees share asks first.
+func TestSharedServiceChangeAsks(t *testing.T) {
+	parent := sharedProject(t, "fix")
+	linked := filepath.Join(parent, "fix")
+
+	for _, args := range [][]string{{"compose", "stop", "db"}, {"compose", "recreate", "db"}} {
+		got := runIn(t, linked, "", nil, args...)
+
+		if got.err == nil || strings.Contains(got.runner.Text(), "shop-shared") {
+			t.Errorf("%v ran without a yes: %v\n%s", args, got.err, got.runner.Text())
+		}
+
+		yes := runIn(t, linked, "", nil, append(args, "--yes")...)
+
+		if yes.err != nil || !strings.Contains(yes.runner.Text(), "--project-name shop-shared") {
+			t.Errorf("%v --yes: %v\n%s", args, yes.err, yes.runner.Text())
+		}
+	}
+
+	// A service of the worktree itself needs no question.
+	if got := runIn(t, linked, "", nil, "compose", "stop", "web"); got.err != nil {
+		t.Errorf("compose stop web: %v", got.err)
 	}
 }

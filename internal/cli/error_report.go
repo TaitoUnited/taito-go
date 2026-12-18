@@ -147,11 +147,23 @@ func wantsJSON(args []string) bool {
 	return false
 }
 
+// resultFailure is the exit status of a command that printed what failed
+// as its JSON result, such as config validate of a taito.yaml with
+// mistakes: no error follows it on stderr.
+type resultFailure struct{ process.ExitStatus }
+
 // writeFailure prints the error that a command failed with on out: as one
 // line of JSON with --output json, and as a message otherwise. An error
 // without a message, such as that of an external command whose own output
 // tells why it failed, prints nothing as text.
 func writeFailure(out io.Writer, err error, asJSON bool, text func(message string)) int {
+	var printed resultFailure
+
+	// The command printed the failure as its result, on stdout.
+	if asJSON && errors.As(err, &printed) {
+		return printed.ExitCode()
+	}
+
 	report := reportError(err)
 
 	if asJSON {

@@ -93,7 +93,7 @@ A hook lets you approve a command in the permission prompt of Claude Code.
    ```
 
    Allow it, and the command runs. Your answer approves that command line
-   for one run within the hour.
+   for one run within ten minutes.
 
 </Steps>
 
@@ -108,7 +108,11 @@ runs it:
 | Anything else                                             | Decides by its own permission settings, as without Taito. |
 
 The hook also asks you when a command line tries to turn the policy off, by
-setting `TAITO_AGENT` or unsetting a variable of the agent program.
+setting `TAITO_AGENT` or unsetting a variable of the agent program. It reads
+the Taito commands that run through `env`, `sudo` or `sh -c` as well. It
+never runs a line without a prompt when the line has something that it does
+not understand, such as a variable, a redirection or a path to another
+`taito-go`.
 
 ## Approve commands in other agents
 
@@ -145,9 +149,11 @@ Without the hook, you approve the plan of a command in your own terminal.
 
 </Steps>
 
-The approval is for that plan, once, within 15 minutes. When `taito.yaml`, an
-option or what the command would run changes, the plan is another one and
-needs its own approval. `taito-go approve` without a plan lists the plans
+The approval is for that plan, once, within 15 minutes. When `taito.yaml`, a
+variable, an argument or what the command would run changes, the plan is
+another one and needs its own approval. Taito does not see what changes
+outside the project after you approve: `taito-go promote` moves a branch to
+the commit that the source branch has when the command runs. `taito-go approve` without a plan lists the plans
 that wait. An agent cannot run `approve`: it needs a terminal and a person.
 
 A denied command fails the same way in every agent program, and has no plan
@@ -176,8 +182,14 @@ agents:
 
 ## What the policy does not cover
 
-The policy covers the built-in commands of Taito. The
+The policy is a guardrail for an agent that follows its instructions, not a
+sandbox. It covers the built-in commands of Taito. The
 [instructions for the agent](/ai/prompt-and-agents-md/) tell it the rest:
+
+- **Approvals are files of your user account.** Taito keeps them in
+  `~/.taito/approvals/`, which an agent with a shell can write as well as
+  you can. Taito checks that an approval is for the same project, command
+  line and plan, and uses it once. It cannot tell who wrote it.
 
 - **Other tools.** An agent with a shell can call `kubectl`, `terraform` or
   a cloud CLI itself. Give it no credentials for the environments that it
@@ -206,7 +218,8 @@ The policy covers the built-in commands of Taito. The
 
 Taito treats the caller as an agent when its environment has a variable that
 agent programs set in the shells where they run commands: `CLAUDECODE`
-(Claude Code), a variable that starts with `CODEX_` (Codex), `CURSOR_AGENT`,
+(Claude Code), a variable that starts with `CODEX_` (Codex) other than the
+settings `CODEX_HOME` and `CODEX_API_KEY`, `CURSOR_AGENT`,
 `GEMINI_CLI` or `AI_AGENT`. For another agent, set `TAITO_AGENT=1` in its
 environment.
 

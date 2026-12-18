@@ -72,7 +72,7 @@ services:
 		t.Errorf("web:\n%s\nwant:\n%s", text, web)
 	}
 
-	if got["web"].First != 3200 || len(got["web"].Published) != 6 {
+	if got["web"].First != 3200 || len(got["web"].Published) != 8 {
 		t.Errorf("web: first %d, published %v", got["web"].First, got["web"].Published)
 	}
 
@@ -172,5 +172,37 @@ func TestGeneratedSharesServices(t *testing.T) {
 
 	if err != nil || string(data) != want {
 		t.Errorf("%v\n%s\nwant:\n%s", err, data, want)
+	}
+}
+
+// A service that gets its ports through an anchor of YAML has ports to
+// move too, as have a list and a value that are aliases.
+func TestShiftedReadsAnchors(t *testing.T) {
+	got, err := Shifted([]File{{Name: "compose.yaml", Data: []byte(`x-base: &base
+  image: web
+  ports:
+    - "3000:3000"
+x-ports: &ports
+  - "4000:4000"
+services:
+  web:
+    <<: *base
+  api:
+    <<: [*base]
+    ports: *ports
+  own:
+    <<: *base
+    ports:
+      - "5000:5000"
+`)}}, 100, func(string) (string, bool) { return "", false })
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for service, first := range map[string]int{"web": 3100, "api": 4100, "own": 5100} {
+		if got[service].First != first {
+			t.Errorf("%s: first %d, want %d", service, got[service].First, first)
+		}
 	}
 }

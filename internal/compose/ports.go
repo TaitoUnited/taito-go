@@ -75,7 +75,7 @@ func Shifted(
 					))
 				}
 
-				ports := child(service, "ports")
+				ports := resolved(child(service, "ports"))
 
 				if ports == nil {
 					continue
@@ -90,7 +90,7 @@ func Shifted(
 
 				if ports.Kind == yaml.SequenceNode && ports.Tag != resetTag {
 					for _, entry := range ports.Content {
-						moved, published, err := shiftPort(entry, offset, lookup)
+						moved, published, last, err := shiftPort(resolved(entry), offset, lookup)
 
 						if err != nil {
 							problems = append(problems, fmt.Errorf(
@@ -109,7 +109,11 @@ func Shifted(
 						merged.Entries = append(merged.Entries, moved)
 
 						if published > 0 {
-							merged.Published = append(merged.Published, published)
+							// Every port of a range is published.
+							for port := published; port <= last && port < published+maxRange; port++ {
+								merged.Published = append(merged.Published, port)
+							}
+
 							merged.First = cmpOr(merged.First, published+offset)
 						}
 					}
@@ -126,6 +130,20 @@ func Shifted(
 	)
 
 	return result, errors.Join(problems...)
+}
+
+// maxRange is the longest range of published ports whose every port is
+// listed.
+const maxRange = 1000
+
+// resolved returns the node that an alias of YAML stands for, or the node
+// itself.
+func resolved(node *yaml.Node) *yaml.Node {
+	for node != nil && node.Kind == yaml.AliasNode && node.Alias != nil {
+		node = node.Alias
+	}
+
+	return node
 }
 
 func cmpOr(first, second int) int {
@@ -146,6 +164,8 @@ func same(a, b *yaml.Node) bool {
 
 // child returns the value of key in a mapping, or nil.
 func child(mapping *yaml.Node, key string) *yaml.Node {
+	mapping = resolved(mapping)
+
 	if mapping == nil || mapping.Kind != yaml.MappingNode {
 		return nil
 	}
@@ -153,6 +173,32 @@ func child(mapping *yaml.Node, key string) *yaml.Node {
 	for index := 0; index+1 < len(mapping.Content); index += 2 {
 		if mapping.Content[index].Value == key {
 			return mapping.Content[index+1]
+		}
+	}
+
+	// A merge key of YAML gives the mapping the keys of others, which its
+	// own keys win over: "<<: *base", or a list of them.
+	for index := 0; index+1 < len(mapping.Content); index += 2 {
+		if mapping.Content[index].Value != "<<" {
+			continue
+		}
+
+		merged := resolved(mapping.Content[index+1])
+
+		if merged == nil {
+			continue
+		}
+
+		sources := []*yaml.Node{merged}
+
+		if merged.Kind == yaml.SequenceNode {
+			sources = merged.Content
+		}
+
+		for _, source := range sources {
+			if found := child(resolved(source), key); found != nil {
+				return found
+			}
 		}
 	}
 
@@ -168,48 +214,52 @@ func quoted(value string) *yaml.Node {
 }
 
 // shiftPort returns a port entry with offset added to its published port,
-// and the published port before that, or 0 for an entry without a fixed
-// one.
+// and the first and the last published port before that, or 0 for an
+// entry without a fixed one.
 func shiftPort(
 	entry *yaml.Node,
 	offset int,
 	lookup func(string) (string, bool),
-) (*yaml.Node, int, error) {
+) (*yaml.Node, int, int, error) {
 	switch entry.Kind {
 	case yaml.ScalarNode:
-		text, published, err := shiftShort(entry.Value, offset, lookup)
+		text, first, last, err := shiftShort(entry.Value, offset, lookup)
 
-		return quoted(text), published, err
+		return quoted(text), first, last, err
 	case yaml.MappingNode:
 		moved := &yaml.Node{Kind: yaml.MappingNode}
 
-		var first int
+		var first, last int
 
 		for index := 0; index+1 < len(entry.Content); index += 2 {
-			key, value := entry.Content[index], entry.Content[index+1]
+			key, value := entry.Content[index], resolved(entry.Content[index+1])
 
 			if key.Value == "published" && value.Kind == yaml.ScalarNode {
-				text, published, err := shiftPublished(value.Value, offset, lookup)
+				text, low, high, err := shiftPublished(value.Value, offset, lookup)
 
 				if err != nil {
-					return nil, 0, err
+					return nil, 0, 0, err
 				}
 
-				first, value = published, quoted(text)
+				first, last, value = low, high, quoted(text)
 			}
 
 			moved.Content = append(moved.Content, key, value)
 		}
 
-		return moved, first, nil
+		return moved, first, last, nil
 	}
 
-	return nil, 0, errors.New("a port that is neither a text nor a mapping")
+	return nil, 0, 0, errors.New("a port that is neither a text nor a mapping")
 }
 
 // shiftShort moves the published port of the short form
 // [HOST:][PUBLISHED:]TARGET[/PROTOCOL].
-func shiftShort(text string, offset int, lookup func(string) (string, bool)) (string, int, error) {
+func shiftShort(
+	text string,
+	offset int,
+	lookup func(string) (string, bool),
+) (string, int, int, error) {
 	host, rest := "", text
 
 	// An IPv6 address is in brackets, and has colons of its own.
@@ -223,24 +273,24 @@ func shiftShort(text string, offset int, lookup func(string) (string, bool)) (st
 
 	if len(parts) < 2 || len(parts) > 3 || len(parts) == 3 && host != "" {
 		// TARGET alone: Compose publishes it at a port that is free.
-		return text, 0, nil
+		return text, 0, 0, nil
 	}
 
 	index := len(parts) - 2
 
 	if parts[index] == "" {
-		return text, 0, nil
+		return text, 0, 0, nil
 	}
 
-	moved, published, err := shiftPublished(parts[index], offset, lookup)
+	moved, first, last, err := shiftPublished(parts[index], offset, lookup)
 
 	if err != nil {
-		return "", 0, err
+		return "", 0, 0, err
 	}
 
 	parts[index] = moved
 
-	return host + strings.Join(parts, ":"), published, nil
+	return host + strings.Join(parts, ":"), first, last, nil
 }
 
 // reference matches a published port that is one variable: $NAME,
@@ -250,12 +300,12 @@ var reference = regexp.MustCompile(
 )
 
 // shiftPublished adds offset to a published port, or to both ends of a
-// range of ports, and returns the first port before that.
+// range of ports, and returns the first and the last port before that.
 func shiftPublished(
 	text string,
 	offset int,
 	lookup func(string) (string, bool),
-) (string, int, error) {
+) (string, int, int, error) {
 	value := text
 
 	if match := reference.FindStringSubmatch(text); match != nil {
@@ -268,7 +318,7 @@ func shiftPublished(
 		case match[3] != "":
 			value = match[4]
 		default:
-			return "", 0, fmt.Errorf(
+			return "", 0, 0, fmt.Errorf(
 				"the published port %s has no value: set the variable %s, or give it a default as in ${%s:-3000}",
 				text,
 				name,
@@ -281,7 +331,7 @@ func shiftPublished(
 	first, err := strconv.Atoi(low)
 
 	if err != nil || first < 1 {
-		return "", 0, fmt.Errorf(
+		return "", 0, 0, fmt.Errorf(
 			"the published port %s is not a number, so it cannot get a port of its own in a worktree: "+
 				"write a number, or one variable with a number as in ${WEB_PORT:-3000}",
 			text,
@@ -292,7 +342,7 @@ func shiftPublished(
 
 	if isRange {
 		if last, err = strconv.Atoi(high); err != nil || last < first {
-			return "", 0, fmt.Errorf("the published ports %s are not a range of numbers", text)
+			return "", 0, 0, fmt.Errorf("the published ports %s are not a range of numbers", text)
 		}
 	}
 
@@ -303,14 +353,14 @@ func shiftPublished(
 	}
 
 	if last+offset > 65535 {
-		return "", 0, fmt.Errorf(
+		return "", 0, 0, fmt.Errorf(
 			"the published port %s would be %s in this worktree, which is above 65535: "+
 				"lower compose.worktrees.portStep, or remove worktrees that are gone with compose prune",
 			text, moved,
 		)
 	}
 
-	return moved, first, nil
+	return moved, first, last, nil
 }
 
 // ServiceNetwork tells how a service of the Compose files is connected.

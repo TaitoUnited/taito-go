@@ -150,6 +150,10 @@ func (app *App) prepare(cmd *cobra.Command, args []string) error {
 
 	app.noteLongForm()
 
+	if err := app.checkWorktree(); err != nil {
+		return err
+	}
+
 	if app.env != "" && !project.ValidName(app.env) {
 		return usageErrorf(cmd, "invalid environment name %q", app.env)
 	}
@@ -184,6 +188,7 @@ func (app *App) prepare(cmd *cobra.Command, args []string) error {
 		return app.needsEnvironment(cmd, args)
 	}
 
+	app.records = !app.plan && cmd.Annotations[annotationEffect] != effectRead
 	app.rawRunner = app.Runner
 
 	if err := app.checkAgent(cmd, args); err != nil {

@@ -40,6 +40,17 @@ database drop            destructive  Drop a database
   shared infrastructure unless its effect is `read` or `local`.
 </Aside>
 
+The effect of some commands depends on what they run. The policy for agents
+uses the heavier one:
+
+| The command                                              | Its effect                                                                                     |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `deploy`, `environment` and `zone` commands              | That of the steps of their workflow: `environment info` with a teardown step is `destructive`. |
+| `database users --drop`, `compose start --clean`         | `destructive`.                                                                                 |
+| `database migrate` with a task in `migrate`              | That of the task, when it is heavier.                                                          |
+| A task that runs other tasks                             | The heaviest effect that one of them declares.                                                 |
+| A database command without `--env` for a remote database | A person approves it, as for a remote environment.                                             |
+
 The [CLI reference](/reference/cli/) shows the effect of each command. An
 agent reads the effects of all commands at once with
 `taito-go commands --output json`; see

@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -274,7 +276,8 @@ func (app *App) composePruneCommand() *cobra.Command {
 			}
 
 			// A worktree that exists is removed only when it is named.
-			named := app.worktree != "" && tree.Linked
+			selected := cmp.Or(app.worktree, os.Getenv(worktreeVariable))
+			named := selected != "" && tree.Linked
 
 			// The shared stack goes with the last worktree.
 			shared := slices.DeleteFunc(slices.Clone(stacks), func(stack worktreeStack) bool {
@@ -288,19 +291,24 @@ func (app *App) composePruneCommand() *cobra.Command {
 				}
 			}
 
+			removed := func(stack worktreeStack) bool {
+				switch {
+				case stack.Instance == 0 || stack.Shared:
+					return false
+				case named:
+					return stack.Current
+				}
+
+				return !stack.Exists
+			}
+			// What the stacks that stay use is not removed with another
+			// stack that has recorded the same name.
+			kept := keptResources(stacks, removed)
 			stacks = slices.DeleteFunc(stacks, func(stack worktreeStack) bool {
-				if stack.Instance == 0 || stack.Shared {
-					return true
-				}
-
-				if named {
-					return !stack.Current
-				}
-
-				return stack.Exists
+				return !removed(stack)
 			})
 
-			if app.worktree != "" && !tree.Linked {
+			if selected != "" && !tree.Linked {
 				return usageErrorf(
 					cmd,
 					"compose prune never removes the stack of the main checkout: "+
@@ -322,6 +330,14 @@ func (app *App) composePruneCommand() *cobra.Command {
 			}
 			last := len(stacks) > 0 && len(stacks) == worktrees
 
+			// The shared stack goes with the last worktree, and its name
+			// is then free to remove.
+			if last {
+				kept = keptNames{projects: mainProjects(config)}
+			}
+
+			var skipped []string
+
 			// started are the shared projects whose containers run.
 			var started []string
 
@@ -329,12 +345,24 @@ func (app *App) composePruneCommand() *cobra.Command {
 				names = append(names, stack.Name)
 
 				for _, name := range stack.Projects {
+					if slices.Contains(kept.projects, name) {
+						skipped = append(skipped, "the Compose project "+name)
+
+						continue
+					}
+
 					commands = append(commands, down(name))
 				}
 
 				// The shared servers go with their databases.
 				for _, database := range stack.databases {
 					if last {
+						continue
+					}
+
+					if slices.Contains(kept.databases, database) {
+						skipped = append(skipped, "the database "+database.Name)
+
 						continue
 					}
 
@@ -362,6 +390,15 @@ func (app *App) composePruneCommand() *cobra.Command {
 				}
 			}
 
+			if len(skipped) > 0 {
+				writeNote(
+					app.Stderr,
+					ui.Warn,
+					"Left %s, which another stack uses too: remove it by hand when it is not needed.",
+					strings.Join(skipped, ", "),
+				)
+			}
+
 			if app.plan {
 				return app.writePlan(newProcessPlan(config, app.planToolsImage(commands), commands))
 			}
@@ -381,6 +418,17 @@ func (app *App) composePruneCommand() *cobra.Command {
 				)); err != nil {
 					return err
 				}
+			}
+
+			// A worktree that was created, or came back, while the question
+			// waited may use what this would remove.
+			if _, current, err := app.worktreeStacks(cmd, config); err != nil {
+				return err
+			} else if changed := worktreesChanged(current, stacks, worktrees); changed != "" {
+				return fmt.Errorf(
+					"the git worktrees changed while the cleanup waited (%s): run the command again",
+					changed,
+				)
 			}
 
 			if err := app.execute(cmd.Context(), config, commands); err != nil {
@@ -406,4 +454,66 @@ func (app *App) composePruneCommand() *cobra.Command {
 			)})
 		},
 	})
+}
+
+// keptNames are the Compose projects and the databases that the stacks
+// which a cleanup leaves have recorded.
+type keptNames struct {
+	projects  []string
+	databases []worktree.Database
+}
+
+// keptResources returns what the stacks that removed does not name have
+// recorded: the main checkout, the shared stack and the other worktrees.
+func keptResources(stacks []worktreeStack, removed func(worktreeStack) bool) keptNames {
+	var kept keptNames
+
+	for _, stack := range stacks {
+		if !removed(stack) {
+			kept.projects = append(kept.projects, stack.Projects...)
+			kept.databases = append(kept.databases, stack.databases...)
+		}
+	}
+
+	return kept
+}
+
+// mainProjects are the Compose project names of the main checkout.
+func mainProjects(config project.Effective) []string {
+	name := config.Compose.ProjectName
+
+	if config.Worktree != nil {
+		name = config.Worktree.MainProject
+	}
+
+	if name == "" {
+		return nil
+	}
+
+	return []string{name}
+}
+
+// worktreesChanged tells what changed between the stacks that a cleanup
+// decided to remove and the stacks now: a worktree that is new, or one of
+// removed that exists again. count is the number of worktrees before.
+func worktreesChanged(current, removed []worktreeStack, count int) string {
+	worktrees := 0
+
+	for _, stack := range current {
+		if stack.Instance > 0 && !stack.Shared {
+			worktrees++
+		}
+
+		for _, old := range removed {
+			if stack.Path == old.Path && stack.Exists && !old.Exists {
+				return "the worktree " + stack.Name + " exists again"
+			}
+		}
+	}
+
+	if worktrees != count {
+		return "a worktree got a stack"
+	}
+
+	return ""
 }

@@ -343,10 +343,18 @@ func (app *App) runComposeCommand(
 ) error {
 	// A service that the git worktrees share runs in the shared stack: a
 	// command for it goes there.
+	sharedChange := ""
+
 	if request.Service != "" &&
 		ops.SharedService(config, ops.ComposeService(config, request.Service)) {
 		if shared, ok := ops.SharedConfig(config); ok {
 			config = shared
+
+			// The other worktrees lose the service while it is stopped,
+			// and get the one that this worktree defines.
+			sharedChange = map[string]string{
+				"stop": "Stop", "restart": "Restart", "clean": "Recreate", "down": "Remove",
+			}[request.Action]
 		}
 	}
 
@@ -397,6 +405,15 @@ func (app *App) runComposeCommand(
 		plan.Registry = composeRegistryNote(preflights)
 
 		return app.writePlan(plan)
+	}
+
+	if !options.yes && sharedChange != "" {
+		if err := app.confirmChange(cmd, fmt.Sprintf(
+			"%s the service %s, which every git worktree of the repository uses",
+			sharedChange, asked.Service,
+		)); err != nil {
+			return err
+		}
 	}
 
 	if !options.yes {

@@ -60,6 +60,7 @@ func TestAgentDetected(t *testing.T) {
 		{[]string{"CLAUDECODE=1"}, true, "CLAUDECODE"},
 		{[]string{"CLAUDECODE="}, false, ""},
 		{[]string{"CODEX_SANDBOX=seatbelt"}, true, "CODEX_*"},
+		{[]string{"CODEX_HOME=/home/me/.codex", "CODEX_API_KEY=x"}, false, ""},
 		{[]string{"TAITO_AGENT=1"}, true, "TAITO_AGENT"},
 		{[]string{"TAITO_AGENT=0", "CLAUDECODE=1"}, false, ""},
 	} {

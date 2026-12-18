@@ -28,7 +28,8 @@ taito-go deploy --env dev --image-tag 1.4.2 --plan --output json app  # the same
 
 `config explain` shows the cluster and namespace, databases and proxies,
 deployment workflows, images, secrets (where they are stored, not their
-values) and tasks.
+values), tasks and what the policy for agents says of the environment
+(`agents` in the JSON).
 
 `--plan` skips the operation and reads no secrets. It can execute the `plan`
 program of a plugin step, so review the plugins of a repository that you do
@@ -65,7 +66,7 @@ the agent does not have to read the help of each command:
       "summary": "Apply the pending migrations",
       "effect": "change",
       "plan": true,
-      "json": true,
+      "json": false,
       "needsEnv": false,
       "passesArguments": true,
       "shortForms": ["taito-go db deploy[:DATABASE][:ENV] [SQITCH OPTION ...]"],
@@ -78,6 +79,8 @@ the agent does not have to read the help of each command:
 
 `effect` tells what the command changes; see
 [What commands change](/ai/command-effects/).
+`plan` marks a command that takes `--plan`, and with it `--output json` for
+the plan. `json` marks one that prints its result as JSON when it runs.
 `needsEnv` marks a command that fails without `--env`, and `passesArguments`
 one whose options go before the target, as everything after it goes to the
 tool. The tree is that of the program: the tasks of the project are in

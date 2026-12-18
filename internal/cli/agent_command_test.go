@@ -37,7 +37,14 @@ func TestSplitShell(t *testing.T) {
 		},
 		{
 			`taito-go links --env "$ENV" > out`,
-			[]shellCommand{{words: []string{"taito-go", "links", "--env", "$ENV", ">", "out"}, unclear: true}},
+			[]shellCommand{{words: []string{"taito-go", "links", "--env", "$ENV"}, unclear: true}},
+		},
+		{
+			"taito-go links 2>&1 >>out.txt; ls < in",
+			[]shellCommand{
+				{words: []string{"taito-go", "links"}, unclear: true},
+				{words: []string{"ls"}, unclear: true},
+			},
 		},
 		{"echo $(taito-go links)", []shellCommand{
 			{words: []string{"echo", "$(taito-go", "links)"}, unclear: true},
@@ -405,14 +412,6 @@ func TestAgentHookApproval(t *testing.T) {
 	if out := invokeIn(t, directory, "", args...); !errors.As(out.err, &refusal) {
 		t.Errorf("a check approved the command: %v", out.err)
 	}
-
-	// An agent may not run the hook.
-	out := invokeIn(t, directory, hookInput(t, directory, "taito-go "+strings.Join(args, " ")),
-		"agent", "check", "--hook", "claude-code")
-
-	if !errors.As(out.err, &refusal) || refusal.kind != errorDenied {
-		t.Errorf("an agent ran the hook: %v", out.err)
-	}
 }
 
 func TestAgentInit(t *testing.T) {
@@ -552,9 +551,43 @@ func TestAgentInitWritesClaudeFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if out := invokeIn(t, directory, "", "agent", "init"); out.err == nil ||
-		!strings.Contains(out.err.Error(), "is not valid JSON") {
-		t.Errorf("err = %v", out.err)
+	for content, want := range map[string]string{
+		"{":                            "does not hold a JSON object",
+		"null":                         "does not hold a JSON object",
+		`{"hooks": []}`:                "hooks is not an object",
+		`{"hooks": {"PreToolUse": 1}}`: "hooks.PreToolUse is not a list",
+	} {
+		if err := os.WriteFile(settings, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		out := invokeIn(t, directory, "", "agent", "init")
+		left, _ := os.ReadFile(settings)
+
+		if out.err == nil || !strings.Contains(out.err.Error(), want) || string(left) != content {
+			t.Errorf("%s: err = %v, left %s", content, out.err, left)
+		}
+	}
+
+	// The words of the hook somewhere else in the settings are not the hook.
+	other := `{"note": "taito-go agent check --hook claude-code"}`
+
+	if err := os.WriteFile(settings, []byte(other), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out = invokeIn(t, directory, "", "agent", "init")
+	written, _ := os.ReadFile(settings)
+
+	if out.err != nil || !strings.Contains(string(written), `"PreToolUse"`) ||
+		!strings.Contains(out.stdout, "Wrote .claude/settings.json") {
+		t.Errorf("err = %v, %s\n%s", out.err, out.stdout, written)
+	}
+
+	// A second run keeps the file.
+	if out := invokeIn(t, directory, "", "agent", "init"); out.err != nil ||
+		!strings.Contains(out.stdout, "Kept .claude/settings.json") {
+		t.Errorf("err = %v, %s", out.err, out.stdout)
 	}
 }
 

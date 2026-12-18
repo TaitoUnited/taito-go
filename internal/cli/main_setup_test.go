@@ -33,6 +33,13 @@ func TestMain(m *testing.M) {
 	// The tests run no program, so they need none on PATH.
 	lookPath = func(name string) (string, error) { return "/usr/bin/" + name, nil }
 
+	// A task takes the place of taito, which here is the test binary: the
+	// rest of the tests would not run, and Go would still report ok. The
+	// tests that look at the process replace this again. The directory
+	// of a test is removed after it, so nothing moves into it either.
+	execProcess = func(string, []string, []string) error { return nil }
+	changeDirectory = func(string) error { return nil }
+
 	// The port of every database is open, as with its proxy running, so no
 	// test starts a proxy by accident.
 	listening = func(string) bool { return true }

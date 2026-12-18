@@ -87,7 +87,7 @@ func TestRegister(t *testing.T) {
 	for _, name := range names {
 		group.Go(func() {
 			tree, _ := worktree.Detect(filepath.Join(parent, name))
-			entry, err := worktree.Register(tree)
+			entry, err := worktree.Register(tree, "")
 
 			mu.Lock()
 			defer mu.Unlock()
@@ -107,9 +107,9 @@ func TestRegister(t *testing.T) {
 	group.Wait()
 
 	tree, _ := worktree.Detect(filepath.Join(parent, "c"))
-	first, _ := worktree.Register(tree)
+	first, _ := worktree.Register(tree, "")
 
-	if again, err := worktree.Register(tree); err != nil || again.Instance != first.Instance {
+	if again, err := worktree.Register(tree, ""); err != nil || again.Instance != first.Instance {
 		t.Errorf("the number changed: %+v, %+v, %v", first, again, err)
 	}
 
@@ -126,7 +126,7 @@ func TestRegister(t *testing.T) {
 
 	next, _ := worktree.Detect(filepath.Join(parent, "g"))
 
-	if entry, err := worktree.Register(next); err != nil || entry.Instance != len(names)+1 {
+	if entry, err := worktree.Register(next, ""); err != nil || entry.Instance != len(names)+1 {
 		t.Errorf("a new worktree got %+v, %v", entry, err)
 	}
 
@@ -152,7 +152,7 @@ func TestRegister(t *testing.T) {
 
 	reused, _ := worktree.Detect(filepath.Join(parent, "h"))
 
-	if entry, err := worktree.Register(reused); err != nil || entry.Instance != first.Instance {
+	if entry, err := worktree.Register(reused, ""); err != nil || entry.Instance != first.Instance {
 		t.Errorf("the freed number %d was not reused: %+v, %v", first.Instance, entry, err)
 	}
 }
@@ -193,7 +193,7 @@ func TestRegisterShared(t *testing.T) {
 	common := filepath.Join(parent, "main", ".git")
 
 	first, _ := worktree.Detect(filepath.Join(parent, "a"))
-	entry, _ := worktree.Register(first)
+	entry, _ := worktree.Register(first, "")
 
 	shared, err := worktree.RegisterShared(common)
 
@@ -209,7 +209,11 @@ func TestRegisterShared(t *testing.T) {
 	// A worktree whose directory is named shared gets another name.
 	named, _ := worktree.Detect(filepath.Join(parent, "shared"))
 
-	if other, err := worktree.Register(named); err != nil || other.Name == worktree.SharedName ||
+	if other, err := worktree.Register(
+		named,
+		"",
+	); err != nil ||
+		other.Name == worktree.SharedName ||
 		other.Instance != 3 {
 		t.Errorf("%+v, %v", other, err)
 	}
@@ -243,5 +247,47 @@ func TestRegisterShared(t *testing.T) {
 
 	if entries, _ := worktree.Entries(common); len(entries) != 2 {
 		t.Errorf("entries after ForgetShared: %+v", entries)
+	}
+}
+
+// A worktree counts as gone only when it is known to be: the cleanup
+// removes the stacks of the worktrees that are gone.
+func TestExistsWhenTheWorktreeCannotBeRead(t *testing.T) {
+	directory := t.TempDir()
+	file := filepath.Join(directory, "file")
+
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// The path below a file gives an error that is not "does not exist".
+	if !(worktree.Entry{Path: file}).Exists() {
+		t.Error("a worktree that cannot be read counts as gone")
+	}
+
+	if (worktree.Entry{Path: filepath.Join(directory, "gone")}).Exists() {
+		t.Error("a worktree that is gone counts as there")
+	}
+}
+
+func TestRegisterWithoutThePrefix(t *testing.T) {
+	names := []string{"fix", "shop-fix", "shop-shared", "shop-main", "shop-"}
+	parent := worktreetest.Repository(t, names...)
+	seen := map[string]bool{}
+
+	for _, name := range names {
+		tree, _ := worktree.Detect(filepath.Join(parent, name))
+		entry, err := worktree.Register(tree, "shop-")
+
+		if err != nil || seen[entry.Name] || entry.Name == worktree.SharedName ||
+			entry.Name == worktree.MainName || entry.Name == "" {
+			t.Errorf("%s: %+v, %v", name, entry, err)
+		}
+
+		seen[entry.Name] = true
+	}
+
+	if !seen["fix"] {
+		t.Errorf("names = %v", seen)
 	}
 }

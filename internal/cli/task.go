@@ -830,7 +830,9 @@ func (app *App) taskConfirmation(cmd *cobra.Command, yes bool) func(string) erro
 func (app *App) execTask(ctx context.Context, plan taskPlan) error {
 	// The hooks of plugins run around a child, never around a process
 	// that has taken the place of taito.
-	if !plan.replaces() || app.hooks.any() {
+	// The error of a task that failed is printed as JSON by taito, which
+	// then has to be there.
+	if !plan.replaces() || app.hooks.any() || jsonErrors(app, app.args, os.Getenv) {
 		return app.runTask(ctx, plan)
 	}
 
@@ -850,7 +852,7 @@ func (app *App) execTask(ctx context.Context, plan taskPlan) error {
 		return err
 	}
 
-	if err := os.Chdir(plan.directory); err != nil {
+	if err := changeDirectory(plan.directory); err != nil {
 		return fmt.Errorf("set working directory for task %q: %w", plan.name, err)
 	}
 
@@ -874,6 +876,10 @@ func (app *App) execTask(ctx context.Context, plan taskPlan) error {
 
 // execProcess replaces taito with a program; tests replace it.
 var execProcess = syscall.Exec
+
+// changeDirectory moves taito to the directory of the task that replaces
+// it; tests replace it.
+var changeDirectory = os.Chdir
 
 // trace returns the command that a verbose trace prints for the task: the
 // variables that taito sets, with the values of the secrets as ***.

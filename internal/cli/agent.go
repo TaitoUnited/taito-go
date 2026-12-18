@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -22,6 +23,9 @@ const agentVariable = "TAITO_AGENT"
 var (
 	agentVariables = []string{"CLAUDECODE", "AI_AGENT", "CURSOR_AGENT", "GEMINI_CLI"}
 	agentPrefixes  = []string{"CODEX_"}
+	// personVariables have such a prefix and are settings that a person
+	// has in their own shell.
+	personVariables = []string{"CODEX_HOME", "CODEX_API_KEY"}
 )
 
 // environ is the environment of the process, which the tests replace.
@@ -53,7 +57,8 @@ func agentDetected(environment []string) (bool, string) {
 
 	for name, value := range values {
 		for _, prefix := range agentPrefixes {
-			if strings.HasPrefix(name, prefix) && value != "" {
+			if strings.HasPrefix(name, prefix) && value != "" &&
+				!slices.Contains(personVariables, name) {
 				return true, prefix + "*"
 			}
 		}
@@ -85,53 +90,33 @@ const (
 // outside a project and for a taito.yaml that does not load, the
 // environment that the command runs for, and the directory of the project,
 // or the working directory outside one.
-func (app *App) agentPolicy() (*project.Agents, string, string) {
+func (app *App) agentPolicy() (*project.Agents, string, string, *project.Effective) {
 	environment := cmp.Or(app.env, project.LocalEnvironment)
 	file, err := app.load()
 
 	if err != nil {
 		directory, _ := app.workDir()
 
-		return nil, environment, directory
+		return nil, environment, directory, nil
 	}
 
 	root := filepath.Dir(file.Path)
 
-	if app.env == "" && file.IsZone() {
-		return file.Agents(), project.ZoneEnvironment, root
-	}
-
-	// The command reports an environment that taito.yaml does not define.
-	if _, err := file.Resolve(app.env); err != nil {
-		return file.Agents(), project.LocalEnvironment, root
-	}
-
-	return file.Agents(), environment, root
-}
-
-// taskEffect is the effect of the task that args name: the one that it
-// declares, or change, also for a task that the configuration lacks, which
-// task run reports.
-func (app *App) taskEffect(args []string) string {
-	file, err := app.load()
-
-	if err != nil || len(args) == 0 {
-		return effectChange
-	}
-
+	// The command reports an environment that taito.yaml does not define,
+	// and a configuration that does not resolve.
 	config, err := file.Resolve(app.env)
 
 	if err != nil {
-		return effectChange
+		return file.Agents(), project.LocalEnvironment, root, nil
 	}
 
-	task, _, err := findTask(config, args[0])
-
-	if err != nil {
-		return effectChange
+	if app.env == "" && file.IsZone() {
+		environment = project.ZoneEnvironment
 	}
 
-	return cmp.Or(task.Effect, effectChange)
+	// The policy is that of the configuration that the command runs with,
+	// with its variables in place.
+	return config.Agents, environment, root, &config
 }
 
 // The decisions of the policy on a command.
@@ -177,6 +162,20 @@ func (app *App) checkAgent(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
+	// The agent program runs its hook, with the environment that it gives
+	// the agent. A command line of the agent that names the hook is
+	// refused by the hook, as checkOnly.
+	if !app.checkOnly && commandWords(cmd) == "agent check" && cmd.Flags().Changed("hook") {
+		return nil
+	}
+
+	// A command that only reads or changes this computer, whatever
+	// taito.yaml says, passes without the configuration being read: the
+	// command reads it its own way, such as without fetching plugins.
+	if !app.checkOnly && freeOfPolicy(cmd) {
+		return nil
+	}
+
 	verdict := app.agentVerdict(cmd, args)
 
 	if app.checkOnly {
@@ -194,7 +193,9 @@ func (app *App) checkAgent(cmd *cobra.Command, args []string) error {
 		}
 
 		// Or the person approved the plan of the command with approve.
-		approved, plan := app.takePlanApproval(cmd.Context(), verdict.root)
+		approved, plan := app.takePlanApproval(
+			cmd.Context(), verdict.root, app.forwardedWords(cmd, args),
+		)
 
 		if approved {
 			return nil
@@ -210,16 +211,28 @@ func (app *App) checkAgent(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
+// freeOfPolicy tells whether cmd reads or changes this computer only,
+// and runs nothing of taito.yaml that could do more: a workflow or a task.
+func freeOfPolicy(cmd *cobra.Command) bool {
+	words := commandWords(cmd)
+	group, _, _ := strings.Cut(words, " ")
+	effect := cmd.Annotations[annotationEffect]
+
+	return (effect == effectRead || effect == effectLocal) && words != "approve" &&
+		group != "environment" && group != "zone" && !strings.HasPrefix(words, "database migrate")
+}
+
 // agentVerdict decides what the policy says of cmd with its arguments.
 func (app *App) agentVerdict(cmd *cobra.Command, args []string) agentVerdict {
 	words := commandWords(cmd)
 	effect := cmp.Or(cmd.Annotations[annotationEffect], effectChange)
 
-	if words == "task run" {
-		effect = app.taskEffect(args)
+	policy, environment, root, config := app.agentPolicy()
+
+	if config != nil {
+		effect = refinedEffect(cmd, args, *config, words, effect)
 	}
 
-	policy, environment, root := app.agentPolicy()
 	verdict := agentVerdict{
 		Decision: agentAllow, Command: words, Effect: effect, Environment: environment,
 		Reads: app.plan || effect == effectRead,
@@ -265,6 +278,21 @@ func (app *App) agentVerdict(cmd *cobra.Command, args []string) agentVerdict {
 		verb = "remove data or resources of"
 	}
 
+	// Without --env a command changes this computer, unless the database
+	// that it names is on another one.
+	if host := remoteDatabase(config, words, args); host != "" &&
+		environment == project.LocalEnvironment {
+		if decision, _ := policy.Decide(environment, false); decision == project.AgentAllowed {
+			return refuse(agentAsk,
+				fmt.Sprintf(
+					"a person must approve when an agent wants to %s a database on another computer (%s)",
+					strings.Replace(verb, "data or resources of", "data of", 1),
+					host,
+				),
+				agentAskHint)
+		}
+	}
+
 	switch decision, rule := policy.Decide(environment, effect == effectDestructive); decision {
 	case project.AgentDenied:
 		return refuse(agentDeny,
@@ -289,6 +317,20 @@ func (app *App) agentVerdict(cmd *cobra.Command, args []string) agentVerdict {
 	}
 
 	return verdict
+}
+
+// remoteDatabase is the host of the database that a database command
+// with args names, when it is on another computer, or nothing.
+func remoteDatabase(config *project.Effective, words string, args []string) string {
+	if config == nil || !strings.HasPrefix(words, "database ") || len(args) == 0 {
+		return ""
+	}
+
+	if db, found := config.Databases[args[0]]; found && db.Remote() {
+		return cmp.Or(db.Host, db.RemoteProxy())
+	}
+
+	return ""
 }
 
 // agentSummary tells what the policy lets an AI agent do in the

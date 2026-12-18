@@ -28,7 +28,7 @@ Check tells what the policy for AI agents says of a shell command line, without 
 
 The command line is one argument in quotes, which may hold several commands with `&&`, ';' and pipes, or the words of one command after `--`. The commands of taito-go are read as they run, with their aliases, options and tasks.
 
-With `--hook claude-code` it is a PreToolUse hook of Claude Code, which `taito-go agent init` sets up: it reads the question of Claude Code on stdin and answers it. Claude Code then runs what only reads without asking, asks the person before a command that needs approval, with the reason, and blocks what the policy refuses. The answer of the person is the approval: the command passes the policy once, within an hour. An agent may not run the hook itself.
+With `--hook claude-code` it is a PreToolUse hook of Claude Code, which `taito-go agent init` sets up: it reads the question of Claude Code on stdin and answers it. Claude Code then runs what only reads without asking, asks the person before a command that needs approval, with the reason, and blocks what the policy refuses. The answer of the person is the approval: the command passes the policy once, within ten minutes. An agent may not run the hook itself.
 
 Supports `--output json`.
 

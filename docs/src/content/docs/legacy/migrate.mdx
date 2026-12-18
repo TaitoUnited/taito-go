@@ -21,7 +21,9 @@ change and undo all of it.
   Run the commands in order, read what each prints, and stop where the page says
   to ask a person: before anything that reaches a remote environment, and at a
   checklist item under "Decide". Never run a command without `--plan` against a
-  remote environment during the migration. The checklist file,
+  remote environment during the migration: Taito refuses such a command from an
+  agent, with exit status 77, until a person approves it (see [Limit what an
+  agent may change](/ai/agent-policy/)). The checklist file,
   `.taito/tmp/migration-checklist.md`, is your work list: each item names its
   files and lines, the reason, the edit and a section of this page. Ask the
   person whether `taito.yaml` stays one file or is split into
@@ -38,7 +40,11 @@ Migrate this project from Taito CLI (Bash) to Taito Go. First read
 https://taitounited.github.io/taito-go/legacy/migrate.md and follow it from
 top to bottom.
 
-- If `taito-go version` fails, stop and tell me to install Taito Go.
+- If `taito-go version` fails, or prints a version older than
+  1.0.0-preview.6, stop and tell me to install or upgrade Taito Go.
+- Taito refuses the commands that would change a remote environment when an
+  agent runs them. When it does, show me the plan and wait: do not look for
+  another way to run the command.
 - Before you change anything, ask me whether to create a new Git branch and
   whether you should commit as you go.
 - Run `taito-go config migrate` without `--write` first, and show me its
@@ -72,8 +78,9 @@ has no `legacy` section.
 
 ## Before you start
 
-- **Install the Go version.** See [Installation](/start/installation/). Check
-  it with `taito-go version`. You can keep Taito CLI (Bash) installed; see
+- **Install the Go version**, 1.0.0-preview.6 or later. See
+  [Installation](/start/installation/). Check it with `taito-go version`, and
+  get the latest with `taito-go upgrade`. You can keep Taito CLI (Bash) installed; see
   [Use both versions side by side](#use-both-versions-side-by-side).
 - **Have Bash and Git.** The migration runs `taito-config.sh` with Bash, as
   the Bash version does, and it edits files only in a Git work tree. It runs
@@ -1332,6 +1339,22 @@ Tell the others who work on the project:
   runs the sign-in of the provider and gets the cluster credentials.
 - Move settings from `taito-user-config.sh` to `taito.user.yaml`.
 
+If AI agents work on the project, set what they may change and write their
+instructions, and commit the result:
+
+```yaml title="taito.yaml"
+agents:
+  allow: [dev]
+  deny: [prod]
+```
+
+```sh
+taito-go agent init
+```
+
+Without the `agents` section, a person approves every change that an agent
+makes outside `local`. See [Using Taito with AI agents](/ai/overview/).
+
 ## Roll back
 
 Every change of the migration is in Git, and nothing remote changes until
@@ -1511,9 +1534,10 @@ local databases and services, and Compose files read it. When
 `taito-config.sh` sets it to a literal value that does not look like a
 secret, the migration keeps it under `variables`, as `default_password`.
 There it applies to every environment, as before, and it is committed with
-`taito.yaml`. Check that it is not a real password. To keep it out of the
-remote environments, move it to `environments.local.variables`, and accept
-the difference in the check.
+`taito.yaml`. Check that it is not a real password. `taito-go config validate`
+warns about it, since its name looks like a credential. To keep it out of
+the remote environments, move it to `environments.local.variables`, and
+accept the difference in the check; the warning then goes too.
 
 ### Environments set up by name
 
@@ -1831,6 +1855,8 @@ See also [Troubleshooting](/guides/troubleshooting/).
 
 - [Write taito.yaml](/guides/configure/write-taito-yaml/): change and extend
   the configuration.
+- [Work in several git worktrees](/guides/local-development/worktrees/): each
+  worktree of a migrated project runs a local stack of its own.
 - [CI/CD](/guides/ci-cd/overview/): the workflow of each CI service.
 - [Comparisons](/start/comparisons/#taito-cli-bash): how the two versions
   differ.

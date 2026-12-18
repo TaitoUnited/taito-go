@@ -15,6 +15,10 @@ This project adheres to [Semantic Versioning](https://semver.org/). The Go versi
 - **Approval of a plan.** In other agent programs, and without the hook, a command that needs approval is refused with the name of its plan, such as `a41f9c2e`, which `--plan` prints too. `taito-go approve PLAN` shows the project, the command and what it would run, and asks; it needs a terminal, and an agent cannot run it. After a yes the agent runs the command once, within 15 minutes, while its plan is the same.
 - **Errors as JSON.** With `--output json`, or with `TAITO_ERRORS=json` for the commands that do not take it, a failed command prints its error on stderr as one line of JSON with its `kind` (`usage`, `configuration`, `tool`, `cancelled`, `interrupted`, `denied`, `approval` or `error`), `message`, `hint` and `exitStatus`. Before, `--output json` printed the error as text. Exit statuses are unchanged.
 
+### Configuration
+
+- **`config validate` warns less about variables.** A variable whose name looks like a credential is not reported when its value is the name of a secret of `secrets`, as `db_database_app_secret` of a migrated project is, or when only `environments.local` sets it.
+
 ### Local development
 
 - **A local stack for each git worktree.** In a linked git worktree the `compose` and `database` commands of `local` use a Compose project name, published ports, local database ports and local links of the worktree, so the stacks of several worktrees run at the same time and each has its own database and migrations. The main checkout is not changed. `--worktree NAME` (`-w`) and `TAITO_WORKTREE` run a command in another worktree, `taito-go compose list` shows the stacks, and `taito-go compose prune` removes those of worktrees that are gone. `compose.worktrees` sets the distance between the ports or turns it off, and `compose.worktrees.shared` runs one PostgreSQL server for all worktrees, with a database for each on it. It needs Docker Compose 2.24. See [Work in several git worktrees](https://taitounited.github.io/taito-go/guides/local-development/worktrees/).

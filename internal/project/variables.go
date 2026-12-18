@@ -433,10 +433,31 @@ func credentialName(name string) bool {
 	return false
 }
 
+// secretName tells whether value names one of secrets, with or without the
+// property of the secret, as the variable that holds the name of a secret
+// does.
+func secretName(secrets map[string]Secret, value string) bool {
+	if value == "" {
+		return false
+	}
+
+	base, _, _ := strings.Cut(value, ".")
+
+	for name := range secrets {
+		if own, _, _ := strings.Cut(name, "."); name == value || own == value || own == base {
+			return true
+		}
+	}
+
+	return false
+}
+
 // VariableWarnings lists the variables of every environment whose name or
 // value looks like a credential: taito.yaml is committed, and commands
 // pass the variables to tools and print them in reports, so a credential
-// belongs under secrets.
+// belongs under secrets. A name alone is not reported for a variable that
+// only local sets, where a default of a local service belongs, or whose
+// value is the name of a secret.
 func (file File) VariableWarnings() []string {
 	names := []string{LocalEnvironment}
 
@@ -447,6 +468,15 @@ func (file File) VariableWarnings() []string {
 	}
 
 	reported := map[string]bool{}
+	base, _ := file.ResolveBase("")
+
+	// localOnly tells whether the entry of local sets the variable, and not
+	// the root of the file.
+	localOnly := func(environment, name string) bool {
+		_, shared := base.Variables[name]
+
+		return environment == LocalEnvironment && !shared
+	}
 
 	var warnings []string
 
@@ -467,7 +497,8 @@ func (file File) VariableWarnings() []string {
 			switch {
 			case secretValue(config.Variables[name]):
 				reason = "its value looks like a credential"
-			case credentialName(name):
+			case credentialName(name) && !localOnly(environment, name) &&
+				!secretName(config.Secrets, config.Variables[name]):
 				reason = "its name looks like a credential"
 			default:
 				continue

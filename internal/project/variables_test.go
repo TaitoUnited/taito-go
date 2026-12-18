@@ -241,8 +241,16 @@ variables:
   API_TOKEN: abc
   db_password_secret_name: db-password
   KEY_FILE: keys/dev.pem
+  db_database_app_secret: db-app
+  db_database_mgr_secret: db-mgr.password
   STRIPE: ` + "sk_" + `live_0123456789abcdefghijklmn
+secrets:
+  db-app.password: {file: {path: secrets/app}}
+  db-mgr.password: {file: {path: secrets/mgr}}
 environments:
+  local:
+    variables:
+      local_password: secret1234
   dev:
     variables:
       default_password: secret1234
@@ -264,7 +272,10 @@ environments:
 		}
 	}
 
-	for _, unwanted := range []string{"DOMAIN", "db_password_secret_name", "KEY_FILE"} {
+	for _, unwanted := range []string{
+		"DOMAIN", "db_password_secret_name", "KEY_FILE",
+		"db_database_app_secret", "db_database_mgr_secret", "local_password",
+	} {
 		if strings.Contains(warnings, "variable "+unwanted) {
 			t.Errorf("warning about %s:\n%s", unwanted, warnings)
 		}

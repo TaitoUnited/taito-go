@@ -109,13 +109,13 @@ func TestMigrateCleanProject(t *testing.T) {
 			report,
 			"taito.yaml not written: printed to stdout; pass --write to write it",
 		) ||
-		!strings.Contains(report, "File edits that --write makes (35)") ||
+		!strings.Contains(report, "File edits that --write makes (41)") ||
 		!strings.Contains(
 			report,
 			"docker-compose-cicd.yaml:14 - file: ${DOCKER_HOST_PATH:-.}/tmp/secrets/"+
 				"${taito_env}/${db_database_mgr_secret} + file: ${TAITO_SECRET_FILES}/db-mgr.password",
 		) ||
-		!strings.Contains(report, "Checklist (11)") {
+		!strings.Contains(report, "Checklist (16)") {
 		t.Fatalf("dry run: %v\n%s", out.err, out.stderr)
 	}
 
@@ -162,7 +162,7 @@ func TestMigrateCleanProject(t *testing.T) {
 	out = taito("config", "migrate", "--no-user-config", "--write")
 
 	if report := flat(out.stderr); out.err != nil || out.stdout != "" ||
-		!strings.Contains(report, "File edits 35 lines in 7 files; review them with git diff") ||
+		!strings.Contains(report, "File edits 41 lines in 8 files; review them with git diff") ||
 		!strings.Contains(
 			report,
 			"Compare with the Bash version: taito-go config migrate --check",
@@ -180,7 +180,7 @@ func TestMigrateCleanProject(t *testing.T) {
 
 	checklist, err := os.ReadFile(list)
 
-	if err != nil || !strings.Contains(string(checklist), "11 of 11 items are open") ||
+	if err != nil || !strings.Contains(string(checklist), "16 of 16 items are open") ||
 		!strings.Contains(string(checklist), "git rm -r scripts/taito") {
 		t.Fatalf("checklist: %v\n%s", err, checklist)
 	}
@@ -206,7 +206,7 @@ func TestMigrateCleanProject(t *testing.T) {
 	if report := flat(out.stdout); out.err != nil ||
 		!strings.Contains(report, "Environments dev, local, prod, pr-1") ||
 		!strings.Contains(report, "Differences none") ||
-		!strings.Contains(report, "No differences. 11 checklist items are open.") {
+		!strings.Contains(report, "No differences. 16 checklist items are open.") {
 		t.Fatalf("check: %v\n%s%s", out.err, out.stdout, out.stderr)
 	}
 
@@ -281,14 +281,14 @@ func TestMigrateCleanProject(t *testing.T) {
 	// file stays until the file is fixed.
 	marked := strings.Replace(
 		string(checklist),
-		"- [ ] 6. Run the test tasks",
-		"- [x] 6. Run the test tasks",
+		"- [ ] `test-tasks` Run the test tasks",
+		"- [x] `test-tasks` Run the test tasks",
 		1,
 	)
 	marked = strings.Replace(
 		marked,
-		"- [ ] 1. Replace the command",
-		"- [x] 1. Replace the command",
+		"- [ ] `call:.github/workflows/pipeline.yaml:deployment-verify`",
+		"- [x] `call:.github/workflows/pipeline.yaml:deployment-verify`",
 		1,
 	)
 
@@ -302,7 +302,7 @@ func TestMigrateCleanProject(t *testing.T) {
 	if report := flat(out.stderr); out.err != nil ||
 		!strings.Contains(report, "kept as it is; --force writes it again") ||
 		!strings.Contains(report, "File edits none") ||
-		!strings.Contains(report, "Checklist 10 items for you") {
+		!strings.Contains(report, "Checklist 15 items for you") {
 		t.Fatalf("second write: %v\n%s", out.err, out.stderr)
 	}
 
@@ -312,7 +312,7 @@ func TestMigrateCleanProject(t *testing.T) {
 
 	if again, err := os.ReadFile(list); err != nil ||
 		!strings.Contains(string(again), "- [x] ") ||
-		!strings.Contains(string(again), "10 of 11 items are open") {
+		!strings.Contains(string(again), "15 of 16 items are open") {
 		t.Fatalf("checklist after marks: %v\n%s", err, again)
 	}
 

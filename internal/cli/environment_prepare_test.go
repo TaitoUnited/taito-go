@@ -383,6 +383,23 @@ func TestEnvironmentDownRunsItsWorkflow(t *testing.T) {
 		t.Errorf("down --secrets: %v", out.err)
 	}
 
+	// stop:ENV and down:ENV are environment down, with its confirmation.
+	for _, alias := range []string{"stop:dev", "down:dev"} {
+		out = runIn(t, directory, "", nil, alias)
+
+		if out.err == nil || !strings.Contains(out.err.Error(), "--yes") ||
+			len(out.runner.Calls) != 0 {
+			t.Errorf("%s unconfirmed: %v", alias, out.err)
+		}
+
+		out = runIn(t, directory, "", nil, alias, "--yes")
+
+		if lines := out.runner.Lines(); out.err != nil || len(lines) != 1 ||
+			!strings.Contains(lines[0], "./remove") {
+			t.Errorf("%s: %v\n%s", alias, out.err, out.runner.Text())
+		}
+	}
+
 	// Without a workflow it tells what to configure.
 	out = invoke(t, "version: 1\nenvironments: {dev: {}}\n", "environment", "down", "--env", "dev")
 

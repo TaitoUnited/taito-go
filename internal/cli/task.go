@@ -309,7 +309,7 @@ const secretFilesMount = "/run/secrets/taito"
 
 // secretFilesPlaceholder stands for the directory of secretFiles in a
 // plan, which creates none.
-const secretFilesPlaceholder = "TEMPORARY_DIRECTORY"
+const secretFilesPlaceholder = ops.SecretFilesPlaceholder
 
 // taskEnvironmentVariable is the variable that tells a task the selected
 // environment: local without --env. taskProjectVariable tells it the name
@@ -703,29 +703,23 @@ func (app *App) prepareTask(
 	}
 
 	if len(plan.secretFiles) > 0 {
-		// MkdirTemp gives the directory mode 0700.
-		directory, err := os.MkdirTemp("", "taito-secrets-")
+		files := &ops.SecretFiles{}
+		directory, err := files.Directory()
 
 		if err != nil {
 			return process.Command{}, cleanup, fmt.Errorf(
-				"create the directory of the secret files of task %q: %w",
+				"secret files of task %q: %w",
 				plan.name,
 				err,
 			)
 		}
 
 		cleanup = func() {
-			if err := os.RemoveAll(directory); err != nil {
+			if err := files.Remove(); err != nil {
 				writeNote(app.Stderr, ui.Warn,
-					"could not remove the secret files of task %q in %s: %v; remove the directory",
-					plan.name, directory, err)
+					"could not remove the secret files of task %q: %v; remove the directory",
+					plan.name, err)
 			}
-		}
-
-		// Docker Desktop shares the real path, not a link to it, such as
-		// /var on macOS.
-		if resolved, err := filepath.EvalSymlinks(directory); err == nil {
-			directory = resolved
 		}
 
 		plan.secretDirectory = directory

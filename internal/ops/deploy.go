@@ -251,13 +251,26 @@ func HelmRollback(config project.Effective, alias, revision string) ([]process.C
 	return release.Commands("rollback", []string{target.Name, revision})
 }
 
+// HelmExtra are values files that a command adds to those of a release,
+// as absolute paths, such as those of deploy --values and --render.
+type HelmExtra struct {
+	// Values are passed to Helm as they are, after the rendered file.
+	Values []string
+	// Render are rendered with the files of render.files of the release,
+	// after them, into its rendered file; a release without render gets
+	// one of these files alone.
+	Render []string
+}
+
 // HelmUpgrade installs or upgrades the release. A dry run renders the
-// release on the client.
+// release on the client. The values files are, in order, those of values,
+// the rendered file, and the Values of extra, so that the later win.
 func HelmUpgrade(
 	config project.Effective,
 	alias string,
 	dryRun bool,
 	imageTag string,
+	extra HelmExtra,
 ) ([]process.Command, error) {
 	release, target, err := helmRelease(config, alias)
 
@@ -294,19 +307,43 @@ func HelmUpgrade(
 
 	var rendered []process.File
 
-	if target.Render != nil {
+	if target.Render != nil || len(extra.Render) > 0 {
+		var files []string
+
+		if target.Render != nil {
+			files = target.Render.Files
+		}
+
 		path := renderedPath(config, "helm", alias, ".yaml")
 		file, err := renderedFile(
-			config, imageTag, target.Render.Files, path, renderedParents, render.YAML,
+			config,
+			imageTag,
+			slices.Concat(files, extra.Render),
+			path,
+			renderedParents,
+			render.YAML,
 		)
 
 		if err != nil {
-			return nil, fmt.Errorf("deployments.helm.%s.render: %w", alias, err)
+			setting := "deployments.helm." + alias + ".render"
+
+			switch {
+			case target.Render == nil:
+				setting = "--render"
+			case len(extra.Render) > 0:
+				setting += " and --render"
+			}
+
+			return nil, fmt.Errorf("%s: %w", setting, err)
 		}
 
 		rendered = []process.File{file}
 
 		options = append(options, "--values", path)
+	}
+
+	for _, file := range extra.Values {
+		options = append(options, "--values", file)
 	}
 
 	if imageTag != "" && target.ImageTagValue != "" {
@@ -369,6 +406,9 @@ type WorkflowOptions struct {
 	// Terraform does not ask for the confirmation that the caller has
 	// given already, such as with --yes.
 	Approve bool
+	// Helm are values files that every Helm upgrade step reads with those
+	// of its release, such as those of deploy --values and --render.
+	Helm HelmExtra
 }
 
 // approveTerraform adds -auto-approve to the terraform apply and destroy
@@ -417,7 +457,7 @@ func WorkflowWith(
 
 	var plan WorkflowPlan
 
-	bound := false
+	bound, upgrades := false, false
 
 	for i, step := range workflow {
 		destructive := step.Action == "destroy" || step.Action == "uninstall" ||
@@ -467,8 +507,9 @@ func WorkflowWith(
 		case step.Helm != "" && (step.Action == "" || step.Action == "upgrade"):
 			action = "upgrade"
 			bound = bound || config.Deployments.Helm[step.Helm].ImageTagValue != "" ||
-				config.Deployments.Helm[step.Helm].Render != nil
-			steps, err = HelmUpgrade(config, step.Helm, dryRun, imageTag)
+				config.Deployments.Helm[step.Helm].Render != nil || len(options.Helm.Render) > 0
+			upgrades = true
+			steps, err = HelmUpgrade(config, step.Helm, dryRun, imageTag, options.Helm)
 		case step.Helm != "":
 			steps, err = helmWorkflowStep(config, step.Helm, step.Action)
 		case step.Task != "":
@@ -518,6 +559,13 @@ func WorkflowWith(
 			"no step of the workflow takes an image tag: Terraform apply, plan and destroy steps, " +
 				"compose up steps, tasks and rendered Helm values get it as TAITO_IMAGE_TAG, and a Helm " +
 				"release in the value of imageTagValue",
+		)
+	}
+
+	if len(options.Helm.Values)+len(options.Helm.Render) > 0 && !upgrades {
+		return WorkflowPlan{}, fmt.Errorf(
+			"workflow %q has no Helm upgrade step to read the values files",
+			name,
 		)
 	}
 

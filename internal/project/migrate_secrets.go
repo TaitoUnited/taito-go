@@ -127,8 +127,14 @@ func (m *migrator) secrets(
 		ValidName(settings["taito_provider_region"])
 	files := environment == LocalEnvironment &&
 		pluginEnabled(plugins, "docker-compose", environment)
+	// The kubectl plugin kept the secrets in Kubernetes. Only the TLS
+	// certificates of the databases are mapped there so far, by the names
+	// that the database plugins read.
+	kubectl := environment != LocalEnvironment && pluginEnabled(plugins, "kubectl", environment) &&
+		!otherSecretStore(environment, settings, plugins)
+	tlsSecrets := databaseTLSSecretNames(settings)
 
-	var unmapped, encoded, methods []string
+	var unmapped, encoded, methods, kubernetes []string
 
 	for _, secret := range secrets {
 		group, property, ok := secret.split()
@@ -150,6 +156,12 @@ func (m *migrator) secrets(
 				"file": map[string]any{
 					"path": path.Join("secrets", environment, group+"."+property),
 				},
+			}
+		case kubectl && tlsSecrets[secret.name]:
+			if entry = secret.kubernetesSecret(settings["taito_namespace"]); entry == nil {
+				unmapped = append(unmapped, secret.name)
+			} else {
+				kubernetes = append(kubernetes, secret.name)
 			}
 		case google && ValidName(secret.namespace) && ValidName(id):
 			entry = section{"google": map[string]any{"project": location, "name": id}}
@@ -181,10 +193,15 @@ func (m *migrator) secrets(
 		}
 
 		// A provided or read/NAMESPACE secret is only read: something else
-		// stores its value, so it has no generate setting.
+		// stores its value, so it has no generate setting. Nor has a
+		// copy/NAMESPACE secret that the kubernetes store reads from
+		// NAMESPACE.
+		_, kube := entry["kubernetes"]
+
 		if generate := legacyGenerate(secret.method); generate != nil {
 			entry["generate"] = generate
-		} else if secret.method != "provided" && !strings.HasPrefix(secret.method, "read/") {
+		} else if secret.method != "provided" && !strings.HasPrefix(secret.method, "read/") &&
+			(!kube || !strings.HasPrefix(secret.method, "copy/")) {
 			methods = append(methods, secret.method)
 		}
 
@@ -192,8 +209,23 @@ func (m *migrator) secrets(
 		mapping.aliases[secret.name] = alias
 	}
 
+	if len(kubernetes) > 0 {
+		m.noteWith(
+			noteDetail{summary: "Kubernetes secrets: " + joinAnd(kubernetes), guide: guideSecrets},
+			NoteMapped,
+			"secrets",
+			"from taito_secrets: the TLS certificates "+joinAnd(
+				kubernetes,
+			)+" of the databases, as "+
+				"the kubectl plugin of the Bash version kept them: the Kubernetes secret is the name before "+
+				"the first dot and the key the rest, in the namespace that a copy/NAMESPACE or "+
+				"read/NAMESPACE method names; "+cliname.Command+" reads them there and copies nothing",
+			environment,
+		)
+	}
+
 	switch {
-	case len(mapping.sections) == 0:
+	case len(mapping.sections) == len(kubernetes):
 	case files:
 		m.noteWith(noteDetail{summary: "files under secrets/" + environment, guide: guideSecrets},
 			NoteMapped, "secrets", "from taito_secrets: files under secrets/"+environment+

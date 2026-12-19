@@ -86,6 +86,13 @@ func TestShortCommands(t *testing.T) {
 		{"start --detach --clean", "compose start --detach --clean"},
 		{"start:server", "compose start server"},
 		{"stop", "compose stop"},
+		// In a remote environment stop takes the deployment down, like down.
+		{"stop:dev", "environment down --env dev"},
+		{"stop:prod --yes", "environment down --env prod --yes"},
+		{"down:dev", "environment down --env dev"},
+		{"--env pr-3 stop", "--env pr-3 environment down"},
+		{"clean:server", "compose recreate server"},
+		{"clean:server --build", "compose recreate --build server"},
 		{"down --volumes", "compose down --volumes"},
 		{"restart:server", "compose restart server"},
 		{"restart:server:local", "compose restart --env local server"},
@@ -141,6 +148,10 @@ func TestShortCommands(t *testing.T) {
 		{"deploy:dev 1.2.3", "deploy --env dev --image-tag 1.2.3 app"},
 		{"deploy:dev --dry-run 1.2.3", "deploy --env dev --dry-run --image-tag 1.2.3 app"},
 		{"deploy:dev --image-tag 1.2.3", "deploy --env dev app --image-tag 1.2.3"},
+		// The value of an option is not the tag.
+		{"deploy:dev --values a.yaml 1.2.3", "deploy --env dev --image-tag 1.2.3 app --values a.yaml"},
+		{"deploy:dev 1.2.3 --values a.yaml", "deploy --env dev --image-tag 1.2.3 app --values a.yaml"},
+		{"deploy:dev --values=a.yaml 1.2.3", "deploy --env dev --image-tag 1.2.3 app --values=a.yaml"},
 		{"deploy:app:dev", "deploy --env dev app"},
 		{"deployment deploy:dev", "deploy --env dev app"},
 		{"deployment deploy:pr-3 sha-1", "deploy --env pr-3 --image-tag sha-1 app"},
@@ -200,10 +211,54 @@ func TestShortCommands(t *testing.T) {
 	}
 }
 
+// A bare clean is no alias: clean:TARGET is. Without a target it runs a
+// task named clean, and is unknown without one.
+func TestBareCleanIsNoAlias(t *testing.T) {
+	app := shortApp(t, shortConfig)
+
+	if got, translated, err := app.shortCommand(
+		newRoot(app),
+		[]string{"clean"},
+	); translated || err != nil {
+		t.Errorf("clean: %q, %v, %v", got, translated, err)
+	}
+
+	config := strings.Replace(
+		shortConfig,
+		"tasks:\n",
+		"tasks:\n  clean:\n    command: [rm, -rf, dist]\n",
+		1,
+	)
+	app = shortApp(t, config)
+	got, translated, err := app.shortCommand(newRoot(app), []string{"clean"})
+
+	if !translated || err != nil || strings.Join(got, " ") != "task run clean" {
+		t.Errorf("clean with a task: %q, %v, %v", got, translated, err)
+	}
+
+	got, translated, err = app.shortCommand(newRoot(app), []string{"clean:server"})
+
+	if !translated || err != nil || strings.Join(got, " ") != "compose recreate server" {
+		t.Errorf("clean:server with a task: %q, %v, %v", got, translated, err)
+	}
+
+	file, err := app.load()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if warnings := shortFormWarnings(newRoot(app), file); len(warnings) != 0 {
+		t.Errorf("warnings: %v", warnings)
+	}
+}
+
 func TestShortCommandErrors(t *testing.T) {
 	for _, test := range []struct{ args, want string }{
 		{"start:dev", "takes no other environment"},
-		{"stop:prod", "takes no other environment"},
+		{"stop:server:dev", "environment down takes no target; use taito-go stop:dev"},
+		{"clean:dev", "clean needs a target; use clean:TARGET[:ENV]"},
+		{"clean:server:dev", "takes no other environment"},
 		{"down:server", "down takes no target"},
 		{"restart:nope:dev", `"nope" is not a target of kubernetes or cloudRun`},
 		{"logs:server:dev:prod", "more than a target and an environment"},
@@ -888,7 +943,8 @@ func TestShortCompletion(t *testing.T) {
 			"start", "start:server", "down", "restart:server", "restart:server:dev", "restart:server:prod",
 			"status:dev", "status:prod", "restart:prod", "logs:server:dev", "exec:server:dev", "seed", "seed:dev", "test-server",
 			"kill:server:dev", "forward:server:dev", "scale:server:dev", "copy to:server", "copy from:server:dev",
-			"deploy:dev", "deployment deploy:prod", "config:dev", "open app:dev",
+			"deploy:dev", "deployment deploy:prod", "config:dev", "open app:dev", "stop:dev", "stop:prod",
+			"clean:server",
 			// A pattern offers its prefix, for the user to finish.
 			"status:pr-", "logs:server:pr-", "deploy:pr-", "seed:pr-", "config:pr-", "db connect:pr-",
 		},
@@ -910,7 +966,7 @@ func TestShortCompletion(t *testing.T) {
 		for _, line := range []string{
 			"start:server:dev", "down:server", "exec:server:prod", "status:server:dev", "logs:prod", "env apply",
 			"secret show", "down:dev", "restart:dev", "kill:server", "secret export:dev", "config", "deploy",
-			"status:pr-1",
+			"status:pr-1", "clean", "clean:dev", "clean:server:dev", "stop:server:dev",
 		} {
 			if line == "down:dev" && !pendingCommand("environment down") ||
 				line == "secret export:dev" && !pendingCommand("secret export") {

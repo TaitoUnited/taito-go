@@ -80,6 +80,10 @@ type App struct {
 	// zone is the configuration of the zone that a zone command resolved,
 	// which resolve returns.
 	zone *project.Effective
+	// secretFiles holds the secrets that the command gives its tools as
+	// files, such as the TLS certificates of a database; run removes them
+	// when the command ends.
+	secretFiles *ops.SecretFiles
 }
 
 func (app *App) streams() process.IO {
@@ -115,7 +119,34 @@ func (app *App) providers() ops.Providers {
 		providers.Trace = app.Stderr
 	}
 
+	// A plan reads no secret and writes no file.
+	if !app.plan {
+		if app.secretFiles == nil {
+			app.secretFiles = &ops.SecretFiles{}
+		}
+
+		providers.SecretFiles = app.secretFiles
+	}
+
 	return providers
+}
+
+// checkingProviders are the providers of a check that runs nothing, such
+// as of the settings of a database before the commands that use it: like
+// a plan, it reads no secret and writes no file.
+func (app *App) checkingProviders() ops.Providers {
+	providers := app.providers()
+	providers.SecretFiles = nil
+
+	return providers
+}
+
+// removeSecretFiles removes the secret files that the command wrote for
+// its tools, once it has ended.
+func (app *App) removeSecretFiles() {
+	if err := app.secretFiles.Remove(); err != nil {
+		writeNote(app.Stderr, ui.Warn, "%v; remove the directory", err)
+	}
 }
 
 // workDir returns where the project search starts: Dir, or the working

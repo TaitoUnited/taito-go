@@ -560,9 +560,15 @@ func proxyPlan(db project.Database) string {
 			tunnel.Server, net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort())), address)
 	}
 
+	target := db.Proxy.Kubernetes.Target
+
+	if namespace := db.Proxy.Kubernetes.Namespace; namespace != "" {
+		target += " in namespace " + namespace
+	}
+
 	return fmt.Sprintf(
 		"Kubernetes proxy of target %s port %d on %s, started unless the port is open",
-		db.Proxy.Kubernetes.Target,
+		target,
 		db.Proxy.Kubernetes.Port,
 		address,
 	)

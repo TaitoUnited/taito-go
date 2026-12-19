@@ -1516,21 +1516,33 @@
     },
     "DatabaseTLS": {
       "additionalProperties": false,
-      "description": "DatabaseTLS holds the certificate files of a TLS connection, relative to the project root.",
+      "description": "DatabaseTLS holds the certificates of a TLS connection: files relative to the project root, or secrets of `secrets`, which the database commands write to files of their own while they run.",
       "properties": {
         "ca": {
           "description": "The certificate authority that signed the server certificate.",
           "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
+        "caSecret": {
+          "description": "Names a secret of `secrets` that holds the certificate authority, instead of `ca`. The database commands read it from its store and write it to a file that only you can read, in a temporary directory that they remove when they end.",
+          "type": "string"
+        },
         "certificate": {
-          "description": "The client certificate. It needs `key`.",
+          "description": "The client certificate. It needs `key` or `keySecret`.",
           "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
+        "certificateSecret": {
+          "description": "Names a secret of `secrets` that holds the client certificate, instead of `certificate`, as `caSecret` does.",
+          "type": "string"
+        },
         "key": {
-          "description": "The private key of the client certificate. It needs `certificate`.",
+          "description": "The private key of the client certificate. It needs `certificate` or `certificateSecret`.",
           "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "keySecret": {
+          "description": "Names a secret of `secrets` that holds the private key of the client certificate, instead of `key`, as `caSecret` does.",
           "type": "string"
         }
       },
@@ -1538,7 +1550,7 @@
     },
     "DatabaseTLSOverlay": {
       "additionalProperties": false,
-      "description": "DatabaseTLS holds the certificate files of a TLS connection, relative to the project root.",
+      "description": "DatabaseTLS holds the certificates of a TLS connection: files relative to the project root, or secrets of `secrets`, which the database commands write to files of their own while they run.",
       "properties": {
         "ca": {
           "anyOf": [
@@ -1552,6 +1564,17 @@
           ],
           "description": "The certificate authority that signed the server certificate."
         },
+        "caSecret": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names a secret of `secrets` that holds the certificate authority, instead of `ca`. The database commands read it from its store and write it to a file that only you can read, in a temporary directory that they remove when they end."
+        },
         "certificate": {
           "anyOf": [
             {
@@ -1562,7 +1585,18 @@
               "type": "null"
             }
           ],
-          "description": "The client certificate. It needs `key`."
+          "description": "The client certificate. It needs `key` or `keySecret`."
+        },
+        "certificateSecret": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names a secret of `secrets` that holds the client certificate, instead of `certificate`, as `caSecret` does."
         },
         "key": {
           "anyOf": [
@@ -1574,7 +1608,18 @@
               "type": "null"
             }
           ],
-          "description": "The private key of the client certificate. It needs `certificate`."
+          "description": "The private key of the client certificate. It needs `certificate` or `certificateSecret`."
+        },
+        "keySecret": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names a secret of `secrets` that holds the private key of the client certificate, instead of `key`, as `caSecret` does."
         }
       },
       "type": "object"
@@ -2635,6 +2680,12 @@
       "additionalProperties": false,
       "description": "KubernetesProxy forwards a port of a pod of a Kubernetes target.",
       "properties": {
+        "namespace": {
+          "description": "The Kubernetes namespace of the pod, for a proxy that another namespace than `kubernetes.namespace` runs, such as one that several projects share. In it, the pod is found by the selector of the target alone, without `kubernetes.selector`.",
+          "maxLength": 63,
+          "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
         "port": {
           "description": "The port of the database in the pod.",
           "maximum": 65535,
@@ -2657,6 +2708,19 @@
       "additionalProperties": false,
       "description": "KubernetesProxy forwards a port of a pod of a Kubernetes target.",
       "properties": {
+        "namespace": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Kubernetes namespace of the pod, for a proxy that another namespace than `kubernetes.namespace` runs, such as one that several projects share. In it, the pod is found by the selector of the target alone, without `kubernetes.selector`."
+        },
         "port": {
           "anyOf": [
             {
@@ -2698,6 +2762,12 @@
           "description": "The name of the Kubernetes secret. Required, on the secret or in `secretDefaults`.",
           "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
+        },
+        "namespace": {
+          "description": "The Kubernetes namespace of the secret, for a secret that is shared from another namespace than `kubernetes.namespace`. Taito only reads a secret of another namespace: `taito-go secret write`, `generate` and `remove` refuse it.",
+          "maxLength": 63,
+          "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
         }
       },
       "type": "object"
@@ -2729,6 +2799,19 @@
             }
           ],
           "description": "The name of the Kubernetes secret. Required, on the secret or in `secretDefaults`."
+        },
+        "namespace": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Kubernetes namespace of the secret, for a secret that is shared from another namespace than `kubernetes.namespace`. Taito only reads a secret of another namespace: `taito-go secret write`, `generate` and `remove` refuse it."
         }
       },
       "type": "object"
@@ -3025,14 +3108,26 @@
           "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
+        "caSecret": {
+          "description": "Names a secret of `secrets` that holds the certificate authority, instead of `ca`. The database commands read it from its store and write it to a file that only you can read, in a temporary directory that they remove when they end.",
+          "type": "string"
+        },
         "certificate": {
-          "description": "The client certificate. It needs `key`.",
+          "description": "The client certificate. It needs `key` or `keySecret`.",
           "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
+        "certificateSecret": {
+          "description": "Names a secret of `secrets` that holds the client certificate, instead of `certificate`, as `caSecret` does.",
+          "type": "string"
+        },
         "key": {
-          "description": "The private key of the client certificate. It needs `certificate`.",
+          "description": "The private key of the client certificate. It needs `certificate` or `certificateSecret`.",
           "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "keySecret": {
+          "description": "Names a secret of `secrets` that holds the private key of the client certificate, instead of `key`, as `caSecret` does.",
           "type": "string"
         },
         "mode": {
@@ -3069,6 +3164,17 @@
           ],
           "description": "The certificate authority that signed the server certificate."
         },
+        "caSecret": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names a secret of `secrets` that holds the certificate authority, instead of `ca`. The database commands read it from its store and write it to a file that only you can read, in a temporary directory that they remove when they end."
+        },
         "certificate": {
           "anyOf": [
             {
@@ -3079,7 +3185,18 @@
               "type": "null"
             }
           ],
-          "description": "The client certificate. It needs `key`."
+          "description": "The client certificate. It needs `key` or `keySecret`."
+        },
+        "certificateSecret": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names a secret of `secrets` that holds the client certificate, instead of `certificate`, as `caSecret` does."
         },
         "key": {
           "anyOf": [
@@ -3091,7 +3208,18 @@
               "type": "null"
             }
           ],
-          "description": "The private key of the client certificate. It needs `certificate`."
+          "description": "The private key of the client certificate. It needs `certificate` or `certificateSecret`."
+        },
+        "keySecret": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names a secret of `secrets` that holds the private key of the client certificate, instead of `key`, as `caSecret` does."
         },
         "mode": {
           "anyOf": [
@@ -3516,7 +3644,7 @@
         },
         "kubernetes": {
           "$ref": "#/$defs/KubernetesSecret",
-          "description": "Stores the value in a key of a Kubernetes secret in the namespace of the `kubernetes` section."
+          "description": "Stores the value in a key of a Kubernetes secret in the namespace of the `kubernetes` section, or in its own `namespace`."
         },
         "plugin": {
           "$ref": "#/$defs/PluginSecret",
@@ -3836,7 +3964,7 @@
               "type": "null"
             }
           ],
-          "description": "Stores the value in a key of a Kubernetes secret in the namespace of the `kubernetes` section."
+          "description": "Stores the value in a key of a Kubernetes secret in the namespace of the `kubernetes` section, or in its own `namespace`."
         },
         "plugin": {
           "anyOf": [

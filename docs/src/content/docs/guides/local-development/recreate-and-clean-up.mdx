@@ -28,7 +28,9 @@ taito-go compose recreate web
 `recreate` takes exactly one service and starts the new container in the
 background, so it returns once the container has started. Afterwards,
 `taito-go compose status` shows a new container for the service. The other
-containers are untouched.
+containers are untouched. `taito-go clean:web` is its alias, as in the Bash
+version; a bare `taito-go clean` is not, and runs a task named `clean` if
+the project has one.
 
 With `--env` of an environment on a server, `recreate` replaces the
 container from the image that the server has, and builds nothing; add

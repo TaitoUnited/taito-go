@@ -39,7 +39,7 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 
 - `passwordSecret` must name a secret of `secrets`, and cannot be combined with `passwordEnv`.
 - `maintenanceDatabase` and `postgresTLS` are for `postgres`, `mysqlTLS` for `mysql`.
-- `mysqlTLS` requires `ca`.
+- `mysqlTLS` requires `ca` or `caSecret`.
 - A Kubernetes proxy must name a target of `kubernetes.targets`.
 
 ## databases.NAME.postgresTLS
@@ -50,10 +50,15 @@ Configures TLS for the PostgreSQL clients of the `taito-go database` commands.
 | --- | --- | --- | --- | --- |
 | `mode` | string | yes | - | The PostgreSQL sslmode, which Taito passes as PGSSLMODE. One of `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`. |
 | `ca` | string | - | - | The certificate authority that signed the server certificate. Format: a path relative to the project root, without `..`. |
-| `certificate` | string | - | - | The client certificate. It needs `key`. Format: a path relative to the project root, without `..`. |
-| `key` | string | - | - | The private key of the client certificate. It needs `certificate`. Format: a path relative to the project root, without `..`. |
+| `certificate` | string | - | - | The client certificate. It needs `key` or `keySecret`. Format: a path relative to the project root, without `..`. |
+| `key` | string | - | - | The private key of the client certificate. It needs `certificate` or `certificateSecret`. Format: a path relative to the project root, without `..`. |
+| `caSecret` | string | - | - | Names a secret of `secrets` that holds the certificate authority, instead of `ca`. The database commands read it from its store and write it to a file that only you can read, in a temporary directory that they remove when they end. |
+| `certificateSecret` | string | - | - | Names a secret of `secrets` that holds the client certificate, instead of `certificate`, as `caSecret` does. |
+| `keySecret` | string | - | - | Names a secret of `secrets` that holds the private key of the client certificate, instead of `key`, as `caSecret` does. |
 
-- Set `certificate` and `key` together.
+- Set `certificate` or `certificateSecret` together with `key` or `keySecret`.
+- Set each file as a path or as a secret, not both: `ca` or `caSecret`, `certificate` or `certificateSecret`, `key` or `keySecret`.
+- `caSecret`, `certificateSecret` and `keySecret` must name secrets of `secrets`.
 
 ## databases.NAME.mysqlTLS
 
@@ -62,10 +67,15 @@ Configures TLS for the MySQL clients of the `taito-go database` commands.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `ca` | string | - | - | The certificate authority that signed the server certificate. Format: a path relative to the project root, without `..`. |
-| `certificate` | string | - | - | The client certificate. It needs `key`. Format: a path relative to the project root, without `..`. |
-| `key` | string | - | - | The private key of the client certificate. It needs `certificate`. Format: a path relative to the project root, without `..`. |
+| `certificate` | string | - | - | The client certificate. It needs `key` or `keySecret`. Format: a path relative to the project root, without `..`. |
+| `key` | string | - | - | The private key of the client certificate. It needs `certificate` or `certificateSecret`. Format: a path relative to the project root, without `..`. |
+| `caSecret` | string | - | - | Names a secret of `secrets` that holds the certificate authority, instead of `ca`. The database commands read it from its store and write it to a file that only you can read, in a temporary directory that they remove when they end. |
+| `certificateSecret` | string | - | - | Names a secret of `secrets` that holds the client certificate, instead of `certificate`, as `caSecret` does. |
+| `keySecret` | string | - | - | Names a secret of `secrets` that holds the private key of the client certificate, instead of `key`, as `caSecret` does. |
 
-- Set `certificate` and `key` together.
+- Set `certificate` or `certificateSecret` together with `key` or `keySecret`.
+- Set each file as a path or as a secret, not both: `ca` or `caSecret`, `certificate` or `certificateSecret`, `key` or `keySecret`.
+- `caSecret`, `certificateSecret` and `keySecret` must name secrets of `secrets`.
 
 ## databases.NAME.proxy
 
@@ -100,6 +110,7 @@ Forwards a port of a pod with `kubectl port-forward`.
 | --- | --- | --- | --- | --- |
 | `target` | string | yes | - | Names a target of `kubernetes.targets` whose pod runs the database. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `port` | integer | yes | - | The port of the database in the pod. From 1 to 65535. |
+| `namespace` | string | - | `kubernetes.namespace` | The Kubernetes namespace of the pod, for a proxy that another namespace than `kubernetes.namespace` runs, such as one that several projects share. In it, the pod is found by the selector of the target alone, without `kubernetes.selector`. Format: a lowercase DNS label: lowercase letters, digits and `-`, starting and ending with a letter or digit. At most 63 characters. |
 
 ## databases.NAME.proxy.local
 

@@ -176,6 +176,12 @@ a Compose server, it runs a `compose` step with `action: down`. `down`
 always asks for confirmation unless you pass `--yes`, and without a terminal
 `--yes` is required.
 
+The aliases `taito-go down:pr-123` and `taito-go stop:pr-123` run
+`taito-go environment down --env pr-123`, with the same confirmation, as
+`down:ENV` and `stop:ENV` did in the Bash version. In an environment with
+`compose.host`, they run `taito-go compose down` and `taito-go compose stop`
+on the server instead.
+
 ## Destroy from CI/CD and scripts
 
 Without a terminal, the command fails with

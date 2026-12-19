@@ -1,6 +1,8 @@
 {
   "name": "billing",
   "scripts": {
+    "prepare": "if [ \"$taito_mode\" != 'ci' ]; then husky install; fi",
+    "reset": "taito down && taito start",
     "taito-host-db-deploy": "if [ ${taito_env} = 'local' ]; then npm run db-deploy:local; else bash scripts/migrate-job.sh; fi",
     "db-deploy:local": "docker exec ${taito_project}-server npm run migrate",
     "test:server": "taito ${taito_options} util test:server:${taito_target_env}",

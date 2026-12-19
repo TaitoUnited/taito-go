@@ -6,19 +6,25 @@
   + image: ghcr.io/taitounited/taito-tools:gcp-1.0.0
 .github/workflows/pipeline.yaml:22
   - taito "env-apply:${DEPLOY_ENV}"
-  + taito-go "env-apply:${DEPLOY_ENV}"
+  + taito-go "env-apply:${DEPLOY_ENV}" --yes
 .github/workflows/pipeline.yaml:23
   - taito "db-recreate:${DEPLOY_ENV}"
-  + taito-go "db-recreate:${DEPLOY_ENV}"
+  + taito-go "db-recreate:${DEPLOY_ENV}" --yes
 .github/workflows/pipeline.yaml:25
   - taito "db-deploy:${DEPLOY_ENV}"
   + taito-go "db-deploy:${DEPLOY_ENV}"
 .github/workflows/pipeline.yaml:26
   - taito "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}"
-  + taito-go "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}"
+  + taito-go "deployment-deploy:${DEPLOY_ENV}" --yes "${IMAGE_TAG}"
 .github/workflows/pipeline.yaml:28
   - run: taito "test:server:${DEPLOY_ENV}"
   + run: taito-go "test:server:${DEPLOY_ENV}"
+.github/workflows/pipeline.yaml:38
+  - image: ghcr.io/taitounited/taito-cli:ci-gcp
+  + image: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+.github/workflows/pipeline.yaml:41
+  - - run: taito down:pr-${{ github.event.number }} && taito db drop:pr-${{ github.event.number }}
+  + - run: taito-go down:pr-${{ github.event.number }} --yes && taito-go db drop:pr-${{ github.event.number }} --yes
 docker-compose-cicd.yaml:3
   - image: ${taito_container_registry}/server:${IMAGE_TAG}
   + image: ${container_registry}/server:${IMAGE_TAG}
@@ -58,18 +64,24 @@ docker-compose.yaml:18
 docker-compose.yaml:22
   - file: ./secrets/${taito_env}/${db_database_app_secret}
   + file: ./secrets/${env}/${db_database_app_secret}
-package.json:4
+package.json:5
+  - "reset": "taito down && taito start",
+  + "reset": "taito-go down --volumes && taito-go start",
+package.json:6
   - "taito-host-db-deploy": "if [ ${taito_env} = 'local' ]; then npm run db-deploy:local; else bash scripts/migrate-job.sh; fi",
   + "taito-host-db-deploy": "if [ ${env} = 'local' ]; then npm run db-deploy:local; else bash scripts/migrate-job.sh; fi",
-package.json:5
+package.json:7
   - "db-deploy:local": "docker exec ${taito_project}-server npm run migrate",
   + "db-deploy:local": "docker exec ${TAITO_PROJECT}-server npm run migrate",
-package.json:6
+package.json:8
   - "test:server": "taito ${taito_options} util test:server:${taito_target_env}",
   + "test:server": "taito-go test:server:${TAITO_ENV}",
-package.json:7
+package.json:9
   - "taito-host-pr-cleanup": "taito down:pr-${PR_NUMBER} && taito db drop:pr-${PR_NUMBER}"
   + "taito-host-pr-cleanup": "taito-go down:pr-${PR_NUMBER} && taito-go db drop:pr-${PR_NUMBER}"
+scripts/ci-cleanup.sh:5
+  - taito db drop:pr-${1:?}
+  + taito-go db drop:pr-${1:?} --yes
 scripts/migrate-job.sh:4
   - project=${taito_resource_namespace_id:?}
   + project=${resource_namespace_id:?}
@@ -82,6 +94,9 @@ scripts/migrate-job.sh:6
 scripts/migrate-job.sh:10
   - echo "database ${db_database_name:?} of ${taito_env:?}"
   + echo "database ${TAITO_DATABASE_DATABASE_NAME:?} of ${env:?}"
+scripts/migrate-job.sh:11
+  - echo "branch ${taito_branch}"
+  + echo "branch ${branch}"
 scripts/terraform.yaml:4
   - name: ${taito_project}-${taito_target_env}-server
   + name: ${TAITO_PROJECT}-${TAITO_ENV}-server
@@ -95,9 +110,12 @@ scripts/terraform.yaml:8
   - COMMON_URL: https://${taito_domain}
   + COMMON_URL: https://${domain}
 scripts/terraform.yaml:9
+  - COMMON_HOST: $taito_domain
+  + COMMON_HOST: ${domain}
+scripts/terraform.yaml:10
   - DATABASE_NAME: ${db_database_name}
   + DATABASE_NAME: ${TAITO_DATABASE_DATABASE_NAME}
-scripts/terraform.yaml:11
+scripts/terraform.yaml:12
   - SESSION_KEY: ${taito_project}-${taito_env}-session.secret
   + SESSION_KEY: ${TAITO_PROJECT}-${env}-session.secret
 .gitignore:4

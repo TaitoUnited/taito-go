@@ -23,7 +23,7 @@ func BashSecretStores(environment string, variables map[string]string) map[strin
 	for _, alias := range mapping.aliases {
 		entry, _ := mapping.sections[alias].(section)
 
-		for _, store := range []string{"google", "aws", "file"} {
+		for _, store := range []string{"google", "aws", "file", "kubernetes"} {
 			settings, found := entry[store].(map[string]any)
 
 			if !found {
@@ -42,6 +42,11 @@ func BashSecretStores(environment string, variables map[string]string) map[strin
 				)
 			case "file":
 				stores[alias] = fmt.Sprintf("file:%v", settings["path"])
+			case "kubernetes":
+				namespace, _ := settings["namespace"].(string)
+				stores[alias] = kubernetesStore(
+					namespace, fmt.Sprint(settings["name"]), fmt.Sprint(settings["key"]),
+				)
 			}
 		}
 	}
@@ -77,6 +82,16 @@ func awsStore(parameterStore bool, region, profile, name string) string {
 	return fmt.Sprintf("%s:%s/%s", service, region, name)
 }
 
+// kubernetesStore describes a key of a Kubernetes secret, with the
+// namespace of a secret that sets its own.
+func kubernetesStore(namespace, name, key string) string {
+	if namespace != "" {
+		return fmt.Sprintf("kubernetes:%s/%s/%s", namespace, name, key)
+	}
+
+	return fmt.Sprintf("kubernetes:%s/%s", name, key)
+}
+
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {
 		if value != "" {
@@ -99,7 +114,9 @@ func SecretStore(secret Secret) string {
 	case secret.File != nil:
 		return "file:" + secret.File.Path
 	case secret.Kubernetes != nil:
-		return fmt.Sprintf("kubernetes:%s/%s", secret.Kubernetes.Name, secret.Kubernetes.Key)
+		return kubernetesStore(
+			secret.Kubernetes.Namespace, secret.Kubernetes.Name, secret.Kubernetes.Key,
+		)
 	case secret.Plugin != nil:
 		return "plugin"
 	}
@@ -177,7 +194,8 @@ func CredentialName(name string) bool {
 // BashSettings returns the settings that the Bash version had for an
 // environment while a command ran: those of taito-config.sh, with
 // taito_env and taito_target_env, which the launcher set to the
-// environment unless taito-config.sh set them.
+// environment unless taito-config.sh set them, and taito_branch, which it
+// derived from taito_env (see BashBranch).
 func BashSettings(environment string, variables map[string]string) map[string]string {
 	settings := maps.Clone(variables)
 
@@ -189,6 +207,11 @@ func BashSettings(environment string, variables map[string]string) map[string]st
 		if settings[name] == "" {
 			settings[name] = environment
 		}
+	}
+
+	// The runtime of the Bash version set taito_branch from taito_env.
+	if _, set := settings["taito_branch"]; !set {
+		settings["taito_branch"] = BashBranch(settings["taito_env"])
 	}
 
 	return settings

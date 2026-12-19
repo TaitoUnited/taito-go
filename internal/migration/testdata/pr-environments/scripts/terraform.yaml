@@ -6,6 +6,7 @@ settings:
       env:
         COMMON_ENV: ${taito_target_env}
         COMMON_URL: https://${taito_domain}
+        COMMON_HOST: $taito_domain
         DATABASE_NAME: ${db_database_name}
       secrets:
         SESSION_KEY: ${taito_project}-${taito_env}-session.secret

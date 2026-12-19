@@ -34,13 +34,15 @@ An address part that names both an environment and a target is refused with exit
 | --- | --- | --- | --- |
 | `taito-go start[:TARGET][:ENV]` | `taito-go compose start --env ENV TARGET` | Docker Compose | [`taito-go compose start`](/reference/cli/compose/#taito-go-compose-start) |
 | `taito-go stop[:TARGET][:ENV]` | `taito-go compose stop --env ENV TARGET` | Docker Compose | [`taito-go compose stop`](/reference/cli/compose/#taito-go-compose-stop) |
+| `taito-go stop[:ENV]` | `taito-go environment down --env ENV` | an environment without compose.host | [`taito-go environment down`](/reference/cli/environment/#taito-go-environment-down) |
 | `taito-go down[:ENV]` | `taito-go compose down --env ENV` | Docker Compose | [`taito-go compose down`](/reference/cli/compose/#taito-go-compose-down) |
 | `taito-go down[:ENV]` | `taito-go environment down --env ENV` | an environment without compose.host | [`taito-go environment down`](/reference/cli/environment/#taito-go-environment-down) |
+| `taito-go clean:TARGET[:ENV]` | `taito-go compose recreate --env ENV TARGET` | Docker Compose | [`taito-go compose recreate`](/reference/cli/compose/#taito-go-compose-recreate) |
 | `taito-go restart[:TARGET][:ENV] [INDEX]` | `taito-go compose restart --env ENV TARGET [INDEX]` | Docker Compose | [`taito-go compose restart`](/reference/cli/compose/#taito-go-compose-restart) |
 | `taito-go restart[:TARGET][:ENV] [INDEX]` | `taito-go kubernetes restart --env ENV TARGET [INDEX]` | Kubernetes | [`taito-go kubernetes restart`](/reference/cli/kubernetes/#taito-go-kubernetes-restart) |
 | `taito-go restart[:TARGET][:ENV] [INDEX]` | `taito-go cloud-run restart --env ENV TARGET [INDEX]` | Cloud Run | [`taito-go cloud-run restart`](/reference/cli/cloud-run/#taito-go-cloud-run-restart) |
 | `taito-go status[:TARGET][:ENV]` | `taito-go compose status --env ENV TARGET` | Docker Compose | [`taito-go compose status`](/reference/cli/compose/#taito-go-compose-status) |
-| `taito-go status[:TARGET][:ENV]` | `taito-go kubernetes status --env ENV` | Kubernetes | [`taito-go kubernetes status`](/reference/cli/kubernetes/#taito-go-kubernetes-status) |
+| `taito-go status[:ENV]` | `taito-go kubernetes status --env ENV` | Kubernetes | [`taito-go kubernetes status`](/reference/cli/kubernetes/#taito-go-kubernetes-status) |
 | `taito-go status[:TARGET][:ENV]` | `taito-go cloud-run status --env ENV TARGET` | Cloud Run | [`taito-go cloud-run status`](/reference/cli/cloud-run/#taito-go-cloud-run-status) |
 | `taito-go logs[:TARGET][:ENV] [INDEX]` | `taito-go compose logs --env ENV TARGET [INDEX]` | Docker Compose | [`taito-go compose logs`](/reference/cli/compose/#taito-go-compose-logs) |
 | `taito-go logs[:TARGET][:ENV] [INDEX]` | `taito-go kubernetes logs --env ENV TARGET [INDEX]` | Kubernetes | [`taito-go kubernetes logs`](/reference/cli/kubernetes/#taito-go-kubernetes-logs) |

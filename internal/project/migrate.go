@@ -268,6 +268,18 @@ type migrator struct {
 	// kubernetes tells that the project uses Kubernetes through
 	// taito_namespace.
 	kubernetes bool
+	// rendered are the files that the deployments render, relative to the
+	// project; see unsetSettings.
+	rendered map[string]bool
+	// renderedKinds tells whether a rendered file is a Helm or a
+	// Terraform file.
+	renderedKinds map[string]string
+	// emptyVariables are the settings that get an empty variable in the
+	// environments that do not set them; see emptyDefaults.
+	emptyVariables map[string]bool
+	// proxyInstances are the instances of the databases with a Kubernetes
+	// proxy, by environment and database, whose targets cleanDocument adds.
+	proxyInstances map[string]map[string]string
 	// unmappedSecrets tells that an environment lists secrets in
 	// taito_secrets whose store the migration cannot tell.
 	unmappedSecrets bool
@@ -454,6 +466,11 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 
 	if len(rejected) > 0 {
 		return Migration{}, rejected, nil
+	}
+
+	if m.cleanMode {
+		m.unsetSettings()
+		m.renderedEdits()
 	}
 
 	// The base configuration is that of the first environment of
@@ -1272,6 +1289,9 @@ func (m *migrator) databases(
 		if proxy := m.cloudSQL(environment, alias, settings, plugins); proxy != nil {
 			database.Proxy = &DatabaseProxy{CloudSQL: proxy}
 		}
+
+		m.kubernetesProxy(environment, alias, &database, settings, plugins)
+		m.databaseTLS(environment, alias, &database, settings, secrets)
 
 		databases[alias] = database
 	}

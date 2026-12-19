@@ -181,6 +181,9 @@ func exitStatus(err error) (int, string) {
 }
 
 func run(ctx context.Context, app *App, args []string) error {
+	// Also when the command fails or is interrupted.
+	defer app.removeSecretFiles()
+
 	root := newRoot(app)
 	app.args = args
 

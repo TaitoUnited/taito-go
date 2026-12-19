@@ -800,15 +800,23 @@ var validationRules = map[string][]string{
 	"project.Database": {
 		"`passwordSecret` must name a secret of `secrets`, and cannot be combined with `passwordEnv`.",
 		"`maintenanceDatabase` and `postgresTLS` are for `postgres`, `mysqlTLS` for `mysql`.",
-		"`mysqlTLS` requires `ca`.",
+		"`mysqlTLS` requires `ca` or `caSecret`.",
 		"A Kubernetes proxy must name a target of `kubernetes.targets`.",
 	},
 	"project.DatabaseProxy": {
 		"Set exactly one of `cloudSQL`, `kubernetes`, `local` and `ssh`.",
 		"`ssh.server` is `[USER@]HOST`; a host with `:` must be an IPv6 address.",
 	},
-	"project.DatabaseTLS": {"Set `certificate` and `key` together."},
-	"project.PostgresTLS": {"Set `certificate` and `key` together."},
+	"project.DatabaseTLS": {
+		"Set `certificate` or `certificateSecret` together with `key` or `keySecret`.",
+		"Set each file as a path or as a secret, not both: `ca` or `caSecret`, `certificate` or `certificateSecret`, `key` or `keySecret`.",
+		"`caSecret`, `certificateSecret` and `keySecret` must name secrets of `secrets`.",
+	},
+	"project.PostgresTLS": {
+		"Set `certificate` or `certificateSecret` together with `key` or `keySecret`.",
+		"Set each file as a path or as a secret, not both: `ca` or `caSecret`, `certificate` or `certificateSecret`, `key` or `keySecret`.",
+		"`caSecret`, `certificateSecret` and `keySecret` must name secrets of `secrets`.",
+	},
 	"project.Secret": {
 		"Set at most one of `kubernetes`, `google`, `aws`, `file` and `plugin`; a secret that sets none is stored in `secretDefaults.store`, which it then needs. Write such a secret as `NAME: {}`: `null` removes a secret in an environment.",
 		"The settings of the store that a secret does not set come from `secretDefaults`, and the result needs every required setting of the store, such as `google.project` and `google.name`.",

@@ -52,7 +52,29 @@ func secretRef(config project.Effective, alias, purpose string) (project.Secret,
 		}
 	}
 
+	if kube := ref.Kubernetes; kube != nil && purpose != readPurpose &&
+		foreignNamespace(config, kube) {
+		return project.Secret{}, fmt.Errorf(
+			"secret %q is in Kubernetes namespace %q, which Taito only reads; "+
+				"%s in that namespace instead",
+			alias,
+			kube.Namespace,
+			purpose,
+		)
+	}
+
 	return ref, nil
+}
+
+// readPurpose is the purpose of secretRef for a command that only reads
+// the secret.
+const readPurpose = "read it"
+
+// foreignNamespace reports whether kube is a Kubernetes secret of another
+// namespace than that of the environment, which Taito only reads.
+func foreignNamespace(config project.Effective, kube *project.KubernetesSecret) bool {
+	return kube.Namespace != "" &&
+		(config.Kubernetes == nil || kube.Namespace != config.Kubernetes.Namespace)
 }
 
 // inheritedByLocal reports whether a remote secret or database of config
@@ -104,7 +126,7 @@ func (err InheritedByLocal) Error() string {
 // alias would, for a plan that does not read it: the secret is not
 // configured, or it is in a remote store and the command has no --env.
 func CheckSecret(config project.Effective, alias string) error {
-	return CheckSecretFor(config, alias, "read it")
+	return CheckSecretFor(config, alias, readPurpose)
 }
 
 // CheckSecretFor is CheckSecret for a command that does what purpose

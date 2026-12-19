@@ -23,6 +23,8 @@ Deploy runs the steps of a workflow of `deployments.workflows` in order, such as
 
 A compose up step copies the secrets of `compose.secrets` to the server of `compose.host`, then runs `docker compose pull` and `docker compose up` `--detach` `--remove-orphans` `--no-build` there: the images come from their registry, and the containers that changed are replaced in place.
 
+`--values` and `--render` add values files to every Helm upgrade step of the workflow, like the values and `render.files` settings of a release. `--values` passes a file to Helm as it is. `--render` renders a file with the variables, after the `render.files` of the release, into its rendered file: $\{NAME\} is replaced, $$\{ is a literal $\{, and an unknown name is an error. Helm reads, in order, the values of the release, the rendered file, and the files of `--values`, so that the later win, and then the image tag of `imageTagValue`. Give an option more than once for several files, which keep their order. A relative path is relative to the working directory, and the file must exist. A workflow without a Helm upgrade step refuses both options.
+
 A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless `--yes` is given or the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
 
 `--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
@@ -47,6 +49,8 @@ Runs the hooks of plugins that name `deploy`, and the plugin steps with `workflo
 | --- | --- | --- | --- | --- |
 | `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
 | `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
+| `--render` | - | stringArray | - | Render a values file with the variables into the rendered file of every Helm upgrade step; repeatable. |
+| `--values` | - | stringArray | - | Add a values file to every Helm upgrade step, after those of the release; repeatable. |
 | `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
@@ -58,6 +62,10 @@ taito-go deploy --env dev app
 taito-go deploy --env prod --image-tag 1.4.2 app
 # Print the Terraform and Helm commands without running them
 taito-go deploy --env dev --plan app
+# Override values of the Helm releases with one more values file
+taito-go deploy --env pr-12 --values helm/preview.yaml app
+# The same with a file that reads variables, such as ${TAITO_PROJECT}
+taito-go deploy --env pr-12 --render scripts/helm-preview.yaml app
 # Deploy with Docker Compose to the server of compose.host of prod
 taito-go deploy --env prod --yes app
 ```

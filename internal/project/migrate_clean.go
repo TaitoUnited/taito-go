@@ -94,6 +94,7 @@ func pluginList(variables map[string]string) []any {
 func (m *migrator) prepareClean(runs map[string]LegacyRun) {
 	m.checklist = checklist{}
 	m.consumed = map[string]bool{}
+	m.proxyInstances = map[string]map[string]string{}
 	m.leftover = map[string]bool{}
 	m.raw = map[string]bool{}
 	m.names = planNames(m.full)
@@ -129,9 +130,29 @@ func (m *migrator) prepareClean(runs map[string]LegacyRun) {
 	m.modules = terraformModules(m.directory)
 	m.mounted = m.mountedSecrets()
 	m.decideVariables()
+	m.emptyVariables = m.emptyDefaults()
+	m.rendered = map[string]bool{}
+	m.renderedKinds = map[string]string{}
+
+	if slices.ContainsFunc(slices.Collect(maps.Values(m.full)), func(full map[string]string) bool {
+		_, set := full["taito_branch"]
+		return set
+	}) {
+		m.noteWith(
+			noteDetail{guide: guideVariables},
+			NoteMapped,
+			"taito_branch",
+			"written for each environment that reads it, as the Bash version set it: the "+
+				"taito_env of the environment, master for prod and empty for local",
+			"",
+		)
+	}
+
 	m.planTasks()
 	m.edits = m.planEdits()
 	m.checkUses()
+	m.checkSourceCalls()
+	m.checkBashReferences()
 	m.checkLeftovers()
 }
 
@@ -181,6 +202,13 @@ func (m *migrator) fullSettings(
 		if full[name] == "" {
 			full[name] = cmp.Or(run.Variables[name], environment)
 		}
+	}
+
+	// The Bash version set taito_branch while a command ran, from
+	// taito_env. A project that reads it gets it as a setting of each
+	// environment, which becomes a variable or an input of a module.
+	if m.usage != nil && len(m.usage.reads("taito_branch")) > 0 {
+		full["taito_branch"] = BashBranch(full["taito_env"])
 	}
 
 	return full
@@ -348,9 +376,7 @@ func (m *migrator) checkUses() {
 			continue
 		}
 
-		var uses []Use
-
-		sets := false
+		var uses, setters []Use
 
 		for _, use := range m.usage.reads(setting) {
 			// A module of Terraform gets its inputs from taito.yaml.
@@ -358,17 +384,45 @@ func (m *migrator) checkUses() {
 				continue
 			}
 
-			// A project that sets the value itself, as a CI workflow sets
-			// taito_mode=ci, reads its own value.
 			if strings.Contains(use.Text, setting+"=") || strings.Contains(use.Text, setting+": ") {
-				sets = true
+				setters = append(setters, use)
 				continue
 			}
 
 			uses = append(uses, use)
 		}
 
-		if len(uses) == 0 || sets {
+		if len(uses) == 0 {
+			continue
+		}
+
+		// A project that sets the value itself, as a CI workflow sets
+		// taito_mode=ci, reads its own value where the setting runs; a
+		// reader that runs elsewhere, such as the prepare script of
+		// package.json, still needs a person to look at it.
+		if len(setters) > 0 {
+			var places []string
+
+			for _, setter := range setters {
+				places = append(places, fmt.Sprintf("%s:%d", setter.File, setter.Line))
+			}
+
+			m.checklist.add(ChecklistItem{
+				ID:    "state-set:" + setting,
+				Kind:  ItemDecide,
+				Title: "Check the reads of " + setting + ", which the project sets itself",
+				Uses:  uses,
+				Why: "the Go version does not set " + setting + " (it was " + commandState[setting] +
+					"); the project sets it in " + joinAnd(
+					places,
+				) + ", so these lines get the value " +
+					"only where that runs first",
+				Do: "Where a line runs without the setting, such as a script of package.json on " +
+					"a CI runner or a test configuration, change it so that it does not read " + setting +
+					". Then mark this as done.",
+				Guide: guideVariables,
+			})
+
 			continue
 		}
 
@@ -912,6 +966,8 @@ func (m *migrator) cleanDocument(
 	for setting, name := range m.needed {
 		if value, set := full[setting]; set {
 			variables[name] = value
+		} else if m.emptyVariables[setting] {
+			variables[name] = ""
 		}
 	}
 
@@ -924,6 +980,9 @@ func (m *migrator) cleanDocument(
 	if kubernetes := m.kubernetesSection(environment, full, plugins); kubernetes != nil {
 		document["kubernetes"] = kubernetes
 	}
+
+	m.proxyTargets(environment, document)
+	m.copiedSecrets(environment, full)
 
 	// The container commands of a remote environment need the section of
 	// the platform that runs its containers.
@@ -958,6 +1017,8 @@ func (m *migrator) cleanDocument(
 	if deployments := m.deploymentsSection(environment, full, plugins); len(deployments) > 0 {
 		document["deployments"] = deployments
 	}
+
+	m.renderedFiles(environment, document)
 
 	if tasks := m.tasksSection(environment, full); len(tasks) > 0 {
 		document["tasks"] = tasks

@@ -32,7 +32,7 @@ Every command also takes the [global options](/reference/cli/global-options/).
 
 Show the pods and jobs of the project.
 
-<CommandAlias command={"taito-go kubernetes status --env ENV"} aliases={["taito-go status[:TARGET][:ENV]"]} />
+<CommandAlias command={"taito-go kubernetes status --env ENV"} aliases={["taito-go status[:ENV]"]} />
 
 Status lists the cron jobs and pods that match `kubernetes.selector` in the namespace of the environment, with pod details and resource usage. Without `kubernetes.selector` it lists everything in the namespace. `--all` adds ingresses and jobs, and nodes when there is no `kubernetes.selector`. `--all-namespaces`, which requires `kubernetes.selector`, searches every namespace. It changes nothing.
 

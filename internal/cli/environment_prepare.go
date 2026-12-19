@@ -117,7 +117,7 @@ func (app *App) environmentPreparation(
 				continue
 			}
 
-			if _, err := app.providers().DatabaseConnection(
+			if _, err := app.checkingProviders().DatabaseConnection(
 				context.Background(),
 				config,
 				alias,
@@ -424,7 +424,7 @@ func (app *App) droppedDatabases(config project.Effective) ([]string, error) {
 			continue
 		}
 
-		if _, err := app.providers().DatabaseConnection(
+		if _, err := app.checkingProviders().DatabaseConnection(
 			context.Background(),
 			config,
 			alias,

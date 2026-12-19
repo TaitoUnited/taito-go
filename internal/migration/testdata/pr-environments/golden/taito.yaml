@@ -2,6 +2,7 @@ version: 1
 name: billing
 
 variables:
+  branch: dev
   container_registry: europe-north1-docker.pkg.dev/acme-dev/billing
   db_database_app_secret: billing-dev-db-app.password
   db_database_app_username: billing_dev_app
@@ -79,6 +80,7 @@ deployments:
           - scripts/terraform-${env.name}.yaml
         output: scripts/terraform-merged.json.tmp
       variables:
+        taito_branch: ${var.branch}
         taito_env: ${var.env}
         taito_provider_region: europe-north1
         taito_target_env: dev
@@ -136,6 +138,7 @@ environments:
   local:
     deployments: null # local does not use the base deployments; replace null with local settings to run it locally
     variables:
+      branch: ""
       db_database_app_secret: billing-local-db-app.password
       db_database_app_username: billing_local_app
       db_database_mgr_secret: billing-local-db-mgr.password
@@ -201,6 +204,7 @@ environments:
 
   prod:
     variables:
+      branch: master
       container_registry: europe-north1-docker.pkg.dev/acme-prod/billing
       db_database_app_secret: billing-prod-db-app.password
       db_database_app_username: billing_prod_app

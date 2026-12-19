@@ -31,6 +31,11 @@ type Providers struct {
 	// Trace receives what a provider does without running a command, such
 	// as reading a secret file, with --verbose. Nil prints nothing.
 	Trace io.Writer
+	// SecretFiles is where a command that runs writes the secrets that a
+	// tool reads as files, such as the TLS certificates of a database. Nil,
+	// as in a plan, reads no such secret and names files in
+	// SecretFilesPlaceholder.
+	SecretFiles *SecretFiles
 }
 
 func (providers Providers) lookupEnv(name string) (string, bool) {
@@ -39,6 +44,21 @@ func (providers Providers) lookupEnv(name string) (string, bool) {
 	}
 
 	return os.LookupEnv(name)
+}
+
+// kubernetesSecretScope returns the Kubernetes scope of the secret ref:
+// that of config, in the namespace of the secret when it sets one.
+func (providers Providers) kubernetesSecretScope(
+	config project.Effective,
+	ref *project.KubernetesSecret,
+) (kube.Scope, error) {
+	scope, err := providers.Kubernetes(config)
+
+	if err == nil && ref.Namespace != "" {
+		scope.Namespace = ref.Namespace
+	}
+
+	return scope, err
 }
 
 // Kubernetes returns the Kubernetes scope configured for config.
@@ -164,7 +184,7 @@ func (providers Providers) FindSecret(
 	config project.Effective,
 	alias string,
 ) ([]byte, bool, error) {
-	ref, err := secretRef(config, alias, "read it")
+	ref, err := secretRef(config, alias, readPurpose)
 
 	if err != nil {
 		return nil, false, err
@@ -175,7 +195,7 @@ func (providers Providers) FindSecret(
 	}
 
 	if kube := ref.Kubernetes; kube != nil {
-		scope, err := providers.Kubernetes(config)
+		scope, err := providers.kubernetesSecretScope(config, kube)
 
 		if err != nil {
 			return nil, false, err
@@ -226,7 +246,7 @@ func (providers Providers) SecretCommand(
 	alias string,
 	write bool,
 ) (process.Command, error) {
-	purpose := "read it"
+	purpose := readPurpose
 
 	if write {
 		purpose = "write it"
@@ -246,7 +266,7 @@ func (providers Providers) SecretCommand(
 	}
 
 	if kube := ref.Kubernetes; kube != nil {
-		scope, err := providers.Kubernetes(config)
+		scope, err := providers.kubernetesSecretScope(config, kube)
 
 		if err != nil {
 			return process.Command{}, err
@@ -347,7 +367,7 @@ func (providers Providers) WriteSecret(
 	}
 
 	if kube := ref.Kubernetes; kube != nil {
-		scope, err := providers.Kubernetes(config)
+		scope, err := providers.kubernetesSecretScope(config, kube)
 
 		if err != nil {
 			return err
@@ -453,39 +473,91 @@ func (providers Providers) DatabaseConnection(
 		}
 	}
 
-	path := func(path string) string {
-		if path == "" {
-			return ""
+	if db.MySQLTLS != nil {
+		files, err := providers.tlsFiles(ctx, config, alias, *db.MySQLTLS)
+
+		if err != nil {
+			return database.Connection{}, err
 		}
 
-		return filepath.Join(config.Directory, path)
-	}
-
-	if tls := db.MySQLTLS; tls != nil {
 		connection.MySQLTLS = &database.MySQLTLS{
-			CA:          path(tls.CA),
-			Certificate: path(tls.Certificate),
-			Key:         path(tls.Key),
+			CA:          files[0],
+			Certificate: files[1],
+			Key:         files[2],
 		}
 	}
 
 	if tls := db.PostgresTLS; tls != nil {
-		connection.Environment = []string{"PGSSLMODE=" + tls.Mode}
+		files, err := providers.tlsFiles(ctx, config, alias, tls.DatabaseTLS)
 
-		if tls.CA != "" {
-			connection.Environment = append(connection.Environment, "PGSSLROOTCERT="+path(tls.CA))
+		if err != nil {
+			return database.Connection{}, err
 		}
 
-		if tls.Certificate != "" {
+		connection.Environment = []string{"PGSSLMODE=" + tls.Mode}
+
+		if files[0] != "" {
+			connection.Environment = append(connection.Environment, "PGSSLROOTCERT="+files[0])
+		}
+
+		if files[1] != "" {
 			connection.Environment = append(
 				connection.Environment,
-				"PGSSLCERT="+path(tls.Certificate),
-				"PGSSLKEY="+path(tls.Key),
+				"PGSSLCERT="+files[1],
+				"PGSSLKEY="+files[2],
 			)
 		}
 	}
 
 	return connection, nil
+}
+
+// tlsFiles returns the paths of the CA, the certificate and the key of
+// tls, of the database with the given alias, in that order, or "" for one
+// that tls leaves out. A path setting is a file of the project. A secret
+// is read from its store and written to a file of SecretFiles, which the
+// command removes when it ends; without SecretFiles, as in a plan, it is
+// only checked, and its path is in SecretFilesPlaceholder.
+func (providers Providers) tlsFiles(
+	ctx context.Context,
+	config project.Effective,
+	alias string,
+	tls project.DatabaseTLS,
+) ([3]string, error) {
+	var paths [3]string
+
+	for index, file := range tls.Files() {
+		// The environment is part of the name: a command may reach the
+		// databases of two environments, as the cleanup of a worktree
+		// does.
+		name := fmt.Sprintf("%s-%s-%s.pem", config.Environment, alias, file.Setting)
+
+		switch {
+		case file.Path != "":
+			paths[index] = filepath.Join(config.Directory, file.Path)
+		case file.Secret != "" && providers.SecretFiles == nil:
+			if err := CheckSecret(config, file.Secret); err != nil {
+				return paths, err
+			}
+
+			paths[index] = filepath.Join(SecretFilesPlaceholder, name)
+		case file.Secret != "":
+			path, err := providers.SecretFiles.WriteOnce(name, func() ([]byte, error) {
+				return providers.ReadSecret(ctx, config, file.Secret)
+			})
+
+			if err != nil {
+				return paths, fmt.Errorf(
+					"write the TLS %s of database target %q from secret %q: %w",
+					file.Setting, alias, file.Secret, err,
+				)
+			}
+
+			paths[index] = path
+		}
+	}
+
+	return paths, nil
 }
 
 // mysqlOptionFile reports whether the MySQL client finds a password of its
@@ -931,6 +1003,14 @@ func (providers Providers) kubernetesProxy(
 
 	if err != nil {
 		return kube.Scope{}, kube.Target{}, "", err
+	}
+
+	// A proxy in another namespace is no workload of the project: the
+	// selector of the project does not select it.
+	if settings.Namespace != "" && settings.Namespace != scope.Namespace {
+		scope.Namespace = settings.Namespace
+		target = config.Kubernetes.Targets[settings.Target]
+		target.Selector = strings.TrimSpace(target.Selector)
 	}
 
 	workload := kube.Target{

@@ -19,6 +19,9 @@ import (
 type workflowOptions struct {
 	dryRun, yes bool
 	imageTag    string
+	// values and render are the values files of deploy --values and
+	// --render, which every Helm upgrade step reads.
+	values, render []string
 	// secrets deletes the secrets of the environment after a destroy, and
 	// databases drops its databases with create, with databaseUsers also
 	// their managed users.
@@ -305,6 +308,7 @@ func (app *App) runWorkflow(
 				ImageTag: options.imageTag,
 				Compose:  variables,
 				Approve:  options.yes,
+				Helm:     ops.HelmExtra{Values: options.values, Render: options.render},
 			},
 		)
 

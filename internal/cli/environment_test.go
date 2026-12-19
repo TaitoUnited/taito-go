@@ -9,7 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 const environmentFixture = `version: 1
@@ -356,5 +358,293 @@ func TestHelmForceConflictsAndTheConflictHint(t *testing.T) {
 		if err == nil || strings.Contains(stderr.String(), "forceConflicts: true") != test.hint {
 			t.Errorf("stderr %q after %q: %v", stderr.String(), test.stderr, err)
 		}
+	}
+}
+
+// deploy --values adds values files to every Helm upgrade step, after those
+// of the release, in the plan and in the run alike.
+func TestDeployValuesFiles(t *testing.T) {
+	directory := t.TempDir()
+	config := strings.Replace(
+		environmentFixture,
+		"install: true}",
+		"install: true, values: [charts/values.yaml]}",
+		1,
+	)
+
+	writeFile(t, filepath.Join(directory, "taito.yaml"), config)
+
+	for _, name := range []string{"charts/values.yaml", "extra.yaml", "more.yaml"} {
+		writeFile(t, filepath.Join(directory, name), "a: 1\n")
+	}
+
+	// order returns the values files of the helm upgrade in line, in order.
+	order := func(line string) []string {
+		var files []string
+
+		fields := strings.Fields(line)
+
+		for index, field := range fields {
+			if field == "--values" && index+1 < len(fields) {
+				files = append(files, strings.TrimPrefix(fields[index+1], directory+"/"))
+			}
+		}
+
+		return files
+	}
+
+	want := []string{"charts/values.yaml", "extra.yaml", "more.yaml"}
+	args := []string{
+		"deploy", "--env", "dev", "--values", "extra.yaml", "--values",
+		filepath.Join(directory, "more.yaml"), "provision",
+	}
+
+	out := invokeIn(t, directory, "", append(slices.Clone(args), "--plan")...)
+	helmLine := ""
+
+	for line := range strings.SplitSeq(out.stdout, "\n") {
+		if strings.Contains(line, " upgrade ") {
+			helmLine = line
+		}
+	}
+
+	if out.err != nil || len(out.runner.Calls) != 0 || !slices.Equal(order(helmLine), want) {
+		t.Errorf("plan: %v, %q\n%s", out.err, order(helmLine), out.stdout)
+	}
+
+	out = invokeIn(t, directory, "", append(slices.Clone(args), "--yes")...)
+	helmLine = ""
+
+	for _, line := range out.runner.Lines() {
+		if strings.Contains(line, " upgrade ") {
+			helmLine = line
+		}
+	}
+
+	if out.err != nil || !slices.Equal(order(helmLine), want) {
+		t.Errorf("run: %v, %q\n%s", out.err, order(helmLine), out.runner.Text())
+	}
+
+	// The alias takes the option, before or after the tag.
+	for _, alias := range [][]string{
+		{"deploy:provision:dev", "--values", "extra.yaml", "1.2.3", "--plan"},
+		{"deploy:provision:dev", "1.2.3", "--values", "extra.yaml", "--plan"},
+	} {
+		out = invokeIn(t, directory, "", alias...)
+
+		if out.err != nil || !strings.Contains(out.stdout, directory+"/extra.yaml demo") ||
+			!strings.Contains(out.stderr, "--image-tag 1.2.3") {
+			t.Errorf("%q: %v\n%s%s", alias, out.err, out.stderr, out.stdout)
+		}
+	}
+
+	// A missing file is a usage error before anything runs.
+	out = invokeIn(
+		t,
+		directory,
+		"",
+		"deploy",
+		"--env",
+		"dev",
+		"--values",
+		"nope.yaml",
+		"--yes",
+		"provision",
+	)
+
+	if !isUsageError(out.err) || !strings.Contains(out.err.Error(), "nope.yaml") ||
+		len(out.runner.Calls) != 0 {
+		t.Errorf("missing file: %v, %s", out.err, out.runner.Text())
+	}
+
+	// A workflow without a Helm upgrade step has nowhere to put them.
+	out = invokeIn(
+		t,
+		directory,
+		"",
+		"deploy",
+		"--env",
+		"dev",
+		"--values",
+		"extra.yaml",
+		"--yes",
+		"inspect",
+	)
+
+	if out.err == nil || !strings.Contains(out.err.Error(), "no Helm upgrade step") ||
+		len(out.runner.Calls) != 0 {
+		t.Errorf("no helm step: %v, %s", out.err, out.runner.Text())
+	}
+}
+
+// deploy --render renders files with the variables after the render.files
+// of a release, into its one rendered file, which Helm reads after values
+// and before the files of --values.
+func TestDeployRenderFiles(t *testing.T) {
+	directory := t.TempDir()
+	config := strings.Replace(
+		environmentFixture,
+		"install: true}",
+		"install: true, values: [charts/values.yaml], render: {files: [scripts/helm.yaml]}}",
+		1,
+	)
+	config = strings.Replace(
+		config,
+		"version: 1\n",
+		"version: 1\nvariables: {REPLICAS: \"2\"}\n",
+		1,
+	)
+
+	writeFile(t, filepath.Join(directory, "taito.yaml"), config)
+
+	for name, content := range map[string]string{
+		"charts/values.yaml":    "a: 1\n",
+		"scripts/helm.yaml":     "replicas: ${REPLICAS}\nflag: off\n",
+		"scripts/helm-big.yaml": "replicas: 5\nenv: ${TAITO_ENV}\n",
+		"scripts/helm-bad.yaml": "x: ${NOPE}\n",
+		"extra.yaml":            "b: 2\n",
+	} {
+		writeFile(t, filepath.Join(directory, name), content)
+	}
+
+	rendered := filepath.Join(project.RenderedDirectory, "helm-app-dev.yaml")
+	want := []string{"charts/values.yaml", rendered, "extra.yaml"}
+
+	files := func(line string) []string {
+		var list []string
+
+		fields := strings.Fields(line)
+
+		for index, field := range fields {
+			if field == "--values" && index+1 < len(fields) {
+				list = append(list, strings.TrimPrefix(fields[index+1], directory+"/"))
+			}
+		}
+
+		return list
+	}
+
+	args := []string{
+		"deploy", "--env", "dev", "--values", "extra.yaml", "--render", "scripts/helm-big.yaml",
+		"provision",
+	}
+	out := invokeIn(t, directory, "", append(slices.Clone(args), "--plan")...)
+
+	if out.err != nil || !slices.Equal(files(out.stdout), want) {
+		t.Errorf("plan: %v, %q\n%s", out.err, files(out.stdout), out.stdout)
+	}
+
+	out = invokeIn(t, directory, "", append(slices.Clone(args), "--yes")...)
+
+	var upgrade *process.Command
+
+	for index, call := range out.runner.Calls {
+		if slices.Contains(call.Arguments, "upgrade") {
+			upgrade = &out.runner.Calls[index]
+		}
+	}
+
+	if out.err != nil || upgrade == nil || len(upgrade.Files) != 1 ||
+		!slices.Equal(files(strings.Join(upgrade.Arguments, " ")), want) {
+		t.Fatalf("run: %v\n%s", out.err, out.runner.Text())
+	}
+
+	if data := string(upgrade.Files[0].Data); data != "env: dev\nflag: \"off\"\nreplicas: 5\n" &&
+		data != "env: dev\nflag: off\nreplicas: 5\n" {
+		t.Errorf("rendered:\n%s", data)
+	}
+
+	// An unknown name is an error, before anything runs.
+	out = invokeIn(
+		t, directory, "", "deploy", "--env", "dev", "--render", "scripts/helm-bad.yaml", "--yes",
+		"provision",
+	)
+
+	if out.err == nil || !strings.Contains(out.err.Error(), "NOPE") || len(out.runner.Calls) != 0 {
+		t.Errorf("unknown name: %v, %s", out.err, out.runner.Text())
+	}
+
+	// A missing file is a usage error.
+	out = invokeIn(
+		t,
+		directory,
+		"",
+		"deploy",
+		"--env",
+		"dev",
+		"--render",
+		"nope.yaml",
+		"--yes",
+		"provision",
+	)
+
+	if !isUsageError(out.err) || !strings.Contains(out.err.Error(), "--render nope.yaml") {
+		t.Errorf("missing file: %v", out.err)
+	}
+
+	// The alias takes the option before or after the tag.
+	for _, alias := range [][]string{
+		{"deploy:provision:dev", "--render", "scripts/helm-big.yaml", "1.2.3", "--plan"},
+		{"deploy:provision:dev", "1.2.3", "--render", "scripts/helm-big.yaml", "--plan"},
+	} {
+		out = invokeIn(t, directory, "", alias...)
+
+		if out.err != nil || !strings.Contains(out.stderr, "--image-tag 1.2.3") ||
+			!strings.Contains(out.stdout, rendered) {
+			t.Errorf("%q: %v\n%s%s", alias, out.err, out.stderr, out.stdout)
+		}
+	}
+}
+
+// A release without render gets a rendered file of the --render files.
+func TestDeployRenderWithoutRenderSection(t *testing.T) {
+	directory := t.TempDir()
+
+	writeFile(t, filepath.Join(directory, "taito.yaml"), environmentFixture)
+	writeFile(t, filepath.Join(directory, "big.yaml"), "env: ${TAITO_ENV}\n")
+
+	out := invokeIn(
+		t,
+		directory,
+		"",
+		"deploy",
+		"--env",
+		"dev",
+		"--render",
+		"big.yaml",
+		"--yes",
+		"provision",
+	)
+
+	var upgrade *process.Command
+
+	for index, call := range out.runner.Calls {
+		if slices.Contains(call.Arguments, "upgrade") {
+			upgrade = &out.runner.Calls[index]
+		}
+	}
+
+	if out.err != nil || upgrade == nil || len(upgrade.Files) != 1 ||
+		string(upgrade.Files[0].Data) != "env: dev\n" ||
+		!strings.Contains(strings.Join(upgrade.Arguments, " "), "helm-app-dev.yaml demo") {
+		t.Errorf("run: %v\n%s", out.err, out.runner.Text())
+	}
+
+	// A workflow without a Helm upgrade step refuses it.
+	out = invokeIn(
+		t,
+		directory,
+		"",
+		"deploy",
+		"--env",
+		"dev",
+		"--render",
+		"big.yaml",
+		"--yes",
+		"inspect",
+	)
+
+	if out.err == nil || !strings.Contains(out.err.Error(), "no Helm upgrade step") {
+		t.Errorf("no helm step: %v", out.err)
 	}
 }

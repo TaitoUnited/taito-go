@@ -373,3 +373,37 @@ func TestJSONErrorsOfTasksAndValidate(t *testing.T) {
 		t.Errorf("agents = %+v, %v", report.Agents, err)
 	}
 }
+
+// stop:ENV of a remote environment is environment down, so the policy
+// treats it as the teardown that it is.
+func TestAgentEffectOfStopIsThatOfDown(t *testing.T) {
+	directory := agentProject(t)
+
+	for _, env := range []string{"dev", "stag", "prod"} {
+		decisions := map[string]string{}
+
+		for _, line := range []string{
+			"taito-go environment down --env " + env,
+			"taito-go down:" + env,
+			"taito-go stop:" + env,
+		} {
+			out := invokeIn(t, directory, "", "agent", "check", "--output", "json", line)
+
+			var check agentCheck
+
+			if err := json.Unmarshal([]byte(out.stdout), &check); err != nil {
+				t.Fatalf("%s: %v, %v", line, err, out.err)
+			}
+
+			decisions[line] = check.Decision
+		}
+
+		want := decisions["taito-go environment down --env "+env]
+
+		for line, decision := range decisions {
+			if decision != want {
+				t.Errorf("%s: %s, want %s", line, decision, want)
+			}
+		}
+	}
+}

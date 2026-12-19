@@ -220,6 +220,16 @@ func (compare comparison) compose(config project.Effective, bash map[string]stri
 					continue
 				}
 
+				// Compose reads an unset variable and an empty one alike in
+				// ${NAME}, $NAME and the forms with a colon, such as
+				// ${NAME:-default}; ${NAME-default} tells them apart.
+				if operator := groupText(line, match, 2); !bashSet && set && value == "" &&
+					(operator == "" || strings.HasPrefix(operator, ":")) {
+					compare.result.Compared++
+
+					continue
+				}
+
 				compare.value("compose:"+file, name, bashValue, bashSet, value, set)
 			}
 		}

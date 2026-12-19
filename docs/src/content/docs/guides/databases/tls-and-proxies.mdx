@@ -137,6 +137,32 @@ A proxy has exactly one of `cloudSQL`, `kubernetes`, `ssh` and `local`.
     Taito picks the pod when the proxy starts, so `--plan` prints the pod
     lookup and names the pod `POD` in the `kubectl port-forward` command.
 
+    When the proxy pod runs in a namespace of its own, such as one that
+    several projects share, name it with `proxy.kubernetes.namespace`. Taito
+    then looks for the pod in that namespace by the selector of the target
+    alone, without `kubernetes.selector`:
+
+    ```yaml title="taito.yaml"
+    kubernetes:
+      context: example-cluster
+      namespace: example-dev
+      targets:
+        db-proxy:
+          selector: app=db-proxy
+
+    databases:
+      app:
+        dialect: postgres
+        host: 127.0.0.1
+        port: 5001
+        name: example
+        proxy:
+          kubernetes:
+            target: db-proxy
+            port: 5432
+            namespace: db-proxy
+    ```
+
   </TabItem>
   <TabItem label="SSH tunnel">
     **Experimental.** The SSH tunnel is tested against an OpenSSH server in a
@@ -270,8 +296,11 @@ too.
 ## Connect over TLS
 
 `postgresTLS` and `mysqlTLS` configure the clients of the Go commands: `psql`,
-`pg_dump`, `pg_restore`, `mysql`, `mysqldump` and `sqitch`. Certificate paths
-are relative to the project root, and `certificate` and `key` go together.
+`pg_dump`, `pg_restore`, `mysql`, `mysqldump` and `sqitch`, and a migrate task
+gets the same `PGSSL*` variables. Certificate paths are relative to the
+project root, and `certificate` and `key` go together. To keep a certificate
+or key out of the repository, store it as a secret; see
+[Take the certificates from secrets](#take-the-certificates-from-secrets).
 
 <Tabs>
   <TabItem label="PostgreSQL">
@@ -295,7 +324,7 @@ are relative to the project root, and `certificate` and `key` go together.
 
   </TabItem>
   <TabItem label="MySQL">
-    `ca` is required. Taito passes `--ssl-ca`, and `--ssl-cert` and
+    `ca` or `caSecret` is required. Taito passes `--ssl-ca`, and `--ssl-cert` and
     `--ssl-key` when a client certificate is set.
 
     ```yaml title="taito.yaml"
@@ -317,10 +346,57 @@ are relative to the project root, and `certificate` and `key` go together.
 The Cloud SQL Auth Proxy encrypts the connection to the instance itself, so a
 database behind it usually needs no client TLS settings.
 
+### Take the certificates from secrets
+
+`caSecret`, `certificateSecret` and `keySecret` name entries of `secrets` in
+place of `ca`, `certificate` and `key`. Set each file as a path or as a
+secret, not both. The secrets can be in any store, such as a Kubernetes
+secret that a namespace of shared database settings holds:
+
+```yaml title="taito.yaml"
+secrets:
+  db-ca:
+    kubernetes: { name: common-db-ssl, key: ca, namespace: common }
+  db-cert:
+    kubernetes: { name: common-db-ssl, key: cert, namespace: common }
+  db-key:
+    kubernetes: { name: common-db-ssl, key: key, namespace: common }
+
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5001
+    name: example
+    postgresTLS:
+      mode: require
+      caSecret: db-ca
+      certificateSecret: db-cert
+      keySecret: db-key
+```
+
+When a database command connects, Taito reads the secrets from their stores
+and writes each to a file that only you can read, in a new temporary
+directory that only you can open. It points the client at the files, as it
+does for paths, and removes the directory when the command ends, also when
+the command fails or you press Ctrl-C. PostgreSQL refuses a key file that
+others can read, so these modes matter. In
+[container mode](/concepts/containers-and-tools/), the tools container gets
+the files at the same paths.
+
+`--plan` reads no secret and writes no file: it names the files in a
+directory called `TEMPORARY_DIRECTORY`, and hides the value of `PGSSLKEY`, as
+it hides every variable with `KEY` in its name. Taito never prints the
+content of the files. An AI agent under `agents.secrets: deny` can still run
+the database commands: Taito reads these secrets for the client, and prints
+none of them.
+
 <Aside>
-  `taito-go config migrate` does not convert the `db_NAME_ssl_*` settings of the
-  Bash version. Write `postgresTLS` or `mysqlTLS` for a database that needs
-  client TLS settings.
+  `taito-go config migrate` converts the TLS settings of the Bash version:
+  `postgresTLS` with `mode: require` outside `local`, and `caSecret`,
+  `certificateSecret` and `keySecret` for the secrets `INSTANCE-db-ssl.ca`,
+  `.cert` and `.key` that the project listed. See
+  [Databases](/legacy/migrate/#databases) in the migration guide.
 </Aside>
 
 ## Troubleshooting

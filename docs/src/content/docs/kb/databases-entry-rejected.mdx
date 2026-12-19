@@ -62,8 +62,13 @@ example `local: null`.
 ## TLS
 
 - **`databases entry "app" needs valid PostgreSQL TLS paths`**
-  A path is not relative to the project root, or only one of `certificate` and
-  `key` is set.
+  A path is not relative to the project root, or a certificate is set without
+  a key, or a key without a certificate, as a path or as a secret.
+- **`databases entry "app" sets both postgresTLS.ca and postgresTLS.caSecret; keep one`**
+  Take each file from a path or from a secret, not both.
+- **`databases entry "app" names secret "…" in postgresTLS.caSecret, which secrets does not configure`**
+  Add the secret under `secrets`, also in the environment that the command
+  runs in, or fix the name.
 - **`databases entry "app" has an invalid PostgreSQL TLS mode`**
   Use one of `disable`, `allow`, `prefer`, `require`, `verify-ca` and
   `verify-full`.

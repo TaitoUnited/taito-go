@@ -8,6 +8,9 @@ variables:
   db_database_app_username: orders_dev_app
   db_database_mgr_secret: orders-dev-db-mgr.password
   db_database_real_host: 10.0.0.3
+  db_database_ssl_ca_secret: ""
+  db_database_ssl_cert_secret: ""
+  db_database_ssl_key_secret: ""
   default_password: secret1234
   dockerfile: Dockerfile
   domain: orders-dev.example.com
@@ -158,22 +161,52 @@ environments:
       db_database_app_secret: orders-prod-db-app.password
       db_database_app_username: orders_prod_app
       db_database_mgr_secret: orders-prod-db-mgr.password
+      db_database_ssl_ca_secret: common-postgres-db-ssl.ca
+      db_database_ssl_cert_secret: common-postgres-db-ssl.cert
+      db_database_ssl_key_secret: common-postgres-db-ssl.key
       domain: orders.example.com
       kubernetes_replicas: "2"
     databases:
       database:
         name: orders_prod
+        postgresTLS:
+          caSecret: common-postgres-db-ssl.ca
+          certificateSecret: common-postgres-db-ssl.cert
+          keySecret: common-postgres-db-ssl.key
+          mode: require
         proxy:
-          cloudSQL:
-            project: acme-prod
+          cloudSQL: null # turns off the Cloud SQL proxy of the base configuration
+          kubernetes:
+            namespace: db-proxy
+            port: 5432
+            target: proxy-database
         roles:
           app:
             user: orders_prod_app
           manager:
             user: orders_prod
+    secrets:
+      common-postgres-db-ssl.ca:
+        kubernetes:
+          key: ca
+          name: common-postgres-db-ssl
+          namespace: common
+      common-postgres-db-ssl.cert:
+        kubernetes:
+          key: cert
+          name: common-postgres-db-ssl
+          namespace: common
+      common-postgres-db-ssl.key:
+        kubernetes:
+          key: key
+          name: common-postgres-db-ssl
+          namespace: common
     kubernetes:
       context: gke_acme-prod_europe-west1_common-kube
       namespace: orders-prod
+      targets:
+        proxy-database:
+          selector: app=common-postgres
     links:
       app:
         url: https://orders.example.com

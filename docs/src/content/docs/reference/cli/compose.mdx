@@ -189,9 +189,7 @@ taito-go compose status server
 
 Rebuild the image of a service and replace its container.
 
-```sh
-taito-go compose recreate SERVICE
-```
+<CommandAlias command={"taito-go compose recreate [--env ENV] SERVICE"} aliases={["taito-go clean:TARGET[:ENV]"]} />
 
 Recreate stops and removes the container of one service, rebuilds its image, and starts a new container. Use it after changing the Dockerfile or the dependencies of a service. On a server it replaces the container from the image that the server has, and builds the image there only with `--build`; it asks for confirmation unless `--yes` is given.
 

@@ -147,8 +147,14 @@ func renderedFile(
 	values := config.ProjectValues(imageTag)
 	sources := make([]string, len(files))
 
+	// The files of the configuration are relative to the project, and
+	// those of a command line, such as deploy --render, absolute.
 	for index, file := range files {
-		sources[index] = filepath.Join(config.Directory, file)
+		sources[index] = file
+
+		if !filepath.IsAbs(file) {
+			sources[index] = filepath.Join(config.Directory, file)
+		}
 	}
 
 	needsTag := false

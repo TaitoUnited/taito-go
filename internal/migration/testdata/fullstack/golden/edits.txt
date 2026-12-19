@@ -82,5 +82,11 @@ scripts/helm.yaml:6
 scripts/helm.yaml:11
   - DATABASE_NAME: ${db_database_name}
   + DATABASE_NAME: ${TAITO_DATABASE_DATABASE_NAME}
+scripts/helm.yaml:16
+  - APP_URL: https://$taito_domain/
+  + APP_URL: https://${domain}/
 .gitignore:4
   + /.taito/tmp/
+scripts/helm.yaml:17
+  - PRICE_LABEL: $$5
+  + PRICE_LABEL: $5

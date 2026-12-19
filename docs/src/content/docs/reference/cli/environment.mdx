@@ -74,7 +74,7 @@ taito-go environment apply --env dev --skip-secrets --skip-databases
 
 Remove what is deployed of an environment.
 
-<CommandAlias command={"taito-go environment down --env ENV"} aliases={["taito-go down[:ENV]"]} />
+<CommandAlias command={"taito-go environment down --env ENV"} aliases={["taito-go stop[:ENV]","taito-go down[:ENV]"]} />
 
 Down runs the workflow that `deployments.lifecycle.down` names: steps that remove what a deployment put in the environment, such as `helm` uninstall for a release, `terraform destroy` for the module of a Cloud Run service, compose down on a server, or a task. The environment itself stays, with its infrastructure, secrets and databases, so that `taito-go deploy` brings it up again; to remove it all, use `taito-go environment destroy`.
 

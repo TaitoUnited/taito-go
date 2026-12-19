@@ -134,6 +134,62 @@ func TestDatabaseValidation(t *testing.T) {
 	}
 }
 
+// TestDatabaseTLSValidation takes each TLS file from a path or a secret
+// of secrets, never both.
+func TestDatabaseTLSValidation(t *testing.T) {
+	const secrets = "secrets: {ca: {file: {path: s/ca}}, cert: {file: {path: s/cert}}, key: {file: {path: s/key}}}\n"
+
+	postgres := func(tls string) string {
+		return "version: 1\n" + secrets +
+			"databases: {main: {dialect: postgres, host: h, name: n, postgresTLS: {mode: verify-ca, " + tls + "}}}\n"
+	}
+	mysql := func(tls string) string {
+		return "version: 1\n" + secrets +
+			"databases: {main: {dialect: mysql, host: h, name: n, mysqlTLS: {" + tls + "}}}\n"
+	}
+
+	for config, want := range map[string]string{
+		postgres("caSecret: ca, certificateSecret: cert, keySecret: key"):   "",
+		postgres("ca: ca.pem, certificateSecret: cert, key: key.pem"):       "",
+		postgres("ca: ca.pem, caSecret: ca"):                                "sets both postgresTLS.ca and postgresTLS.caSecret",
+		postgres("certificate: c.pem, certificateSecret: cert, key: k.pem"): "sets both postgresTLS.certificate and postgresTLS.certificateSecret",
+		postgres("certificateSecret: cert, key: k.pem, keySecret: key"):     "sets both postgresTLS.key and postgresTLS.keySecret",
+		postgres("caSecret: missing"):                                       `names secret "missing" in postgresTLS.caSecret, which secrets does not configure`,
+		postgres("certificateSecret: cert"):                                 "needs valid PostgreSQL TLS paths",
+		postgres("keySecret: key"):                                          "needs valid PostgreSQL TLS paths",
+		mysql("caSecret: ca"):                                               "",
+		mysql("caSecret: ca, certificateSecret: cert, keySecret: key"):      "",
+		mysql("certificateSecret: cert, keySecret: key"):                    "needs a relative CA path or a caSecret",
+		mysql("caSecret: ca, keySecret: nope, certificate: c.pem"):          `names secret "nope" in mysqlTLS.keySecret`,
+	} {
+		err := check(config)
+
+		if (want == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: error %v, want %q", config, err, want)
+		}
+	}
+}
+
+// TestKubernetesNamespaceValidation checks the namespace of a Kubernetes
+// secret and of a Kubernetes database proxy.
+func TestKubernetesNamespaceValidation(t *testing.T) {
+	const kubernetes = "version: 1\nkubernetes: {context: c, namespace: ns, targets: {proxy: {selector: app=proxy}}}\n"
+
+	for config, want := range map[string]string{
+		kubernetes + "secrets: {s: {kubernetes: {name: n, key: k, namespace: db-proxy}}}\n":                                                                   "",
+		kubernetes + "secrets: {s: {kubernetes: {name: n, key: k, namespace: Db_Proxy}}}\n":                                                                   "namespace",
+		kubernetes + "secretDefaults: {store: kubernetes, kubernetes: {name: n, key: '${secret.name}', namespace: db-proxy}}\nsecrets: {s: {}}\n":             "",
+		kubernetes + "databases: {d: {dialect: postgres, host: 127.0.0.1, name: n, proxy: {kubernetes: {target: proxy, port: 5432, namespace: db-proxy}}}}\n": "",
+		kubernetes + "databases: {d: {dialect: postgres, host: 127.0.0.1, name: n, proxy: {kubernetes: {target: proxy, port: 5432, namespace: -x}}}}\n":       "namespace",
+	} {
+		err := check(config)
+
+		if (want == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: error %v, want %q", config, err, want)
+		}
+	}
+}
+
 // TestLinkURLsLeaveOutStars leaves the links that link_urls cannot hold
 // out of it; taito.yaml without a legacy section may have them.
 func TestLinkURLsLeaveOutStars(t *testing.T) {

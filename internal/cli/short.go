@@ -175,7 +175,8 @@ func (request *shortRequest) expand(rest []string) ([]string, error) {
 		form, found := shortform.Find(parsed.Key())
 		group, _, _ := request.root.Find(parsed.Words)
 
-		if found && (len(parsed.Address) > 0 || group == request.root) {
+		// A form that needs a target is no form without an address.
+		if found && (len(parsed.Address) > 0 || group == request.root && !form.NeedsTarget) {
 			words, err := request.resolve(
 				parsed.Address,
 				kindLabel(form.Target),
@@ -475,6 +476,10 @@ func (request *shortRequest) form(form shortform.Form, read reading) ([]string, 
 		return nil, request.usage("%s takes no target; use %s", form.Name, form.Synopsis())
 	}
 
+	if read.target == "" && form.NeedsTarget {
+		return nil, request.usage("%s needs a target; use %s", form.Name, form.Synopsis())
+	}
+
 	run, cmd, err := pickRun(request.root, form, config, env, read.target)
 
 	if err != nil {
@@ -508,10 +513,7 @@ func (request *shortRequest) form(form shortform.Form, read reading) ([]string, 
 	// The first arguments that are not options become the options of the
 	// command that take them, unless the option is among the arguments.
 	for _, name := range run.ArgumentOptions {
-		index := slices.IndexFunc(
-			args,
-			func(argument string) bool { return !strings.HasPrefix(argument, "-") },
-		)
+		index := firstArgument(cmd, args)
 
 		if index < 0 || slices.ContainsFunc(args, func(argument string) bool {
 			return argument == "--" || argument == name || strings.HasPrefix(argument, name+"=")
@@ -551,6 +553,44 @@ func leadingSwitches(cmd *cobra.Command, args []string) (switches, rest []string
 	}
 
 	return args, nil
+}
+
+// firstArgument returns the index of the first of args that is neither an
+// option nor the value of an option of cmd, such as the TAG of deploy:dev
+// --values a.yaml TAG, or -1 when there is none before --.
+func firstArgument(cmd *cobra.Command, args []string) int {
+	for index := 0; index < len(args); index++ {
+		argument := args[index]
+
+		switch {
+		case argument == "--":
+			return -1
+		case !strings.HasPrefix(argument, "-") || argument == "-":
+			return index
+		case strings.Contains(argument, "=") || cmd == nil:
+			continue
+		}
+
+		// An option with a value, written apart from it, is followed by
+		// the value: --values a.yaml, or -e dev.
+		var flag *pflag.Flag
+
+		if name, long := strings.CutPrefix(argument, "--"); long {
+			flag = cmd.Flag(name)
+		} else if len(argument) == 2 {
+			flag = cmd.Flags().ShorthandLookup(argument[1:])
+
+			if flag == nil {
+				flag = cmd.InheritedFlags().ShorthandLookup(argument[1:])
+			}
+		}
+
+		if flag != nil && flag.NoOptDefVal == "" {
+			index++
+		}
+	}
+
+	return -1
 }
 
 // The use of a target by a command: its first argument.
@@ -1123,7 +1163,7 @@ func markShortForms(root *cobra.Command) {
 				continue
 			}
 
-			line := rootName + " " + form.Synopsis()
+			line := rootName + " " + form.SynopsisOf(targetUse(cmd) != targetNone)
 
 			if lines := strings.Split(
 				cmd.Annotations[annotationShort],
@@ -1350,7 +1390,7 @@ func shortSuggestions(root *cobra.Command, file project.File, base project.Effec
 
 				switch takes := targetUse(cmd); {
 				case form.Target == "":
-				case form.TrailingAddress && target == "":
+				case (form.TrailingAddress || form.NeedsTarget) && target == "":
 					continue
 				case form.TrailingAddress:
 					add(address(form.Name+" "+target, env.name), run.Command)
@@ -1382,7 +1422,8 @@ func shortSuggestions(root *cobra.Command, file project.File, base project.Effec
 
 	for _, env := range environments {
 		for _, task := range taskTargets(env.config) {
-			if _, form := shortform.Find(task); form || isNative(root, []string{task}) ||
+			if form, found := shortform.Find(task); found && !form.NeedsTarget ||
+				isNative(root, []string{task}) ||
 				strings.Contains(task, ":") {
 				continue
 			}
@@ -1408,9 +1449,11 @@ func shortFormWarnings(root *cobra.Command, file project.File) []string {
 	for _, task := range taskTargets(base) {
 		form, found := shortform.Find(task)
 
-		if !found || !slices.ContainsFunc(form.Runs, func(run shortform.Run) bool {
-			return findCommand(root, run.Words()) != nil
-		}) {
+		// A form that needs a target leaves the bare name to the task.
+		if !found || form.NeedsTarget ||
+			!slices.ContainsFunc(form.Runs, func(run shortform.Run) bool {
+				return findCommand(root, run.Words()) != nil
+			}) {
 			continue
 		}
 

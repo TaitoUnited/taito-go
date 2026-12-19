@@ -1016,3 +1016,45 @@ func TestContainerMountsTheFilesOfKubectlCopy(t *testing.T) {
 		}
 	}
 }
+
+// The TLS files of a database client, which the database commands write
+// to a temporary directory outside the project, are mounted at their own
+// paths, so that the variables that name them hold in the container.
+func TestContainerMountsTheTLSFilesOfADatabaseClient(t *testing.T) {
+	container, _, project := testContainer(t, nil)
+	directory := t.TempDir()
+
+	var files []string
+
+	for _, name := range []string{"ca.pem", "certificate.pem", "key.pem"} {
+		path := filepath.Join(directory, name)
+
+		if err := os.WriteFile(path, []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		files = append(files, path)
+	}
+
+	command := New(project, "psql", "-h", "127.0.0.1")
+	command.Environment = []string{
+		"PGSSLMODE=verify-ca",
+		"PGSSLROOTCERT=" + files[0],
+		"PGSSLCERT=" + files[1],
+		"PGSSLKEY=" + files[2],
+	}
+
+	wrapped, err := container.Wrap(command, false, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := volumes(wrapped)
+
+	for _, path := range files {
+		if !slices.Contains(got, path+":"+path) {
+			t.Errorf("%s is not mounted: %q", path, got)
+		}
+	}
+}

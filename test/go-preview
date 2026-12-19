@@ -102,7 +102,7 @@ cp -R "${repo}/internal/project/testdata/bash-project" "${sandbox}/bash-migratio
   # taito.yaml has no legacy section: the settings that project files read
   # are variables, and the files read them by their new names.
   "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --allow-dirty 2> "${sandbox}/migrate-report"
-  grep -Fxq 'Settings      15 kinds mapped to sections, 27 left out, 3 notes to review' "${sandbox}/migrate-report"
+  grep -Fxq 'Settings      16 kinds mapped to sections, 25 left out, 4 notes to review' "${sandbox}/migrate-report"
   grep -Eq '^environments\.pr-\* +from pr-8642, checked against pr-73$' "${sandbox}/migrate-report"
   grep -q '^legacy:' taito.yaml && exit 1
   grep -Fxq '  default_password: secret1234' taito.yaml

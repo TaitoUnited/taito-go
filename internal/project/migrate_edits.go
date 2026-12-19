@@ -36,8 +36,11 @@ func (kind fileKind) renamesReferences() bool {
 	return kind == kindCompose || kind == kindValues || kind == kindShell || kind == kindPackage
 }
 
-// shellToken is a word of a shell command, quotes included.
-var shellToken = regexp.MustCompile(`^(?:\\"[^"]*\\"|"[^"]*"|'[^']*'|[^\s;&|()"'\\])+`)
+// shellToken is a word of a shell command, quotes and the expressions of
+// GitHub Actions, such as ${{ github.event.number }}, included.
+var shellToken = regexp.MustCompile(
+	`^(?:\\"[^"]*\\"|"[^"]*"|'[^']*'|\$\{\{[^}]*\}\}|[^\s;&|()"'\\])+`,
+)
 
 // unquote returns a token without the quotes around it.
 func unquote(text string) string {
@@ -92,13 +95,17 @@ var changedCommands = map[string]string{
 	"ci":          "the CI workflow decides what runs; call the commands of the steps directly",
 	"artifact":    "build and push images with '" + cliname.Command + " image bake --image-tag TAG --push'",
 	"build":       "build images with '" + cliname.Command + " image bake'",
-	"test-env":    "run the test task of the target, such as '" + cliname.Command + " test:server:dev'",
-	"hours":       "the Go version has no hour reporting",
-	"issue":       "the Go version has no issue commands",
-	"feat":        "the Go version has no Git branch commands",
-	"workspace":   "the Go version has no workspace commands",
-	"docs":        "write a task named docs",
-	"dash":        "the Go version has no dashboard command",
+	"build-release": "the build release of the Bash version ran the semantic-release plugin: the npm " +
+		"script release-post:ENV, with a token of the version control exported. The Go version has no " +
+		"command for it: run semantic-release, or the script, as a step of the workflow, with the " +
+		"token that the step needs, as " + guideVersioning + " shows",
+	"test-env":  "run the test task of the target, such as '" + cliname.Command + " test:server:dev'",
+	"hours":     "the Go version has no hour reporting",
+	"issue":     "the Go version has no issue commands",
+	"feat":      "the Go version has no Git branch commands",
+	"workspace": "the Go version has no workspace commands",
+	"docs":      "write a task named docs",
+	"dash":      "the Go version has no dashboard command",
 }
 
 // call is a taito command of the Bash version on a line.
@@ -113,6 +120,9 @@ type call struct {
 	// that the command runs, if it runs one.
 	words []string
 	task  string
+	// address is the address of the last command word, such as
+	// server:dev, when the command is rewritten with it.
+	address string
 }
 
 // calls finds the taito commands of the Bash version on a line and what
@@ -130,7 +140,13 @@ func (m *migrator) calls(line string) []call {
 
 // call reads the taito command that starts at index of line.
 func (m *migrator) call(line string, index int) call {
-	position := index + len("taito")
+	return m.callOf(line, index, len("taito"))
+}
+
+// callOf reads the command whose name of length characters starts at
+// index of line: taito, or taito-go after the migration.
+func (m *migrator) callOf(line string, index, length int) call {
+	position := index + length
 
 	var tokens []string
 
@@ -150,7 +166,7 @@ func (m *migrator) call(line string, index int) call {
 		ends = append(ends, position)
 	}
 
-	result := call{start: index, end: index + len("taito")}
+	result := call{start: index, end: index + length}
 	kept := []string{cliname.Command}
 	next := 0
 
@@ -224,6 +240,10 @@ func (m *migrator) call(line string, index int) call {
 		}
 
 		result.words, result.task = words[:count], task
+
+		if count == len(words) {
+			result.address = address
+		}
 
 		if problem != "" {
 			result.problem = problem
@@ -312,6 +332,12 @@ func (m *migrator) bashCommand(
 			"', so the task runs as '" + cliname.Command + " task run " + name + "'", true
 	case m.tasks[name]:
 		return words, name, "", true
+	}
+
+	// clean:TARGET recreated the container of the target, which an alias
+	// of the Go version does, unlike the clean of the whole project.
+	if key == "clean" && target != "" && short {
+		return words, "", "", true
 	}
 
 	if advice, changed := changedCommands[key]; changed {
@@ -463,6 +489,10 @@ func (m *migrator) planEdits() []FileEdit {
 				changed = m.renameReferences(file, index+1, changed, assigned)
 			}
 
+			if scanned.kind.runsCommands() && !scanned.comment[index] {
+				m.checkConfirmations(file, index+1, changed)
+			}
+
 			if scanned.kind == kindWorkflow {
 				changed = taitoImage.ReplaceAllStringFunc(changed, func(image string) string {
 					return m.toolsImage(taitoImage.FindStringSubmatch(image)[1])
@@ -547,7 +577,7 @@ func (m *migrator) rewriteCalls(file string, number int, line string) string {
 			continue
 		}
 
-		line = line[:call.start] + call.text + line[call.end:]
+		line = line[:call.start] + m.confirmed(file, line, call) + line[call.end:]
 	}
 
 	return line

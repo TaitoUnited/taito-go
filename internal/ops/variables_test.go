@@ -271,7 +271,7 @@ func TestHelmGetsRenderedValues(t *testing.T) {
 		},
 	}
 
-	commands, err := HelmUpgrade(config, "app", false, "1.2.3")
+	commands, err := HelmUpgrade(config, "app", false, "1.2.3", HelmExtra{})
 
 	if err != nil {
 		t.Fatal(err)
@@ -295,6 +295,26 @@ func TestHelmGetsRenderedValues(t *testing.T) {
 		file.Data,
 	) != "debug: true\nhost: dev.example.com\nnamespace: shop-dev\nreplicas: 3\n" {
 		t.Errorf("rendered values:\n%s", file.Data)
+	}
+
+	// The extra files of deploy --values come last, as they are.
+	commands, err = HelmUpgrade(
+		config, "app", false, "1.2.3", HelmExtra{Values: []string{"/tmp/a.yaml", "/tmp/b.yaml"}},
+	)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want = strings.Replace(
+		want,
+		" --set-string",
+		" --values /tmp/a.yaml --values /tmp/b.yaml --set-string",
+		1,
+	)
+
+	if got := arguments(commands); got != want {
+		t.Errorf("commands with extra files:\n%s\nwant:\n%s", got, want)
 	}
 }
 

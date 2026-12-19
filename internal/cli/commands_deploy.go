@@ -1,6 +1,11 @@
 package cli
 
 import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
@@ -31,7 +36,15 @@ func (app *App) deployCommand() *cobra.Command {
 			"Helm releases, Docker Compose on a server and tasks, and stops at the first step that fails.\n\n" +
 			"A compose up step copies the secrets of compose.secrets to the server of compose.host, then runs\n" +
 			"docker compose pull and docker compose up --detach --remove-orphans --no-build there: the images\n" +
-			"come from their registry, and the containers that changed are replaced in place.\n\n" + workflowHelp,
+			"come from their registry, and the containers that changed are replaced in place.\n\n" +
+			"--values and --render add values files to every Helm upgrade step of the workflow, like the values\n" +
+			"and render.files settings of a release. --values passes a file to Helm as it is. --render renders\n" +
+			"a file with the variables, after the render.files of the release, into its rendered file: ${NAME}\n" +
+			"is replaced, $${ is a literal ${, and an unknown name is an error. Helm reads, in order, the values\n" +
+			"of the release, the rendered file, and the files of --values, so that the later win, and then\n" +
+			"the image tag of imageTagValue. Give an option more than once for several files, which keep their\n" +
+			"order. A relative path is relative to the working directory, and the file must exist. A workflow\n" +
+			"without a Helm upgrade step refuses both options.\n\n" + workflowHelp,
 		example: examples(
 			"# Run the app workflow of deployments.workflows in dev",
 			rootName+" deploy --env dev app",
@@ -39,6 +52,10 @@ func (app *App) deployCommand() *cobra.Command {
 			rootName+" deploy --env prod --image-tag 1.4.2 app",
 			"# Print the Terraform and Helm commands without running them",
 			rootName+" deploy --env dev --plan app",
+			"# Override values of the Helm releases with one more values file",
+			rootName+" deploy --env pr-12 --values helm/preview.yaml app",
+			"# The same with a file that reads variables, such as ${TAITO_PROJECT}",
+			rootName+" deploy --env pr-12 --render scripts/helm-preview.yaml app",
 			"# Deploy with Docker Compose to the server of compose.host of prod",
 			rootName+" deploy --env prod --yes app",
 		),
@@ -47,11 +64,83 @@ func (app *App) deployCommand() *cobra.Command {
 		remote:   true,
 		ownHooks: true,
 		targets:  workflowTargets,
-		flags:    options.bind,
+		flags: func(flags *pflag.FlagSet) {
+			options.bind(flags)
+			flags.StringArrayVar(
+				&options.values,
+				"values",
+				nil,
+				"add a values file to every Helm upgrade step, after those of the release; repeatable",
+			)
+			flags.StringArrayVar(
+				&options.render,
+				"render",
+				nil,
+				"render a values file with the variables into the rendered file of every Helm upgrade step; repeatable",
+			)
+		},
 		runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
+			values, err := app.valuesFiles(cmd, "--values", options.values)
+
+			if err != nil {
+				return err
+			}
+
+			rendered, err := app.valuesFiles(cmd, "--render", options.render)
+
+			if err != nil {
+				return err
+			}
+
+			options.values, options.render = values, rendered
+
 			return app.runWorkflow(cmd, config, args[0], options, false)
 		},
 	})
+}
+
+// valuesFiles returns the files of an option of deploy, --values or
+// --render, as absolute paths, a relative one from the working directory.
+// A file that is missing, or is a directory, is a usage error.
+func (app *App) valuesFiles(cmd *cobra.Command, option string, files []string) ([]string, error) {
+	if len(files) == 0 {
+		return nil, nil
+	}
+
+	directory, err := app.workDir()
+
+	if err != nil {
+		return nil, err
+	}
+
+	paths := make([]string, 0, len(files))
+
+	for _, file := range files {
+		if file == "" {
+			return nil, usageErrorf(cmd, "%s needs a file", option)
+		}
+
+		path := file
+
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(directory, path)
+		}
+
+		info, err := os.Stat(path)
+
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			return nil, usageErrorf(cmd, "%s %s: no such file", option, file)
+		case err != nil:
+			return nil, usageErrorf(cmd, "%s %s: %w", option, file, err)
+		case info.IsDir():
+			return nil, usageErrorf(cmd, "%s %s is a directory, not a values file", option, file)
+		}
+
+		paths = append(paths, path)
+	}
+
+	return paths, nil
 }
 
 func (app *App) terraformCommand() *cobra.Command {
@@ -119,7 +208,7 @@ func (app *App) helmCommand() *cobra.Command {
 				case "rollback":
 					return ops.HelmRollback(config, args[0], args[1])
 				default:
-					return ops.HelmUpgrade(config, args[0], dryRun, "")
+					return ops.HelmUpgrade(config, args[0], dryRun, "", ops.HelmExtra{})
 				}
 			},
 		})

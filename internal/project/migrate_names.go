@@ -49,6 +49,20 @@ var commandState = map[string]string{
 	"taito_mode":       "ci in the CI/CD images of the Bash version; read CI, which CI systems set to true",
 }
 
+// BashBranch returns the taito_branch that the Bash version set for an
+// environment, by its taito_env: the name of the environment, master for
+// prod, and nothing for local.
+func BashBranch(taitoEnv string) string {
+	switch taitoEnv {
+	case "prod":
+		return "master"
+	case LocalEnvironment:
+		return ""
+	}
+
+	return taitoEnv
+}
+
 // CommandState tells whether the Bash version set name only while a
 // command ran, so that taito-config.sh has no value for it.
 func CommandState(name string) bool { return commandState[name] != "" }

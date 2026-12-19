@@ -4,6 +4,34 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### Commands
+
+- **`deploy --values FILE` and `deploy --render FILE`**, both repeatable, add values files to every Helm upgrade step of a deployment for one run, for example a file for each label of a pull request. `--values` passes a file to Helm as it is; `--render` replaces the variables in it and adds it to the rendered file of the release. Helm reads the `values` of the release, the rendered file and then the `--values` files.
+- **`stop:ENV` of a remote environment** runs `environment down`, as `stop:ENV` did in Taito CLI (Bash): it removes the release and asks first. Locally and on a Compose server it is still `compose stop`.
+- **The alias `clean:TARGET`** runs `compose recreate TARGET`. A bare `clean` runs a task of the project with that name.
+- Fixed: an alias that takes a tag, such as `deploy:ENV TAG`, took the value of an option before the tag as the tag.
+- Fixed: the reference listed `[:TARGET]` for the aliases of commands that take no target, such as `status[:ENV]`.
+
+### Databases and secrets
+
+- **TLS certificates from secrets.** `postgresTLS` and `mysqlTLS` take the CA, the client certificate and the key from secrets with `caSecret`, `certificateSecret` and `keySecret`. The database commands write them to files that only you can read, in a temporary directory, and remove it when they end. `--plan` reads no secret.
+- **A Kubernetes secret in another namespace.** `namespace` of a `kubernetes` secret, or of `secretDefaults.kubernetes`, reads the secret from another namespace than that of the environment. Taito only reads such a secret: `secret write`, `generate` and `remove` refuse it.
+- **A database proxy in another namespace.** `proxy.kubernetes.namespace` forwards the port to a proxy pod in another namespace, found by the selector of the target alone.
+
+### Migration from Taito CLI (Bash)
+
+- **Confirmations.** `config migrate` adds `--yes` to the rewritten commands that ask for confirmation in CI/CD: GitHub workflows, and lines or scripts that set `taito_mode=ci`, which answered the questions in the Bash version. Elsewhere such a command goes on the checklist.
+- **`taito down` becomes `taito-go down --volumes`**, as the Bash version removed the volumes.
+- **The checklist lists more:** source files that run `taito`, which the migration does not edit; the readers of `taito_mode`, also when the project sets it; the lines that name `taito-config.sh` or `scripts/taito/`, which the last step deletes; and `taito build release:ENV`, which has no command in the Go version.
+- **`taito_branch`** is written for each environment as the Bash version worked it out, when a project file reads it.
+- **Database TLS and the Kubernetes proxy.** Outside `local`, a database gets `postgresTLS` with `mode: require`, as the Bash version used, and `caSecret`, `certificateSecret` and `keySecret` for the secrets `INSTANCE-db-ssl.ca`, `.cert` and `.key` of `taito_secrets`; MySQL gets `mysqlTLS` when the CA is among them. With the `kubectl` plugin, those secrets go to the `kubernetes` store, in the namespace of a `copy/NAMESPACE` or `read/NAMESPACE` method. `kubernetes_db_proxy_enabled=true` becomes `proxy.kubernetes` in the namespace `db-proxy`, with a target whose selector the checklist asks you to check, and the checklist lists the lines that name a certificate that the Bash version copied into the namespace of the environment.
+- **A setting that only some environments set** and that a project file reads, such as `db_database_ssl_ca_secret` in `scripts/helm.yaml`, becomes an empty variable that those environments override, so the file renders everywhere as it did in the Bash version. A file that reads it as `${NAME-default}` keeps it unset.
+- **A setting that a rendered values file reads and that no environment sets** goes on the checklist (`unset-settings`) with the lines that read it, as it is usually a leftover or a typo: the Bash version rendered it empty, and Taito stops with an error. The item goes when the lines are gone or the names are under `variables`.
+- **Bare references in rendered files.** A Helm or Terraform values file that reads `$NAME` gets `${NAME}` for the names that the project sets or Taito provides, and the `$$` of a Helm values file becomes `$`, as `envsubst` read them in the Bash version; the other bare references go on the checklist (`bare-references`), as Taito passes them on as text.
+- **Checklist items show their ID**, which stays the same from run to run, in place of a number. `--check` drops the item about the containers of remote environments once each of them has a `kubernetes`, `cloudRun` or `compose.host` setting.
+
 ## 1.0.0-preview.6
 
 ### AI agents and automation

@@ -100,6 +100,8 @@ databases:
 - An environment is set in one place: in `taito.yaml`, in
   `.taito/environments.yaml` or in its own file. You can mix the three, such
   as a file for `prod` and a pattern such as `pr-*` in `taito.yaml`.
+- A pattern can have a file of its own too, named after the pattern, such as
+  `.taito/environments/pr-*.yaml`. Quote the name in the shell.
 - A file with only comments is an environment without overrides.
 
 ## Check the result

@@ -156,7 +156,12 @@ databases:
 ```
 
 Certificate paths are relative to the project root, and `certificate` and
-`key` go together.
+`key` go together. A certificate or key in a secret goes in `caSecret`,
+`certificateSecret` or `keySecret`; see
+[Take the certificates from secrets](/guides/databases/tls-and-proxies/#take-the-certificates-from-secrets).
+When PostgreSQL says that a key file has the wrong permissions, take the key
+from a secret, which Taito writes with mode `0600`, or run
+`chmod 600` on the key file.
 
 ## Next steps
 

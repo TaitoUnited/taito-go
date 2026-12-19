@@ -38,6 +38,9 @@ type ChecklistItem struct {
 	Title string
 	// Uses are the places that the item is about.
 	Uses []Use
+	// Settings are the names of the variables whose definition settles
+	// the item, such as those of UnsetSettingsItem; see Settled.
+	Settings []string
 	// Why tells why the migration could not do it.
 	Why string
 	// Do is the exact edit or command.
@@ -73,6 +76,11 @@ const (
 	guideDocs       = MigrationGuide + "#documentation"
 	guideContainers = MigrationGuide + "#containers-of-remote-environments"
 	guideParts      = MigrationGuide + "#one-file-or-parts"
+	guideConfirm    = MigrationGuide + "#commands-that-ask-for-confirmation"
+	guideRuns       = MigrationGuide + "#source-code-that-runs-taito"
+	// guideVersioning is the guide to versioning and semantic release, which
+	// replaces the build release command of the Bash version.
+	guideVersioning = "https://taitounited.github.io/taito-go/guides/build-and-release/versioning/"
 	// guideComposeServices is the section about compose.services.
 	guideComposeServices = MigrationGuide + "#let-taitoyaml-configure-the-compose-services"
 )
@@ -177,8 +185,10 @@ func IsChecklist(data []byte) bool {
 }
 
 // ChecklistMarkdown renders the checklist file: a task list in Markdown,
-// each item with its ID in a comment, by which the next run finds the
-// items that are marked as done.
+// each item with its ID, which people and agents refer to it by, as it
+// stays the same between runs while the order changes. The ID is also in
+// a comment at the end of the line, by which the next run finds the items
+// that are marked as done.
 func ChecklistMarkdown(items []ChecklistItem) []byte {
 	var text strings.Builder
 
@@ -190,6 +200,7 @@ func ChecklistMarkdown(items []ChecklistItem) []byte {
 	text.WriteString("`" + cliname.Command + " config migrate --check` writes this file again. " +
 		"An item about a file leaves the list when the\nfile is fixed. An item under " +
 		"\"Decide\" leaves it when you mark it as done here: replace `[ ]` with `[x]`.\n" +
+		"Refer to an item by its ID, in backticks after the box, which stays the same between runs.\n" +
 		"Guide: " + MigrationGuide + "\n")
 
 	titles := map[string]string{
@@ -197,7 +208,7 @@ func ChecklistMarkdown(items []ChecklistItem) []byte {
 		ItemDecide: "Decide",
 		ItemDelete: "Delete after verifying",
 	}
-	kind, number := "", 0
+	kind := ""
 
 	for _, item := range items {
 		if item.Kind != kind {
@@ -205,14 +216,13 @@ func ChecklistMarkdown(items []ChecklistItem) []byte {
 			text.WriteString("\n## " + titles[kind] + "\n\n")
 		}
 
-		number++
 		mark := " "
 
 		if item.Done {
 			mark = "x"
 		}
 
-		fmt.Fprintf(&text, "- [%s] %d. %s <!-- %s -->\n", mark, number, item.Title, item.ID)
+		fmt.Fprintf(&text, "- [%s] `%s` %s <!-- %s -->\n", mark, item.ID, item.Title, item.ID)
 
 		for _, use := range item.Uses {
 			fmt.Fprintf(
@@ -253,4 +263,85 @@ func shorten(text string, limit int) string {
 	}
 
 	return text[:limit-3] + "..."
+}
+
+// Settled tells whether the taito.yaml of file has settled an item since
+// the migration wrote it, which the migration cannot see, as it writes
+// its items from taito-config.sh: an input variable of a Terraform module
+// that every environment with the module now sets, and the containers of
+// the remote environments, when each has a kubernetes or cloudRun section
+// or Compose on a server.
+func Settled(file File, item ChecklistItem) bool {
+	rest, input := strings.CutPrefix(item.ID, "terraform-input:")
+	module, variable, valid := strings.Cut(rest, ":")
+
+	switch {
+	case input && valid:
+	case item.ID == "remote-containers":
+	case item.ID == UnsetSettingsItem:
+		return definedEverywhere(file, item.Settings)
+	default:
+		return false
+	}
+
+	for _, sample := range file.Samples("") {
+		config, err := file.Resolve(sample.Name)
+
+		if err != nil {
+			return false
+		}
+
+		if input {
+			if settings, has := config.Deployments.Terraform[module]; has {
+				if _, set := settings.Variables[variable]; !set {
+					return false
+				}
+			}
+
+			continue
+		}
+
+		if sample.Name != LocalEnvironment && config.Kubernetes == nil &&
+			config.CloudRun == nil && (config.Compose == nil || config.Compose.Host == "") {
+			return false
+		}
+	}
+
+	return true
+}
+
+// definedEverywhere tells whether every environment and pattern of file
+// has a variable of each name, under the name or without the taito_
+// prefix, the name that the migration gives a setting.
+func definedEverywhere(file File, names []string) bool {
+	if len(names) == 0 {
+		return false
+	}
+
+	samples := file.Samples("")
+
+	if len(samples) == 0 {
+		return false
+	}
+
+	for _, sample := range samples {
+		config, err := file.Resolve(sample.Name)
+
+		if err != nil {
+			return false
+		}
+
+		values := config.ProjectValues("")
+
+		for _, name := range names {
+			_, found := values[name]
+			_, renamed := values[variableName(name)]
+
+			if !found && !renamed {
+				return false
+			}
+		}
+	}
+
+	return true
 }

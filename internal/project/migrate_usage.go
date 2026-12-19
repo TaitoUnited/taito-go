@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
@@ -60,13 +61,26 @@ var (
 	// bashCall is the taito command of the Bash version where a shell
 	// reads a command: at the start of a line or a string, after an
 	// operator or a keyword.
-	bashCall = regexp.MustCompile(
-		`(?:^|&&|\|\||[;|(]|\bthen|\bdo|\belse|\bexec|\brun:|: "|^\s*- |\$\()\s*(taito)(?:\s+|$)`,
-	)
+	bashCall = commandCall("taito")
+	// goCall is the command of the Go version where a shell reads a
+	// command, as the migration writes it.
+	goCall = commandCall(cliname.Command)
 	// proseCall is the taito command in documentation: in code, or at the
 	// start of a line of a code block.
 	proseCall = regexp.MustCompile("(?:`|^\\s*\\$?\\s*)taito\\s+[a-z-]")
 )
+
+// commandCall matches the command name where a shell reads a command: at
+// the start of a line or a string, after an operator or a keyword, and
+// after the variables that env or the shell sets for the command, as in
+// env taito_mode=ci taito.
+func commandCall(name string) *regexp.Regexp {
+	return regexp.MustCompile(
+		`(?:^|&&|\|\||[;|(]|\bthen|\bdo|\belse|\bexec|\brun:|: "|^\s*- |\$\()\s*` +
+			`(?:env\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|()]*\s+)*(` + regexp.QuoteMeta(name) +
+			`)(?:\s+|$)`,
+	)
+}
 
 // classify returns the kind of a project file by its path and content.
 func classify(file string, data []byte) fileKind {

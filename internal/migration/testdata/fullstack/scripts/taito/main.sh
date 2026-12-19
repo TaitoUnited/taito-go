@@ -50,6 +50,8 @@ case $taito_env in
     taito_domain=orders.example.com
     kubernetes_cluster=gke_acme-prod_europe-west1_
     kubernetes_replicas=2
+    kubernetes_db_proxy_enabled=true
+    db_database_ssl_client_cert_enabled=true
     ;;
   local)
     db_database_host=$taito_project-database
@@ -62,6 +64,18 @@ taito_secrets="
   $db_database_mgr_secret:random
   $taito_project-$taito_env-session.secret:random
 "
+
+# The database certificates, copied from the namespace common
+if [[ ${db_database_ssl_client_cert_enabled:-} == "true" ]]; then
+  db_database_ssl_ca_secret=$db_database_instance-db-ssl.ca
+  db_database_ssl_cert_secret=$db_database_instance-db-ssl.cert
+  db_database_ssl_key_secret=$db_database_instance-db-ssl.key
+  taito_remote_secrets="
+    $db_database_ssl_ca_secret:copy/common
+    $db_database_ssl_cert_secret:copy/common
+    $db_database_ssl_key_secret:copy/common
+  "
+fi
 
 link_urls="
   * app[:ENV]=https://$taito_domain Application (:ENV)

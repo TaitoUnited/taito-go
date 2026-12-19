@@ -587,8 +587,10 @@ func TestSecretAndKubernetesProxyPlans(t *testing.T) {
 kubernetes:
   context: ctx
   namespace: ns
+  selector: project=demo
   targets:
     postgres: {selector: app=postgres}
+    db-proxy: {selector: app=db-proxy}
 databases:
   app:
     dialect: postgres
@@ -596,9 +598,16 @@ databases:
     port: 5433
     name: demo
     proxy: {kubernetes: {target: postgres, port: 5432}}
+  shared:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5434
+    name: demo
+    proxy: {kubernetes: {target: db-proxy, port: 5432, namespace: db-proxy}}
 secrets:
   token: {google: {project: demo-dev, name: registry-token}}
   jwt: {kubernetes: {name: demo-server, key: JWT_SECRET}}
+  common: {kubernetes: {name: common-db-ssl, key: ca, namespace: db-proxy}}
 `
 
 	for _, test := range []struct {
@@ -610,9 +619,16 @@ secrets:
 		{[]string{"secret", "write", "--env", "local", "--plan", "token"}, []string{"gcloud --project=demo-dev secrets versions add registry-token --data-file=-"}},
 		{[]string{"secret", "write", "--env", "local", "--plan", "jwt"}, []string{"kubectl --context ctx --namespace ns patch secret --type=merge --patch-file=/dev/stdin -- demo-server"}},
 		{[]string{"database", "proxy", "--env", "local", "--plan", "app", "6000", "--", "client"}, []string{
-			"kubectl --context ctx --namespace ns get pods -o json --selector app=postgres\n",
+			"kubectl --context ctx --namespace ns get pods -o json --selector project=demo,app=postgres\n",
 			"kubectl --context ctx --namespace ns port-forward POD 6000:5432 --address 127.0.0.1\n",
 			"client\n",
+		}},
+		// A secret and a proxy of another namespace are found there, the
+		// proxy without the selector of the project.
+		{[]string{"secret", "read", "--env", "local", "--plan", "common"}, []string{"kubectl --context ctx --namespace db-proxy get secret --ignore-not-found -o json -- common-db-ssl"}},
+		{[]string{"database", "proxy", "--env", "local", "--plan", "shared", "6001"}, []string{
+			"kubectl --context ctx --namespace db-proxy get pods -o json --selector app=db-proxy\n",
+			"kubectl --context ctx --namespace db-proxy port-forward POD 6001:5432 --address 127.0.0.1\n",
 		}},
 	} {
 		out := invoke(t, config, test.args...)
@@ -630,6 +646,21 @@ secrets:
 
 	if out := invoke(t, config, "secret", "read", "--plan", "nope"); out.err == nil {
 		t.Error("planned an unknown secret")
+	}
+
+	// A secret of another namespace is only read.
+	if out := invoke(
+		t,
+		config,
+		"secret",
+		"write",
+		"--env",
+		"local",
+		"--plan",
+		"common",
+	); out.err == nil ||
+		!strings.Contains(out.err.Error(), "which Taito only reads") {
+		t.Errorf("planned a write of a secret of another namespace: %v", out.err)
 	}
 }
 

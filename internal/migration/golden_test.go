@@ -220,13 +220,15 @@ func TestGoldenMigrations(t *testing.T) {
 			result := check(t, root)
 
 			// The secrets of the Kubernetes project are on its checklist:
-			// the migration cannot tell their store.
+			// the migration cannot tell their store. So are the settings
+			// that scripts/helm.yaml reads and nothing sets, which make
+			// the values of dev and prod differ.
 			if name == "fullstack" {
-				if open := len(result.Open()); open != 6 {
-					t.Errorf("the check found %d differences, not the 6 secrets", open)
+				if open := len(result.Open()); open != 8 {
+					t.Errorf("the check found %d differences, not the 6 secrets and 2 values", open)
 				}
 
-				result.Accept([]string{"*/secrets/*"})
+				result.Accept([]string{"*/secrets/*", "*/helm:app/values"})
 			}
 
 			if open := result.Open(); len(open) > 0 || result.Compared == 0 {

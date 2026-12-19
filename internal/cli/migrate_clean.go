@@ -166,8 +166,7 @@ func markDone(path string, items []project.ChecklistItem) []project.ChecklistIte
 }
 
 // withoutSettled leaves out the items that the taito.yaml at target has
-// settled since the migration wrote it: an input variable of a Terraform
-// module that every environment with the module now sets.
+// settled since the migration wrote it; see project.Settled.
 func withoutSettled(target string, items []project.ChecklistItem) []project.ChecklistItem {
 	file, err := project.LoadFile(target)
 
@@ -176,28 +175,7 @@ func withoutSettled(target string, items []project.ChecklistItem) []project.Chec
 	}
 
 	return slices.DeleteFunc(slices.Clone(items), func(item project.ChecklistItem) bool {
-		rest, found := strings.CutPrefix(item.ID, "terraform-input:")
-		module, variable, valid := strings.Cut(rest, ":")
-
-		if !found || !valid {
-			return false
-		}
-
-		for _, sample := range file.Samples("") {
-			config, err := file.Resolve(sample.Name)
-
-			if err != nil {
-				return false
-			}
-
-			if settings, has := config.Deployments.Terraform[module]; has {
-				if _, set := settings.Variables[variable]; !set {
-					return false
-				}
-			}
-		}
-
-		return true
+		return project.Settled(file, item)
 	})
 }
 
@@ -686,7 +664,7 @@ func checklistEntries(items []project.ChecklistItem, full bool) ui.Block {
 	entries := make([]ui.Entry, 0, len(items))
 
 	for index, item := range items {
-		entry := ui.Entry{Title: fmt.Sprintf("%d. %s", index+1, item.Title)}
+		entry := ui.Entry{Title: fmt.Sprintf("%d. %s (%s)", index+1, item.Title, item.ID)}
 		shown := item.Uses
 
 		if len(shown) > 6 {

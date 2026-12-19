@@ -207,8 +207,10 @@ func shortForms(root *cobra.Command) string {
 					where = "-"
 				}
 
+				_, argument, _ := strings.Cut(cmd.Use, " ")
+
 				rows = append(rows, []string{
-					codeCell(rootName + " " + form.Synopsis()),
+					codeCell(rootName + " " + form.SynopsisOf(argument != "")),
 					codeCell(expansion(form, run, cmd)),
 					where,
 					commandLink(cmd, shortform.Run{Command: run.Command}),

@@ -257,16 +257,29 @@ func (db Database) ClientEndpoint() (string, int) {
 	return db.Host, db.TCPPort()
 }
 
-// DatabaseTLS holds the certificate files of a TLS connection, relative to
-// the project root.
+// DatabaseTLS holds the certificates of a TLS connection: files relative
+// to the project root, or secrets of `secrets`, which the database
+// commands write to files of their own while they run.
 type DatabaseTLS struct {
 	// CA is the certificate authority that signed the server certificate.
 	CA string `yaml:"ca,omitempty" schema:"pattern=relativePath"`
-	// Certificate is the client certificate. It needs `key`.
+	// Certificate is the client certificate. It needs `key` or
+	// `keySecret`.
 	Certificate string `yaml:"certificate,omitempty" schema:"pattern=relativePath"`
 	// Key is the private key of the client certificate. It needs
-	// `certificate`.
+	// `certificate` or `certificateSecret`.
 	Key string `yaml:"key,omitempty" schema:"pattern=relativePath"`
+	// CASecret names a secret of `secrets` that holds the certificate
+	// authority, instead of `ca`. The database commands read it from its
+	// store and write it to a file that only you can read, in a temporary
+	// directory that they remove when they end.
+	CASecret string `yaml:"caSecret,omitempty"`
+	// CertificateSecret names a secret of `secrets` that holds the client
+	// certificate, instead of `certificate`, as `caSecret` does.
+	CertificateSecret string `yaml:"certificateSecret,omitempty"`
+	// KeySecret names a secret of `secrets` that holds the private key of
+	// the client certificate, instead of `key`, as `caSecret` does.
+	KeySecret string `yaml:"keySecret,omitempty"`
 }
 
 // PostgresTLS configures TLS for the PostgreSQL clients.
@@ -376,6 +389,11 @@ type KubernetesProxy struct {
 	Target string `yaml:"target,omitempty" schema:"required,pattern=name"`
 	// Port is the port of the database in the pod.
 	Port int `yaml:"port,omitempty" schema:"required,min=1,max=65535"`
+	// Namespace is the Kubernetes namespace of the pod, for a proxy that
+	// another namespace than `kubernetes.namespace` runs, such as one that
+	// several projects share. In it, the pod is found by the selector of
+	// the target alone, without `kubernetes.selector`.
+	Namespace string `yaml:"namespace,omitempty" schema:"pattern=dnsLabel,maxLength=63" default:"kubernetes.namespace"`
 }
 
 func (proxy *DatabaseProxy) validate(alias string) error {
@@ -419,6 +437,14 @@ func (proxy *DatabaseProxy) validate(alias string) error {
 		(!ValidName(kube.Target) || kube.Port < 1 || kube.Port > workload.MaxTCPPort) {
 		return fmt.Errorf(
 			"databases entry %q needs a Kubernetes target and port for its proxy",
+			alias,
+		)
+	}
+
+	if kube := proxy.Kubernetes; kube != nil && kube.Namespace != "" &&
+		!validDNSLabel(kube.Namespace, 63) {
+		return fmt.Errorf(
+			"databases entry %q needs a Kubernetes namespace for its proxy that is a lowercase DNS label of up to 63 characters",
 			alias,
 		)
 	}
@@ -473,7 +499,7 @@ func ValidSSHDestination(server string) bool {
 // reaches only when `--env` is given; `file` is local.
 type Secret struct {
 	// Kubernetes stores the value in a key of a Kubernetes secret in the
-	// namespace of the `kubernetes` section.
+	// namespace of the `kubernetes` section, or in its own `namespace`.
 	Kubernetes *KubernetesSecret `yaml:"kubernetes"`
 	// Google stores the value in Google Secret Manager.
 	Google *GoogleSecret `yaml:"google"`
@@ -748,6 +774,11 @@ type KubernetesSecret struct {
 	// Key is the key of the value in the secret. Required, on the secret
 	// or in `secretDefaults`.
 	Key string `yaml:"key" schema:"pattern=name"`
+	// Namespace is the Kubernetes namespace of the secret, for a secret
+	// that is shared from another namespace than `kubernetes.namespace`.
+	// Taito only reads a secret of another namespace: `taito-go secret
+	// write`, `generate` and `remove` refuse it.
+	Namespace string `yaml:"namespace,omitempty" schema:"pattern=dnsLabel,maxLength=63" default:"kubernetes.namespace"`
 }
 
 // GoogleSecret is a secret of Google Secret Manager. Taito reads its
@@ -887,17 +918,26 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 		return err
 	}
 
-	if tls := db.MySQLTLS; tls != nil &&
-		(db.Dialect != "mysql" || !localPath(tls.CA) || !tls.validPaths()) {
-		return fmt.Errorf(
-			"databases entry %q needs a relative CA path and paired certificate and key paths for MySQL TLS",
-			alias,
-		)
+	if tls := db.MySQLTLS; tls != nil {
+		if db.Dialect != "mysql" || tls.CA == "" && tls.CASecret == "" || !tls.validPaths() {
+			return fmt.Errorf(
+				"databases entry %q needs a relative CA path or a caSecret, and a paired certificate and key, for MySQL TLS",
+				alias,
+			)
+		}
+
+		if err := tls.validateSecrets(alias, "mysqlTLS", secrets); err != nil {
+			return err
+		}
 	}
 
 	if tls := db.PostgresTLS; tls != nil {
 		if db.Dialect != "postgres" || !tls.validPaths() {
 			return fmt.Errorf("databases entry %q needs valid PostgreSQL TLS paths", alias)
+		}
+
+		if err := tls.validateSecrets(alias, "postgresTLS", secrets); err != nil {
+			return err
 		}
 
 		if !slices.Contains(postgresTLSModes, tls.Mode) {
@@ -1021,8 +1061,11 @@ func (db Database) validateRoles(alias string, secrets map[string]Secret) error 
 	return nil
 }
 
+// validPaths reports whether the files of tls are relative paths, the
+// certificate comes with a key, each from a file or a secret.
 func (tls DatabaseTLS) validPaths() bool {
-	if (tls.Certificate == "") != (tls.Key == "") {
+	if (tls.Certificate == "" && tls.CertificateSecret == "") !=
+		(tls.Key == "" && tls.KeySecret == "") {
 		return false
 	}
 
@@ -1033,6 +1076,50 @@ func (tls DatabaseTLS) validPaths() bool {
 	}
 
 	return true
+}
+
+// validateSecrets checks that each file of tls comes from a path or a
+// secret, not both, and that each secret is one of secrets. setting is the
+// key of tls in the database entry, such as postgresTLS.
+func (tls DatabaseTLS) validateSecrets(
+	alias, setting string,
+	secrets map[string]Secret,
+) error {
+	for _, file := range tls.Files() {
+		if file.Path != "" && file.Secret != "" {
+			return fmt.Errorf(
+				"databases entry %q sets both %s.%s and %s.%sSecret; keep one",
+				alias, setting, file.Setting, setting, file.Setting,
+			)
+		}
+
+		if _, found := secrets[file.Secret]; file.Secret != "" && !found {
+			return fmt.Errorf(
+				"databases entry %q names secret %q in %s.%sSecret, which secrets does not configure",
+				alias,
+				file.Secret,
+				setting,
+				file.Setting,
+			)
+		}
+	}
+
+	return nil
+}
+
+// TLSFile is one of the files of DatabaseTLS: its setting, such as ca, and
+// its path or the secret that holds it.
+type TLSFile struct {
+	Setting, Path, Secret string
+}
+
+// Files returns the CA, the certificate and the key of tls, in that order.
+func (tls DatabaseTLS) Files() []TLSFile {
+	return []TLSFile{
+		{Setting: "ca", Path: tls.CA, Secret: tls.CASecret},
+		{Setting: "certificate", Path: tls.Certificate, Secret: tls.CertificateSecret},
+		{Setting: "key", Path: tls.Key, Secret: tls.KeySecret},
+	}
 }
 
 func validateSecrets(secrets map[string]Secret, defaults *SecretDefaults) error {
@@ -1102,6 +1189,15 @@ func (ref Secret) validate(alias string, defaults *SecretDefaults) error {
 	if kube := ref.Kubernetes; kube != nil && (!ValidName(kube.Name) || !ValidName(kube.Key)) {
 		return fmt.Errorf(
 			"secrets entry %q needs a valid Kubernetes secret name and key%s",
+			alias,
+			hint,
+		)
+	}
+
+	if kube := ref.Kubernetes; kube != nil && kube.Namespace != "" &&
+		!validDNSLabel(kube.Namespace, 63) {
+		return fmt.Errorf(
+			"secrets entry %q needs a Kubernetes namespace that is a lowercase DNS label of up to 63 characters%s",
 			alias,
 			hint,
 		)

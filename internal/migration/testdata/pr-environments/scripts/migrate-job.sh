@@ -8,3 +8,4 @@ secrets=()
 secrets+=("DATABASE_PASSWORD=${db_database_mgr_secret}:latest")
 echo "gcloud run jobs deploy ${job} --project ${project} --set-secrets ${secrets[*]}"
 echo "database ${db_database_name:?} of ${taito_env:?}"
+echo "branch ${taito_branch}"

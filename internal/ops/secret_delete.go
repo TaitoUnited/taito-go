@@ -45,7 +45,7 @@ func (providers Providers) DeleteSecret(
 
 		return nil
 	case ref.Kubernetes != nil:
-		scope, err := providers.Kubernetes(config)
+		scope, err := providers.kubernetesSecretScope(config, ref.Kubernetes)
 
 		if err != nil {
 			return err
@@ -92,7 +92,7 @@ func (providers Providers) DeleteSecretCommand(
 	case ref.File != nil:
 		return process.Command{}, false, nil
 	case ref.Kubernetes != nil:
-		scope, err := providers.Kubernetes(config)
+		scope, err := providers.kubernetesSecretScope(config, ref.Kubernetes)
 
 		if err != nil {
 			return process.Command{}, false, err

@@ -94,6 +94,9 @@ type Form struct {
 	// DefaultTarget makes the only target of the kind the target of an
 	// address without one.
 	DefaultTarget bool
+	// NeedsTarget makes the form one only with a target in its address:
+	// without one, the word is not a form, and runs a task of that name.
+	NeedsTarget bool
 	// TrailingAddress lets the address follow the first argument instead:
 	// open LINK:ENV.
 	TrailingAddress bool
@@ -116,9 +119,12 @@ func (form Form) Key() string { return Key(form.Words()) }
 func (form Form) Synopsis() string {
 	text := form.Name
 
-	if form.TrailingAddress {
+	switch {
+	case form.TrailingAddress:
 		text += " " + form.Target
-	} else if form.Target != "" {
+	case form.NeedsTarget:
+		text += ":" + form.Target
+	case form.Target != "":
 		text += "[:" + form.Target + "]"
 	}
 
@@ -133,6 +139,17 @@ func (form Form) Synopsis() string {
 	}
 
 	return text
+}
+
+// SynopsisOf is the synopsis of the form for one of its commands, which
+// takes a target or not: stop[:ENV] for environment down, which takes
+// none, and stop[:TARGET][:ENV] for compose stop.
+func (form Form) SynopsisOf(takesTarget bool) string {
+	if !takesTarget && !form.TrailingAddress {
+		form.Target, form.NeedsTarget = "", false
+	}
+
+	return form.Synopsis()
 }
 
 // Key joins the words of a command with hyphens. A word that is already
@@ -209,15 +226,26 @@ func deploy(name string) Form {
 // the reference and takes effect when the command exists.
 var Forms = []Form{
 	containers("start", "", Run{On: Compose, Command: "compose start"}),
-	containers("stop", "", Run{On: Compose, Command: "compose stop"}),
+	// In a remote environment stop takes the deployment down, as it did in
+	// Taito CLI (Bash), where it ran down.
+	containers(
+		"stop", "",
+		Run{On: Compose, Command: "compose stop"},
+		Run{On: Remote, Command: "environment down"},
+	),
 	{
 		Name: "down", Group: "Containers",
 		Runs: []Run{
 			{On: Compose, Command: "compose down"},
-			// The teardown of a remote environment that is not a Compose
-			// server. Name the command here when it exists.
 			{On: Remote, Command: "environment down"},
 		},
+	},
+	// clean:TARGET recreates one service, as in Taito CLI (Bash). Without a
+	// target clean is no form: that clean removed every container, volume
+	// and image, and here a project task of that name runs instead.
+	{
+		Name: "clean", Group: "Containers", Target: Container, NeedsTarget: true,
+		Runs: []Run{{On: Compose, Command: "compose recreate"}},
 	},
 	containers(
 		"restart", "[INDEX]",

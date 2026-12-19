@@ -349,7 +349,13 @@ func (app *App) explainConfig(config project.Effective) error {
 			)
 		case db.Proxy.Kubernetes != nil:
 			kube := db.Proxy.Kubernetes
-			report.line("  Proxy", fmt.Sprintf("Kubernetes %s:%d", kube.Target, kube.Port))
+			proxy := fmt.Sprintf("Kubernetes %s:%d", kube.Target, kube.Port)
+
+			if kube.Namespace != "" {
+				proxy += " in namespace " + kube.Namespace
+			}
+
+			report.line("  Proxy", proxy)
 		case db.Proxy.Local != nil:
 			// The commands connect to the published port, not to the host
 			// inside the network of the database.

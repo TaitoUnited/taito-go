@@ -28,3 +28,14 @@ jobs:
         run: taito "test:server:${DEPLOY_ENV}"
       - name: Verify
         run: taito deployment-verify:${DEPLOY_ENV}
+      - name: Release
+        if: github.ref == 'refs/heads/main'
+        run: taito build release:${DEPLOY_ENV}
+  cleanup:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/taitounited/taito-cli:ci-gcp
+    steps:
+      - uses: actions/checkout@v4
+      - run: taito down:pr-${{ github.event.number }} && taito db drop:pr-${{ github.event.number }}

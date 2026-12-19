@@ -36,7 +36,7 @@ func TestGuideAnchorsExist(t *testing.T) {
 		guideSections, guideSecrets, guideCompose, guideDefaultPassword,
 		guideVariables, guideCommands, guideTasks, guideTerraform, guideKubernetes,
 		guideImages, guideCI, guideDelete, guideDatabases, guideTests, guidePlugins,
-		guideDocs, guideContainers, guideParts,
+		guideDocs, guideContainers, guideParts, guideConfirm, guideRuns,
 		// The next steps of the reports of config migrate, and the warnings
 		// of config validate.
 		MigrationGuide + "#troubleshooting",

@@ -1094,7 +1094,7 @@ var environmentVariables = [][2]string{
 var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not credentials.
 	"agent check [COMMAND LINE ...]":          "A shell command line as one argument in quotes, or the words of one command after `--`.",
 	"approve [PLAN]":                          "The name of the plan, such as `a41f9c2e`. Without it, the plans that wait are listed.",
-	"upgrade [VERSION]":                       "The version to install, such as `1.0.0-preview.6` or `v1.0.0-preview.6`. Defaults to the latest release.",
+	"upgrade [VERSION]":                       "The version to install, such as `1.0.0-preview.7` or `v1.0.0-preview.7`. Defaults to the latest release.",
 	"extension migrate DIR":                   "The extension directory, whose plugin directories have handler files.",
 	"extension run MANIFEST":                  "The taito-plugin.yaml of the plugin.",
 	"extension run STEP":                      "A step name, a command such as `\"vault login\"`, or `steps/N` or `hooks/N` for the Nth step or hook, starting at zero.",

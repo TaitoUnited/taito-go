@@ -42,7 +42,7 @@ https://taitounited.github.io/taito-go/legacy/migrate.md and follow it from
 top to bottom.
 
 - If `taito-go version` fails, or prints a version older than
-  1.0.0-preview.6, stop and tell me to install or upgrade Taito Go.
+  1.0.0-preview.7, stop and tell me to install or upgrade Taito Go.
   `development` is a build from source, newer than any release: go on.
 - Taito refuses the commands that would change a remote environment when an
   agent runs them. When it does, show me the plan and wait: do not look for
@@ -84,7 +84,7 @@ has no `legacy` section.
 
 ## Before you start
 
-- **Install the Go version**, 1.0.0-preview.6 or later. See
+- **Install the Go version**, 1.0.0-preview.7 or later. See
   [Installation](/start/installation/). Check it with `taito-go version`, and
   get the latest with `taito-go upgrade`. A version of `development` is a
   build from source, which is newer than any release and fine to use. You can keep Taito CLI (Bash) installed; see
@@ -1299,7 +1299,7 @@ becomes `taito-go`:
 
 ```diff
 -      image: ghcr.io/taitounited/taito-cli:ci-gcp
-+      image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.6
++      image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.7
 …
 -          taito "db-deploy:${DEPLOY_ENV}"
 -          taito "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}"
@@ -1333,10 +1333,10 @@ did that the new one does not:
       runs-on: ubuntu-latest
       steps:
         - uses: actions/checkout@v4
-        - uses: TaitoUnited/taito-go@v1.0.0-preview.6
+        - uses: TaitoUnited/taito-go@v1.0.0-preview.7
           with:
             tools: container
-            tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.6
+            tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.7
         # Sign in to the cloud provider here
         - run: taito-go db-deploy:dev
         - run: taito-go deployment-deploy:dev "${GITHUB_SHA}"

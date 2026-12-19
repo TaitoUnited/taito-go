@@ -58,9 +58,9 @@ an image; see the Source checkout tab below.
     ```
 
     ```text
-    Downloading Taito Go 1.0.0-preview.6 for darwin_arm64 from https://github.com/TaitoUnited/taito-go/releases/download/v1.0.0-preview.6
-    Checksum 03d480b8… matches taito-go_1.0.0-preview.6_SHA256SUMS
-    Activated Taito Go 1.0.0-preview.6 at /home/me/.local/bin/taito-go
+    Downloading Taito Go 1.0.0-preview.7 for darwin_arm64 from https://github.com/TaitoUnited/taito-go/releases/download/v1.0.0-preview.7
+    Checksum 03d480b8… matches taito-go_1.0.0-preview.7_SHA256SUMS
+    Activated Taito Go 1.0.0-preview.7 at /home/me/.local/bin/taito-go
     ```
 
     The script downloads the archive of your computer and the checksum file
@@ -75,13 +75,13 @@ an image; see the Source checkout tab below.
 
     | Variable            | Use                                                           |
     | ------------------- | ------------------------------------------------------------- |
-    | `TAITO_VERSION`     | The version to install, such as `1.0.0-preview.6`.            |
+    | `TAITO_VERSION`     | The version to install, such as `1.0.0-preview.7`.            |
     | `TAITO_PREVIEW`     | `true` installs the newest version, previews included.        |
     | `TAITO_INSTALL_DIR` | Where the releases are kept. Default: `~/.local/share/taito`. |
     | `TAITO_BIN_DIR`     | Where `taito-go` is linked. Default: `~/.local/bin`.          |
 
     ```sh
-    curl -fsSL https://taitounited.github.io/taito-go/install.sh | TAITO_VERSION=1.0.0-preview.6 bash
+    curl -fsSL https://taitounited.github.io/taito-go/install.sh | TAITO_VERSION=1.0.0-preview.7 bash
     ```
 
     To read the script first, open
@@ -167,7 +167,7 @@ an image; see the Source checkout tab below.
     `~/.bashrc`:
 
     ```sh
-    export TAITO_TOOLS_IMAGE=ghcr.io/taitounited/taito-tools:base-1.0.0-preview.6
+    export TAITO_TOOLS_IMAGE=ghcr.io/taitounited/taito-tools:base-1.0.0-preview.7
     ```
 
     See
@@ -209,7 +209,7 @@ The completion files are in the `support` directory of the release or the
 checkout. `~/.local/share/taito/current` is a link to the active release,
 which the install script, `activate` and `taito-go upgrade` keep current, so
 the lines below need no change after an upgrade. A release before
-1.0.0-preview.6 makes no such link: name its directory instead, such as
+1.0.0-preview.5 makes no such link: name its directory instead, such as
 `taito-go_1.0.0-preview.4_darwin_arm64`.
 
 <Tabs syncKey="shell">
@@ -257,8 +257,8 @@ taito-go upgrade
 ```
 
 ```text
-Downloading Taito Go 1.0.0-preview.6 for darwin_arm64 from https://github.com/TaitoUnited/taito-go
-Taito Go 1.0.0-preview.6 is now the taito-go in /home/me/.local/bin. It was 1.0.0-preview.4.
+Downloading Taito Go 1.0.0-preview.7 for darwin_arm64 from https://github.com/TaitoUnited/taito-go
+Taito Go 1.0.0-preview.7 is now the taito-go in /home/me/.local/bin. It was 1.0.0-preview.4.
 'taito-go version --notes' prints what changed. To go back, run 'taito-go upgrade 1.0.0-preview.4'.
 ```
 
@@ -273,7 +273,7 @@ computer.
 | `taito-go upgrade 1.0.0-preview.4` | Installs that version, or goes back to it when it is installed. |
 | `taito-go upgrade --preview`       | Takes the newest version, previews included.                    |
 
-Releases before 1.0.0-preview.6 have no `upgrade` command: run the install
+Releases before 1.0.0-preview.5 have no `upgrade` command: run the install
 script again to upgrade from one of them. A build of a source checkout is
 upgraded with `git pull` and `make build`.
 

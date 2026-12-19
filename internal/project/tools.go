@@ -35,7 +35,7 @@ type Tools struct {
 	// overrides it.
 	//
 	// `{variant}` in the image stands for the variant of the `taito-tools`
-	// image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-1.0.0-preview.6`:
+	// image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-1.0.0-preview.7`:
 	// `variant` below, or the one that Taito chooses from the clouds that
 	// the project uses. An image without `{variant}` is used as it is.
 	Image string `yaml:"image" schema:"pattern=imageReference"`

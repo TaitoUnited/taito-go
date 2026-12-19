@@ -46,8 +46,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Installs taito-go 1.0.0-preview.6 and adds it to PATH
-      - uses: TaitoUnited/taito-go@v1.0.0-preview.6
+      # Installs taito-go 1.0.0-preview.7 and adds it to PATH
+      - uses: TaitoUnited/taito-go@v1.0.0-preview.7
 
       # Fails the job at once when a tool is missing or has the wrong version
       - run: taito-go doctor --strict --env "$ENV"
@@ -98,17 +98,17 @@ At a release tag, the action installs the release of that tag. Set `version`
 to install another one:
 
 ```yaml
-- uses: TaitoUnited/taito-go@v1.0.0-preview.6
+- uses: TaitoUnited/taito-go@v1.0.0-preview.7
   with:
     version: 1.0.0-preview.2
 ```
 
 | You use the action at                      | It installs                                                                    |
 | ------------------------------------------ | ------------------------------------------------------------------------------ |
-| A release tag, such as `@v1.0.0-preview.6` | That release.                                                                  |
+| A release tag, such as `@v1.0.0-preview.7` | That release.                                                                  |
 | A major tag, such as `@v1`                 | The latest release, which must have major version 1; otherwise the step fails. |
 | A commit SHA or a branch                   | The latest release.                                                            |
-| Any ref, with `version: 1.0.0-preview.6`   | 1.0.0-preview.6. `version: latest` installs the latest release.                |
+| Any ref, with `version: 1.0.0-preview.7`   | 1.0.0-preview.7. `version: latest` installs the latest release.                |
 
 The latest release is the newest one that is not a pre-release. A
 pre-release, such as `1.0.0-preview.1`, is installed only when `version`
@@ -121,10 +121,10 @@ commit SHA, also set `version`, so that the Taito Go version stays pinned
 too:
 
 ```yaml
-# Replace FULL_COMMIT_SHA with the commit of the v1.0.0-preview.6 tag
+# Replace FULL_COMMIT_SHA with the commit of the v1.0.0-preview.7 tag
 - uses: TaitoUnited/taito-go@FULL_COMMIT_SHA
   with:
-    version: 1.0.0-preview.6
+    version: 1.0.0-preview.7
 ```
 
 The action has no Windows release: run the job on a Linux or macOS runner,
@@ -146,7 +146,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: TaitoUnited/taito-go@v1.0.0-preview.6
+      - uses: TaitoUnited/taito-go@v1.0.0-preview.7
         with:
           args: config validate
       - run: taito-go task run --env dev unit-test
@@ -199,7 +199,7 @@ match exactly, such as a Terraform version that a state file requires, or
 when the runner is bare, such as a self-hosted runner without the cloud CLIs.
 
 Pick the [variant](/guides/ci-cd/overview/#tools-in-ci) of your provider, with
-the tag of your Taito Go version, such as `gcp-1.0.0-preview.6`. `taito-go` in
+the tag of your Taito Go version, such as `gcp-1.0.0-preview.7`. `taito-go` in
 the image runs in host mode, with the tools of the image, so the job needs no
 action:
 
@@ -207,7 +207,7 @@ action:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    container: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.6
+    container: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.7
     env:
       taito_mode: ci
       ENV: dev
@@ -227,10 +227,10 @@ uses `tools.image` of `taito.yaml`, or the `taito-tools` image of its own
 version:
 
 ```yaml
-- uses: TaitoUnited/taito-go@v1.0.0-preview.6
+- uses: TaitoUnited/taito-go@v1.0.0-preview.7
   with:
     tools: container
-    tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.6
+    tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.7
 ```
 
 Tasks, `npm` and Docker Compose stay on the runner, so tasks with secret
@@ -268,7 +268,7 @@ environments:
 ```yaml title=".github/workflows/deploy.yaml"
 steps:
   - uses: actions/checkout@v4
-  - uses: TaitoUnited/taito-go@v1.0.0-preview.6
+  - uses: TaitoUnited/taito-go@v1.0.0-preview.7
   - uses: aws-actions/configure-aws-credentials@v4
     with:
       role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
@@ -288,7 +288,7 @@ With `--alias`, the kubeconfig context is `acme-dev`, so set
 ```yaml title=".github/workflows/deploy.yaml"
 steps:
   - uses: actions/checkout@v4
-  - uses: TaitoUnited/taito-go@v1.0.0-preview.6
+  - uses: TaitoUnited/taito-go@v1.0.0-preview.7
   - uses: azure/login@v2
     with:
       client-id: ${{ vars.AZURE_CLIENT_ID }}

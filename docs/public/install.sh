@@ -11,8 +11,8 @@
 #
 # Settings, as environment variables:
 #
-#   TAITO_VERSION      the version to install, such as 1.0.0-preview.6 or
-#                      v1.0.0-preview.6. Without it: the latest release, or
+#   TAITO_VERSION      the version to install, such as 1.0.0-preview.7 or
+#                      v1.0.0-preview.7. Without it: the latest release, or
 #                      the newest preview while there is no release yet.
 #   TAITO_PREVIEW      "true" takes the newest version, previews included.
 #   TAITO_INSTALL_DIR  where the releases are kept; ~/.local/share/taito

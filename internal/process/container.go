@@ -2,8 +2,10 @@ package process
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -922,15 +924,25 @@ func (container Container) files(
 	values := container.values(command, false)
 
 	for _, name := range container.variables(command) {
-		for _, value := range filepath.SplitList(values[name]) {
+		for index, value := range filepath.SplitList(values[name]) {
 			if filepath.IsAbs(value) &&
 				(container.Home == "" || !within(filepath.Clean(value), withheld)) {
-				add(value, false)
+				// kubectl and the get-credentials commands of the cloud
+				// CLIs create the first file of KUBECONFIG when it is
+				// missing, so the tool gets its directory.
+				add(value, name == "KUBECONFIG" && index == 0 && missing(value))
 			}
 		}
 	}
 
 	return paths, err
+}
+
+// missing reports whether nothing is at path.
+func missing(path string) bool {
+	_, err := os.Lstat(path)
+
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 func (container Container) network() string {

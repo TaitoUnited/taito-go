@@ -1,0 +1,8 @@
+{
+  "name": "e2e-gke",
+  "private": true,
+  "scripts": {
+    "lint": "echo lint",
+    "deploy:ci": "bash scripts/ci.sh"
+  }
+}

@@ -58,6 +58,15 @@ func TestRewriteAddsConfirmations(t *testing.T) {
 		// Outside CI/CD the command stays as it is, with a checklist item.
 		{"scripts/other.sh", "taito db drop:pr-1", "taito-go db drop:pr-1"},
 		{"package.json", `"deploy": "taito deploy:dev"`, `"deploy": "taito-go deploy:dev"`},
+		// The labels after the tag are values files of the Helm release.
+		{"scripts/other.sh", `taito deployment deploy:"$env" "$tag" debug big`,
+			`taito-go deployment deploy:"$env" "$tag" --render scripts/helm-debug.yaml ` +
+				`--render scripts/helm-big.yaml`},
+		{"package.json", `"deploy": "taito deploy:dev 1.0 debug && echo ok"`,
+			`"deploy": "taito-go deploy:dev 1.0 --render scripts/helm-debug.yaml && echo ok"`},
+		// A label that the migration cannot read leaves the line alone.
+		{"scripts/other.sh", `taito deploy:dev "$tag" "$label"`,
+			`taito deploy:dev "$tag" "$label"`},
 	}
 
 	for _, test := range cases {

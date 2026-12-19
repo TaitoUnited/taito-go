@@ -3,82 +3,13 @@
 package integration
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/x509"
-	"crypto/x509/pkix"
-	"encoding/pem"
-	"math/big"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/TaitoUnited/taito-go/test/testcert"
 )
-
-// certificate is a PEM certificate and its PEM private key.
-type certificate struct {
-	cert, key []byte
-	parsed    *x509.Certificate
-	private   *ecdsa.PrivateKey
-}
-
-// newCertificate returns a certificate for name, signed by parent, or a
-// self-signed CA without a parent.
-func newCertificate(t *testing.T, name string, parent *certificate) certificate {
-	t.Helper()
-
-	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	template := &x509.Certificate{
-		SerialNumber: big.NewInt(time.Now().UnixNano()),
-		Subject:      pkix.Name{CommonName: name},
-		DNSNames:     []string{name},
-		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(24 * time.Hour),
-		KeyUsage:     x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
-	}
-
-	signer, signerKey := template, private
-
-	if parent == nil {
-		template.IsCA, template.BasicConstraintsValid = true, true
-		template.KeyUsage |= x509.KeyUsageCertSign
-	} else {
-		signer, signerKey = parent.parsed, parent.private
-	}
-
-	der, err := x509.CreateCertificate(rand.Reader, template, signer, &private.PublicKey, signerKey)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	parsed, err := x509.ParseCertificate(der)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	key, err := x509.MarshalPKCS8PrivateKey(private)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return certificate{
-		cert:    pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
-		key:     pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key}),
-		parsed:  parsed,
-		private: private,
-	}
-}
 
 // TestPostgresTLSCertificatesFromSecrets connects to a PostgreSQL server
 // that accepts only TLS connections with a client certificate, with the
@@ -86,9 +17,9 @@ func newCertificate(t *testing.T, name string, parent *certificate) certificate 
 func TestPostgresTLSCertificatesFromSecrets(t *testing.T) {
 	t.Parallel()
 
-	ca := newCertificate(t, "integration-ca", nil)
-	server := newCertificate(t, backendHost, &ca)
-	client := newCertificate(t, "postgres", &ca)
+	ca := testcert.New(t, "integration-ca", nil)
+	server := testcert.New(t, backendHost, &ca)
+	client := testcert.New(t, "postgres", &ca)
 
 	certs, err := filepath.EvalSymlinks(t.TempDir())
 
@@ -97,9 +28,9 @@ func TestPostgresTLSCertificatesFromSecrets(t *testing.T) {
 	}
 
 	for name, content := range map[string][]byte{
-		"ca.crt":     ca.cert,
-		"server.crt": server.cert,
-		"server.key": server.key,
+		"ca.crt":     ca.Cert,
+		"server.crt": server.Cert,
+		"server.key": server.Key,
 		// Only TLS with a client certificate whose name is the user.
 		"pg_hba.conf": []byte("local all all trust\nhostssl all all all cert\n"),
 	} {
@@ -152,9 +83,9 @@ databases:
     name: postgres
     user: postgres
 `)
-	p.write("secrets/ca.pem", string(ca.cert))
-	p.write("secrets/client.pem", string(client.cert))
-	p.write("secrets/client-key.pem", string(client.key))
+	p.write("secrets/ca.pem", string(ca.Cert))
+	p.write("secrets/client.pem", string(client.Cert))
+	p.write("secrets/client-key.pem", string(client.Key))
 
 	// The temporary directory of taito is in the project, which the tool
 	// containers mount.

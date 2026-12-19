@@ -268,6 +268,18 @@ func (m *migrator) callOf(line string, index, length int) call {
 		result.end = ends[next+count-1]
 		result.text = strings.Join(append(kept, tail...), " ")
 
+		if key := shortform.Key(words[:count]); key == "deploy" || key == "deployment-deploy" {
+			labels, end, problem := deployLabels(tokens[next+count:], ends[next+count:])
+
+			switch {
+			case problem != "":
+				result.text, result.problem = "", problem
+			case end > 0:
+				result.text += " " + labels
+				result.end = end
+			}
+		}
+
 		return result
 	}
 
@@ -278,6 +290,40 @@ func (m *migrator) callOf(line string, index, length int) call {
 }
 
 var commandWord = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// deployLabel is a label of deployment deploy:ENV TAG LABEL in the Bash
+// version, written as it is.
+var deployLabel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
+
+// deployLabels converts the labels that follow the tag of deployment
+// deploy:ENV TAG LABEL ... of the Bash version, whose helm plugin added the
+// values file scripts/helm-LABEL.yaml for each, to --render options. args
+// are the tokens after the command words and ends their ends on the line.
+// It returns the tag and the options, and the end of the last label, or
+// a problem when a label is not written as it is; end is 0 without
+// labels.
+func deployLabels(args []string, ends []int) (text string, end int, problem string) {
+	if len(args) < 2 || slices.ContainsFunc(args, func(arg string) bool {
+		return strings.HasPrefix(unquote(arg), "-")
+	}) {
+		return "", 0, ""
+	}
+
+	words := []string{args[0]}
+
+	for _, label := range args[1:] {
+		if !deployLabel.MatchString(label) {
+			return "", 0, "the helm plugin of the Bash version added scripts/helm-LABEL.yaml for each " +
+				"label after the tag, and the migration cannot read " + label + " as one; pass each " +
+				"file with --render, such as '" + cliname.Command +
+				" deploy:ENV TAG --render scripts/helm-LABEL.yaml'"
+		}
+
+		words = append(words, "--render", "scripts/helm-"+label+".yaml")
+	}
+
+	return strings.Join(words, " "), ends[len(ends)-1], ""
+}
 
 // quoteOf returns the quote around a token, or "".
 func quoteOf(text string) string {

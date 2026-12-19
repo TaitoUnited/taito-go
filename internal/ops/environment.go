@@ -70,6 +70,17 @@ func secretRef(config project.Effective, alias, purpose string) (project.Secret,
 // the secret.
 const readPurpose = "read it"
 
+// ReadOnlyNamespace returns the Kubernetes namespace of ref when it is
+// another namespace than that of the environment of config, where Taito
+// only reads the secret, or "".
+func ReadOnlyNamespace(config project.Effective, ref project.Secret) string {
+	if ref.Kubernetes != nil && foreignNamespace(config, ref.Kubernetes) {
+		return ref.Kubernetes.Namespace
+	}
+
+	return ""
+}
+
 // foreignNamespace reports whether kube is a Kubernetes secret of another
 // namespace than that of the environment, which Taito only reads.
 func foreignNamespace(config project.Effective, kube *project.KubernetesSecret) bool {

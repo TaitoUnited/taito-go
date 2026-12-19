@@ -48,6 +48,20 @@ func TestReleaseCommands(t *testing.T) {
 	}
 }
 
+// A workflow step that removes a release succeeds when it is gone.
+func TestUninstallIfPresent(t *testing.T) {
+	commands, err := Release{Context: "ctx", Namespace: "ns"}.UninstallIfPresent("app")
+
+	if err != nil || len(commands) != 1 || process.QuoteArgs(commands[0].Arguments) !=
+		"helm --kube-context ctx --namespace ns uninstall --ignore-not-found app" {
+		t.Fatalf("%v: %v", commands, err)
+	}
+
+	if _, err := (Release{}).UninstallIfPresent("app"); err == nil {
+		t.Error("uninstalled without a context")
+	}
+}
+
 func TestReleaseCommandErrors(t *testing.T) {
 	for _, test := range []struct {
 		release   Release

@@ -435,7 +435,8 @@ func credentialName(name string) bool {
 
 // secretName tells whether value names one of secrets, with or without the
 // property of the secret, as the variable that holds the name of a secret
-// does.
+// does, also with a prefix such as PROJECT-ENV-, which the names of the
+// Bash version had: e2e-dev-db-app.password names db-app.password.
 func secretName(secrets map[string]Secret, value string) bool {
 	if value == "" {
 		return false
@@ -444,8 +445,13 @@ func secretName(secrets map[string]Secret, value string) bool {
 	base, _, _ := strings.Cut(value, ".")
 
 	for name := range secrets {
-		if own, _, _ := strings.Cut(name, "."); name == value || own == value || own == base {
-			return true
+		own, _, _ := strings.Cut(name, ".")
+
+		for _, candidate := range []string{value, base} {
+			if candidate == name || candidate == own ||
+				strings.HasSuffix(candidate, "-"+name) || strings.HasSuffix(candidate, "-"+own) {
+				return true
+			}
 		}
 	}
 

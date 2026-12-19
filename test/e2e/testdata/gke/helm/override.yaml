@@ -1,0 +1,3 @@
+# Read by Helm after the rendered file by deploy --values in the end-to-end
+# suite, so that its greeting wins over both.
+greeting: from the values file

@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.global.project }}-{{ .Values.global.env }}-server
+  labels: {app: server, taito-e2e: "true"}
+spec:
+  replicas: {{ .Values.server.replicas }}
+  selector:
+    matchLabels: {app: server}
+  template:
+    metadata:
+      labels: {app: server, taito-e2e: "true"}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: server
+          image: busybox:1.37
+          command: [sh, -c, 'echo started && exec sleep 100000']
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+          env:
+            - name: IMAGE_TAG
+              value: {{ .Values.build.imageTag | quote }}
+            {{- range $name, $value := .Values.server.env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- range $name, $secret := .Values.server.secrets }}
+            {{- $parts := splitList "." $secret }}
+            - name: {{ $name }}
+              valueFrom:
+                secretKeyRef: {name: {{ index $parts 0 | quote }}, key: {{ index $parts 1 | quote }}}
+            {{- end }}

@@ -67,7 +67,7 @@ func TestEnvironmentPlanMatchesExecution(t *testing.T) {
 		{
 			"destroy",
 			[]string{
-				"helm --kube-context ctx --namespace dev-demo uninstall demo",
+				"helm --kube-context ctx --namespace dev-demo uninstall --ignore-not-found demo",
 				"terraform init -reconfigure",
 				"terraform destroy -auto-approve -state=/",
 			},

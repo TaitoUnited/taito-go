@@ -1,0 +1,4 @@
+%syntax-version=1.0.0
+%project=e2e-gke
+
+greeting 2026-12-19T00:00:00Z taito-e2e <taito-e2e@example.com> # A table with one row

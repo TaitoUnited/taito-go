@@ -48,6 +48,19 @@ var releaseArgs = map[string]int{
 	"uninstall": 1,
 }
 
+// UninstallIfPresent uninstalls the release name, and succeeds when it is
+// not installed, as a workflow step that removes a deployment does: after
+// environment down, environment destroy runs it again.
+func (release Release) UninstallIfPresent(name string) ([]process.Command, error) {
+	if _, err := release.Commands("uninstall", []string{name}); err != nil {
+		return nil, err
+	}
+
+	return []process.Command{
+		release.scoped().Command("uninstall", "--ignore-not-found", name),
+	}, nil
+}
+
 func (release Release) Commands(operation string, args []string) ([]process.Command, error) {
 	if release.Context == "" || release.Namespace == "" {
 		return nil, errors.New(

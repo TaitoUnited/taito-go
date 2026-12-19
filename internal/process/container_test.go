@@ -220,6 +220,49 @@ func volumes(command Command) []string {
 	return mounts
 }
 
+// gcloud container clusters get-credentials creates the first file of
+// KUBECONFIG when it is missing, so it gets the directory of the file; a
+// file that exists is mounted alone, and a missing later file not at all.
+func TestContainerMountsTheDirectoryOfAMissingKubeconfig(t *testing.T) {
+	container, _, _ := testContainer(t, nil)
+	outside, other := t.TempDir(), t.TempDir()
+	kubeconfig := filepath.Join(outside, "kubeconfig")
+
+	mounted := func() []string {
+		t.Helper()
+
+		wrapped, err := container.Wrap(New("", "gcloud", "container", "clusters",
+			"get-credentials", "c"), false, false)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return volumes(wrapped)
+	}
+
+	container.Environ = []string{
+		"KUBECONFIG=" + kubeconfig + string(os.PathListSeparator) + filepath.Join(other, "x"),
+	}
+
+	if got := mounted(); !slices.Contains(got, outside+":"+outside) ||
+		slices.ContainsFunc(
+			got,
+			func(mount string) bool { return strings.HasPrefix(mount, other) },
+		) {
+		t.Errorf("missing kubeconfig: %q", got)
+	}
+
+	if err := os.WriteFile(kubeconfig, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := mounted(); !slices.Contains(got, kubeconfig+":"+kubeconfig) ||
+		slices.Contains(got, outside+":"+outside) {
+		t.Errorf("kubeconfig that exists: %q", got)
+	}
+}
+
 // Files that a command names outside the project are mounted too.
 func TestContainerMountsTheFilesOfACommand(t *testing.T) {
 	container, home, project := testContainer(t, nil)

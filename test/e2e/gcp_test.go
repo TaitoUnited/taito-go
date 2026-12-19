@@ -17,11 +17,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -30,6 +32,10 @@ const (
 	sandboxProject = "taito-teemu-sandbox"
 	sandboxAccount = "taito-e2e@taito-teemu-sandbox.iam.gserviceaccount.com"
 	sandboxRegion  = "europe-north1"
+	// sandboxBucket holds the Terraform state, with object versions.
+	sandboxBucket = "taito-teemu-sandbox-tfstate"
+	// sandboxRegistry is the image repository of the shared module.
+	sandboxRegistry = "europe-north1-docker.pkg.dev/taito-teemu-sandbox/taito-e2e"
 )
 
 // ansi matches the escape sequences that Terraform colours its output with.
@@ -115,6 +121,11 @@ func newSandbox(t *testing.T) *sandbox {
 // run runs a program in the example project and returns its output and
 // whether it succeeded.
 func (box *sandbox) run(name string, args ...string) (string, error) {
+	return box.runInput("", name, args...)
+}
+
+// runInput is run with input on stdin.
+func (box *sandbox) runInput(input, name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 
 	defer cancel()
@@ -123,10 +134,85 @@ func (box *sandbox) run(name string, args ...string) (string, error) {
 
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir, cmd.Env = box.directory, box.env
+
+	if input != "" {
+		cmd.Stdin = strings.NewReader(input)
+	}
+
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()
 
 	return ansi.ReplaceAllString(out.String(), ""), err
+}
+
+// start starts taito with the arguments in the background, for a command
+// that runs until Ctrl-C, such as a port forward. The function that it
+// returns interrupts the command as Ctrl-C does, waits for it to end and
+// returns its output.
+func (box *sandbox) start(args ...string) func() string {
+	box.t.Helper()
+
+	var out syncBuffer
+
+	cmd := exec.Command(box.binary, args...)
+	cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = box.directory, box.env, &out, &out
+
+	if err := cmd.Start(); err != nil {
+		box.t.Fatalf("start %s: %v", strings.Join(args, " "), err)
+	}
+
+	done := make(chan struct{})
+
+	go func() {
+		_ = cmd.Wait()
+
+		close(done)
+	}()
+
+	stopped := false
+	stop := func() string {
+		if !stopped {
+			stopped = true
+			_ = cmd.Process.Signal(os.Interrupt)
+
+			select {
+			case <-done:
+			case <-time.After(30 * time.Second):
+				box.t.Errorf("%s did not end on an interrupt", strings.Join(args, " "))
+
+				_ = cmd.Process.Kill()
+
+				<-done
+			}
+		}
+
+		return ansi.ReplaceAllString(out.String(), "")
+	}
+
+	box.t.Cleanup(func() { stop() })
+
+	return stop
+}
+
+// syncBuffer is a buffer that a running command writes while the test
+// reads it.
+type syncBuffer struct {
+	mutex  sync.Mutex
+	buffer bytes.Buffer
+}
+
+func (b *syncBuffer) Write(data []byte) (int, error) {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+
+	return b.buffer.Write(data)
+}
+
+func (b *syncBuffer) String() string {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+
+	return b.buffer.String()
 }
 
 // tool runs a program other than taito, and fails the test if it fails.
@@ -149,13 +235,105 @@ func (box *sandbox) tool(name string, args ...string) string {
 func (box *sandbox) taito(args ...string) string {
 	box.t.Helper()
 
-	out, err := box.run(box.binary, args...)
+	return box.taitoInput("", args...)
+}
+
+// taitoInput is taito with input on stdin.
+func (box *sandbox) taitoInput(input string, args ...string) string {
+	box.t.Helper()
+
+	out, err := box.runInput(input, box.binary, args...)
 
 	if err != nil {
 		box.t.Fatalf("taito-go %s: %v\n%s", strings.Join(args, " "), err, tail(out, 60))
 	}
 
 	return out
+}
+
+// removeState removes the Terraform state under prefix of the state
+// bucket, with every old version of it, which a destroyed environment
+// leaves behind: the state of nothing.
+func (box *sandbox) removeState(prefix string) error {
+	// stdout alone: gcloud warns about the impersonation on stderr.
+	command := exec.Command("gcloud", "auth", "print-access-token")
+	command.Dir, command.Env = box.directory, box.env
+	token, err := command.Output()
+
+	if err != nil {
+		return fmt.Errorf("get an access token: %w", err)
+	}
+
+	request := func(method, url string) (*http.Response, error) {
+		req, err := http.NewRequestWithContext(context.Background(), method, url, nil)
+
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
+
+		return http.DefaultClient.Do(req)
+	}
+
+	objects := "https://storage.googleapis.com/storage/v1/b/" + sandboxBucket + "/o"
+	response, err := request(
+		http.MethodGet,
+		objects+"?versions=true&prefix="+url.QueryEscape(prefix),
+	)
+
+	if err != nil {
+		return err
+	}
+
+	var listed struct {
+		Items []struct {
+			Name       string `json:"name"`
+			Generation string `json:"generation"`
+		} `json:"items"`
+	}
+
+	err = json.NewDecoder(response.Body).Decode(&listed)
+	_ = response.Body.Close()
+
+	if err != nil {
+		return fmt.Errorf("list the state under %s: %w", prefix, err)
+	}
+
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("list the state under %s: %s", prefix, response.Status)
+	}
+
+	for _, item := range listed.Items {
+		response, err := request(http.MethodDelete,
+			objects+"/"+url.PathEscape(item.Name)+"?generation="+item.Generation)
+
+		if err != nil {
+			return err
+		}
+
+		_ = response.Body.Close()
+
+		if response.StatusCode != http.StatusNoContent &&
+			response.StatusCode != http.StatusNotFound {
+			return fmt.Errorf("delete %s: %d", item.Name, response.StatusCode)
+		}
+	}
+
+	return nil
+}
+
+// removeImage removes the image with the tag of the sandbox registry, with
+// its other tags, as a run pushes the image for itself alone.
+func (box *sandbox) removeImage(image, tag string) error {
+	out, err := box.run("gcloud", "artifacts", "docker", "images", "delete",
+		sandboxRegistry+"/"+image+":"+tag, "--delete-tags", "--quiet")
+
+	if err != nil && !strings.Contains(out, "NOT_FOUND") && !strings.Contains(out, "not found") {
+		return fmt.Errorf("delete %s:%s: %w\n%s", image, tag, err, tail(out, 5))
+	}
+
+	return nil
 }
 
 func tail(text string, lines int) string {
@@ -244,6 +422,13 @@ func TestPullRequestEnvironment(t *testing.T) {
 
 		if err != nil {
 			t.Errorf("destroy %s: %v\n%s", env, err, tail(out, 60))
+		} else if err := box.removeState("taito-e2e/" + env + "/"); err != nil {
+			// The state of a failed destroy stays, for a destroy by hand.
+			t.Errorf("the state of %s is left behind: %v", env, err)
+		}
+
+		if err := box.removeImage("server", tag); err != nil {
+			t.Errorf("the image is left behind: %v", err)
 		}
 
 		for what, list := range map[string][]string{

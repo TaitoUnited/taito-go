@@ -133,9 +133,27 @@ These are not part of `make verify`:
   Google Cloud sandbox project. It needs the credentials of that project.
   One test runs `examples/gcp-cloud-run`; another migrates
   `test/e2e/testdata/bash-gcp`, a project of the Bash version, and runs the
-  result; a third runs the Helm release of `test/e2e/testdata/gke` on the
-  Kubernetes cluster of the sandbox, in container mode with the
-  `taito-tools:gcp` image.
+  result. The others run on the Kubernetes cluster of the sandbox, in
+  container mode with the `taito-tools:gcp` image, in namespaces of their own
+  that they remove:
+  - `TestKubernetesEnvironment` runs the Helm release of
+    `test/e2e/testdata/gke`: apply, a second `pr-*` environment beside the
+    first, deploy, restart and rollback, a deploy that the cluster refuses,
+    `deploy --render` and `--values`,
+    the `kubernetes` commands (show, wait, logs, copy-to, copy-from, forward,
+    scale), a secret round trip, `stop:ENV` and destroy.
+  - `TestKubernetesDatabaseProxy` creates PostgreSQL that accepts only
+    client certificates and a TCP proxy pod, and runs the database commands
+    of `test/e2e/testdata/gke-database` through the proxy, with the
+    certificates from a secret of another namespace, including dump, import
+    and restore.
+  - `TestMigratedKubernetesProject` migrates `test/e2e/testdata/bash-gke`, a
+    project of the full-stack template with the `kubectl` and `helm` plugins,
+    the database proxy and Sqitch, does the checklist as a person would, and
+    runs the result: apply, the CI script of the project, connect with a
+    password and a client certificate, status and stop.
+  - `TestAuth` runs `auth` with a kubeconfig that does not exist yet, in the
+    tools image and with the tools of this computer.
 
 ## Documentation checks
 

@@ -267,3 +267,27 @@ func TestKubernetesDatabaseProxy(t *testing.T) {
 		}
 	}
 }
+
+// TestKubernetesContext checks the kube context of a GKE cluster:
+// kubernetes_cluster is the whole context, as full-stack-template sets it
+// from kubernetes_cluster_prefix and kubernetes_name, or the prefix alone.
+func TestKubernetesContext(t *testing.T) {
+	for cluster, want := range map[string]string{
+		"gke_acme-zone_europe-west1_common-kube": "gke_acme-zone_europe-west1_common-kube",
+		"gke_acme-zone_europe-west1_":            "gke_acme-zone_europe-west1_common-kube",
+	} {
+		m := newTestMigrator()
+		m.consumed = map[string]bool{}
+		m.checklist = checklist{}
+
+		got := m.kubernetesSection("dev", map[string]string{
+			"taito_namespace":    "orders-dev",
+			"kubernetes_cluster": cluster,
+			"kubernetes_name":    "common-kube",
+		}, []any{"kubectl"})
+
+		if got["context"] != want {
+			t.Errorf("%s: context %v, want %s", cluster, got["context"], want)
+		}
+	}
+}

@@ -157,6 +157,12 @@ func TestMigratedProject(t *testing.T) {
 
 		if err != nil {
 			t.Errorf("destroy %s: %v\n%s", env, err, tail(out, 60))
+		} else if err := box.removeState("e2e-bash/" + env + "/"); err != nil {
+			t.Errorf("the state of %s is left behind: %v", env, err)
+		}
+
+		if err := box.removeImage("e2e-bash-server", tag); err != nil {
+			t.Errorf("the image is left behind: %v", err)
 		}
 
 		for what, list := range map[string][]string{

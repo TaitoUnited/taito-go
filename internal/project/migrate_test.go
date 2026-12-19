@@ -811,6 +811,14 @@ func TestSecretsForm(t *testing.T) {
 	); form.store != "" {
 		t.Errorf("one secret: %+v", form)
 	}
+
+	// The namespace of a Kubernetes secret is one of its store settings,
+	// which secretDefaults must reproduce.
+	if got := storeSettings(Secret{Kubernetes: &KubernetesSecret{
+		Name: "db-ssl", Key: "ca", Namespace: "common",
+	}}); got["namespace"] != "common" {
+		t.Errorf("kubernetes store settings: %v", got)
+	}
 }
 
 func TestReplaceEnvironmentName(t *testing.T) {

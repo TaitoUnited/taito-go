@@ -525,6 +525,19 @@ func (request *shortRequest) form(form shortform.Form, read reading) ([]string, 
 		args = slices.Delete(slices.Clone(args), index, index+1)
 	}
 
+	// deploy:ENV TAG LABEL of the Bash version added scripts/helm-LABEL.yaml
+	// for each label after the tag.
+	if form.Arguments == "[TAG]" {
+		if index := firstArgument(cmd, args); index >= 0 {
+			return nil, request.usage(
+				"%s takes one TAG, and %q follows it; for a label of the Bash version, which "+
+					"added the Helm values file scripts/helm-LABEL.yaml, use --render "+
+					"scripts/helm-%s.yaml",
+				form.Name, args[index], args[index],
+			)
+		}
+	}
+
 	if target != "" {
 		words = append(words, target)
 	}

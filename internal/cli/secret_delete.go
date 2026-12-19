@@ -100,20 +100,31 @@ func namedSecrets(config project.Effective, aliases []string) ([]secretMethod, e
 
 // environmentSecrets returns the secrets of the environment of config in
 // alias order, except those that another environment has in the same
-// store, which it names on stderr.
+// store and those of another Kubernetes namespace, which Taito only reads;
+// it names them on stderr.
 func (app *App) environmentSecrets(config project.Effective) ([]secretMethod, error) {
 	var selected []secretMethod
 
 	for _, alias := range slices.Sorted(maps.Keys(config.Secrets)) {
 		ref := config.Secrets[alias]
+		note := ""
 
-		if ref.SharedWith != "" {
-			note := fmt.Sprintf(
+		switch namespace := ops.ReadOnlyNamespace(config, ref); {
+		case ref.SharedWith != "":
+			note = fmt.Sprintf(
 				"Kept secret %q, which %s has in the same store.",
 				alias,
 				ref.SharedWith,
 			)
+		case namespace != "":
+			note = fmt.Sprintf(
+				"Kept secret %q, which Taito only reads in Kubernetes namespace %q.",
+				alias,
+				namespace,
+			)
+		}
 
+		if note != "" {
 			if err := ui.Write(app.Stderr, ui.Text(note)); err != nil {
 				return nil, err
 			}

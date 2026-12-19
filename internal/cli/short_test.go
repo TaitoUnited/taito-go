@@ -1132,3 +1132,32 @@ environments:
 		t.Fatalf("%q, %v, %v; want %q", strings.Join(got, " "), translated, err, want)
 	}
 }
+
+// TestShortDeployRefusesLabels checks that deploy:ENV TAG LABEL of the Bash
+// version, whose labels added values files, names the --render option.
+func TestShortDeployRefusesLabels(t *testing.T) {
+	app := shortApp(t, `version: 1
+deployments:
+  terraform:
+    app: {directory: infra/app}
+  workflows:
+    deploy: [{terraform: app}]
+environments:
+  dev: {}
+`)
+
+	_, _, err := app.shortCommand(newRoot(app), []string{"deploy:dev", "1.2.3", "debug"})
+
+	if err == nil || !strings.Contains(err.Error(), "--render scripts/helm-debug.yaml") {
+		t.Fatalf("deploy:dev 1.2.3 debug: %v", err)
+	}
+
+	got, _, err := app.shortCommand(newRoot(app), []string{
+		"deploy:dev", "1.2.3", "--render", "scripts/helm-debug.yaml",
+	})
+
+	if want := "deploy --env dev --image-tag 1.2.3 deploy --render scripts/helm-debug.yaml"; err != nil ||
+		strings.Join(got, " ") != want {
+		t.Fatalf("%q, %v; want %q", strings.Join(got, " "), err, want)
+	}
+}

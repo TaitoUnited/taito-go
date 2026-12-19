@@ -1310,7 +1310,8 @@ func (app *App) secretCommands() []*cobra.Command {
 				"Kubernetes secret, which stays with its other keys, or empty without any, an AWS Secrets Manager secret, which AWS keeps for\n" +
 				"its recovery window of 30 days, a parameter of the SSM Parameter Store, or a file. A secret without\n" +
 				"a value is skipped. --all leaves out a secret that another environment, or a pattern such as\n" +
-				"pr-*, has in the same store, and says so. Remove asks for confirmation unless --yes is given; without a terminal, --yes is\n" +
+				"pr-*, has in the same store, and a Kubernetes secret of another namespace, which Taito only reads,\n" +
+				"and says so. Remove asks for confirmation unless --yes is given; without a terminal, --yes is\n" +
 				"required. --plan lists the secrets and their stores without deleting anything.\n\n" + secretEnvHelp,
 			args:    cobra.ArbitraryArgs,
 			targets: secretTargets,

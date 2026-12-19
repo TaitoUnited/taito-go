@@ -1293,6 +1293,14 @@ func (m *migrator) databases(
 		m.kubernetesProxy(environment, alias, &database, settings, plugins)
 		m.databaseTLS(environment, alias, &database, settings, secrets)
 
+		// The sqitch-db plugin ran Sqitch in the directory named like the
+		// database, when it had a sqitch.conf.
+		if pluginEnabled(plugins, "sqitch-db", environment) && m.directory != "" {
+			if _, err := os.Stat(filepath.Join(m.directory, alias, "sqitch.conf")); err == nil {
+				database.MigrationsDirectory = alias
+			}
+		}
+
 		databases[alias] = database
 	}
 

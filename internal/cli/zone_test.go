@@ -64,7 +64,7 @@ func TestZoneCommandsRunTheLifecycleWorkflowsInZone(t *testing.T) {
 		"apply":   {"terraform init -reconfigure", "terraform apply -auto-approve -state=zone.tfstate", "helm --kube-context acme-dev --namespace infra-zone upgrade --install ingress"},
 		"init":    {"terraform init -reconfigure", "terraform plan -state=zone.tfstate"},
 		"status":  {"terraform output -state=zone.tfstate"},
-		"destroy": {"helm --kube-context acme-dev --namespace infra-zone uninstall ingress", "terraform init -reconfigure", "terraform destroy -auto-approve -state=zone.tfstate"},
+		"destroy": {"helm --kube-context acme-dev --namespace infra-zone uninstall --ignore-not-found ingress", "terraform init -reconfigure", "terraform destroy -auto-approve -state=zone.tfstate"},
 	} {
 		t.Run(action, func(t *testing.T) {
 			out := invoke(t, zoneFixture, "zone", action, "--yes")

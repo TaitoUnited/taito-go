@@ -1,0 +1,8 @@
+services:
+  e2e-gke-server:
+    image: busybox:1.37
+    command: [sh, -c, 'exec sleep 100000']
+  e2e-gke-database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: secret1234

@@ -13,12 +13,16 @@ This project adheres to [Semantic Versioning](https://semver.org/). The Go versi
 - **The alias `clean:TARGET`** runs `compose recreate TARGET`. A bare `clean` runs a task of the project with that name.
 - Fixed: an alias that takes a tag, such as `deploy:ENV TAG`, took the value of an option before the tag as the tag.
 - Fixed: the reference listed `[:TARGET]` for the aliases of commands that take no target, such as `status[:ENV]`.
+- Fixed: with the tools in a container, `auth` could not add the context of a GKE, EKS or AKS cluster when `KUBECONFIG` named a file that did not exist yet: the tool now gets the directory of the file and creates it.
+- Fixed: `environment destroy` failed after `environment down` (`stop:ENV`) with "release: not found", as Helm refused to uninstall the release a second time. A workflow step that uninstalls a release now succeeds when the release is gone.
+- Fixed: `deploy:ENV TAG LABEL`, a deployment with a label of the Bash version, failed with "expected deploy WORKFLOW"; it now says to pass `--render scripts/helm-LABEL.yaml`.
 
 ### Databases and secrets
 
 - **TLS certificates from secrets.** `postgresTLS` and `mysqlTLS` take the CA, the client certificate and the key from secrets with `caSecret`, `certificateSecret` and `keySecret`. The database commands write them to files that only you can read, in a temporary directory, and remove it when they end. `--plan` reads no secret.
 - **A Kubernetes secret in another namespace.** `namespace` of a `kubernetes` secret, or of `secretDefaults.kubernetes`, reads the secret from another namespace than that of the environment. Taito only reads such a secret: `secret write`, `generate` and `remove` refuse it.
 - **A database proxy in another namespace.** `proxy.kubernetes.namespace` forwards the port to a proxy pod in another namespace, found by the selector of the target alone.
+- Fixed: `environment destroy --secrets` and `secret remove --all` failed on a Kubernetes secret of another namespace; they now leave it out and say so.
 
 ### Migration from Taito CLI (Bash)
 
@@ -27,6 +31,12 @@ This project adheres to [Semantic Versioning](https://semver.org/). The Go versi
 - **The checklist lists more:** source files that run `taito`, which the migration does not edit; the readers of `taito_mode`, also when the project sets it; the lines that name `taito-config.sh` or `scripts/taito/`, which the last step deletes; and `taito build release:ENV`, which has no command in the Go version.
 - **`taito_branch`** is written for each environment as the Bash version worked it out, when a project file reads it.
 - **Database TLS and the Kubernetes proxy.** Outside `local`, a database gets `postgresTLS` with `mode: require`, as the Bash version used, and `caSecret`, `certificateSecret` and `keySecret` for the secrets `INSTANCE-db-ssl.ca`, `.cert` and `.key` of `taito_secrets`; MySQL gets `mysqlTLS` when the CA is among them. With the `kubectl` plugin, those secrets go to the `kubernetes` store, in the namespace of a `copy/NAMESPACE` or `read/NAMESPACE` method. `kubernetes_db_proxy_enabled=true` becomes `proxy.kubernetes` in the namespace `db-proxy`, with a target whose selector the checklist asks you to check, and the checklist lists the lines that name a certificate that the Bash version copied into the namespace of the environment.
+- **Deployment labels.** `taito deployment deploy:ENV TAG LABEL` in a script becomes `taito-go deploy:ENV TAG --render scripts/helm-LABEL.yaml`, the values file that the label added in the Bash version.
+- **Sqitch.** With the `sqitch-db` plugin, a database whose directory has `sqitch.conf` gets `migrationsDirectory`, which the database commands of the Go version need.
+- Fixed: the Kubernetes context of a cluster whose `kubernetes_cluster_prefix` ends in `_`, as with GKE, named the cluster twice.
+- Fixed: `secretDefaults` was not written for a project with a Helm release named after the environment, and it dropped the `namespace` of Kubernetes secrets.
+- Fixed: `config validate` warned that a variable such as `db_database_app_secret` looked like a credential when it held the name of a secret with the prefix `PROJECT-ENV-` of the Bash version.
+- Fixed: the checklist item for the secrets of an environment with the `kubectl` plugin did not say how the plugin named its secrets or that they belong under the environment.
 - **A setting that only some environments set** and that a project file reads, such as `db_database_ssl_ca_secret` in `scripts/helm.yaml`, becomes an empty variable that those environments override, so the file renders everywhere as it did in the Bash version. A file that reads it as `${NAME-default}` keeps it unset.
 - **A setting that a rendered values file reads and that no environment sets** goes on the checklist (`unset-settings`) with the lines that read it, as it is usually a leftover or a typo: the Bash version rendered it empty, and Taito stops with an error. The item goes when the lines are gone or the names are under `variables`.
 - **Bare references in rendered files.** A Helm or Terraform values file that reads `$NAME` gets `${NAME}` for the names that the project sets or Taito provides, and the `$$` of a Helm values file becomes `$`, as `envsubst` read them in the Bash version; the other bare references go on the checklist (`bare-references`), as Taito passes them on as text.

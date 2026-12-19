@@ -1049,12 +1049,15 @@ func (m *migrator) checkSecrets(environment string, full map[string]string) {
 		Kind:  ItemDecide,
 		Title: "Add the secrets of " + environment + " under secrets",
 		Why: "the migration cannot tell where the Bash version kept " + joinAnd(missing) +
-			": it writes the files of the docker-compose plugin in local, and the secrets of the " +
-			"gcp-secrets, aws-secrets and aws-secrets-ssm plugins of an environment without the " +
-			"kubectl plugin, which kept secrets in Kubernetes",
-		Do: "Write each secret under secrets with the store that holds its value now (google, aws, " +
-			"kubernetes or file) and a generate setting, or secretDefaults for them all. " +
-			"'" + cliname.Command + " config migrate --check' lists them until they are there.",
+			": it writes the files of the docker-compose plugin in local and the secrets of the " +
+			"gcp-secrets, aws-secrets and aws-secrets-ssm plugins, but not the Kubernetes secrets " +
+			"of the kubectl plugin, which a secrets plugin may have filled from another store",
+		Do: "Write each secret under environments." + environment + ".secrets, or under secrets " +
+			"when no other environment has it, with the store that holds its value now (google, " +
+			"aws, kubernetes or file) and a generate setting. The kubectl plugin kept NAME.KEY as " +
+			"the key KEY of the Kubernetes secret NAME in the namespace of the environment, such as " +
+			"kubernetes: {name: NAME, key: KEY}. '" + cliname.Command + " config migrate --check' " +
+			"lists the secrets as differences until they are there; then mark this as done.",
 		Guide: guideSecrets,
 	})
 }
@@ -1122,7 +1125,14 @@ func (m *migrator) kubernetesSection(
 
 	m.consumed["taito_namespace"] = true
 	cluster, name := full["kubernetes_cluster"], full["kubernetes_name"]
-	context := cluster + name
+	// kubernetes_cluster is the context, which full-stack-template sets to
+	// ${kubernetes_cluster_prefix}${kubernetes_name}; a cluster that ends
+	// in _ is the prefix alone.
+	context := cluster
+
+	if strings.HasSuffix(cluster, "_") {
+		context = cluster + name
+	}
 
 	if !strings.HasPrefix(cluster, "gke_") || name == "" {
 		context = cmp.Or(name, namespace)

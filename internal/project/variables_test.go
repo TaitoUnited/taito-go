@@ -243,10 +243,12 @@ variables:
   KEY_FILE: keys/dev.pem
   db_database_app_secret: db-app
   db_database_mgr_secret: db-mgr.password
+  db_other_secret: orders-dev-db-other.password
   STRIPE: ` + "sk_" + `live_0123456789abcdefghijklmn
 secrets:
   db-app.password: {file: {path: secrets/app}}
   db-mgr.password: {file: {path: secrets/mgr}}
+  db-other.password: {file: {path: secrets/other}}
 environments:
   local:
     variables:
@@ -274,7 +276,7 @@ environments:
 
 	for _, unwanted := range []string{
 		"DOMAIN", "db_password_secret_name", "KEY_FILE",
-		"db_database_app_secret", "db_database_mgr_secret", "local_password",
+		"db_database_app_secret", "db_database_mgr_secret", "db_other_secret", "local_password",
 	} {
 		if strings.Contains(warnings, "variable "+unwanted) {
 			t.Errorf("warning about %s:\n%s", unwanted, warnings)

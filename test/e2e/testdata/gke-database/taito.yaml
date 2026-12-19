@@ -1,0 +1,82 @@
+# A database as a migrated project of the Bash version reaches it on
+# Kubernetes: PostgreSQL that accepts only TLS with a client certificate,
+# behind a TCP proxy pod in a namespace of its own, with the certificates in
+# a Kubernetes secret of a namespace that holds shared database settings.
+# The end-to-end suite creates the namespaces, the database and the proxy
+# on the cluster taito-e2e-gke of the sandbox project for each run.
+version: 1
+name: taito-e2e-gke-database
+
+kubernetes:
+  context: gke_taito-teemu-sandbox_europe-north1-a_taito-e2e-gke
+  namespace: taito-e2e-${env.name}
+  # The selector of the project, which the proxy pod does not have.
+  selector: project=taito-e2e
+  targets:
+    db-proxy:
+      selector: app=db-proxy
+
+# The certificates are keys of one Kubernetes secret of the namespace that
+# holds the shared database settings.
+secretDefaults:
+  store: kubernetes
+  kubernetes:
+    name: common-db-ssl
+    namespace: taito-e2e-${env.name}-common
+
+secrets:
+  db-ca:
+    kubernetes: {key: ca}
+  db-cert:
+    kubernetes: {key: cert}
+  db-key:
+    kubernetes: {key: key}
+
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 25432
+    name: taito_e2e
+    user: taito_app
+    migrationsDirectory: database
+    postgresTLS: &tls
+      mode: require
+      caSecret: db-ca
+      certificateSecret: db-cert
+      keySecret: db-key
+    proxy: &proxy
+      kubernetes:
+        target: db-proxy
+        port: 5432
+        namespace: taito-e2e-${env.name}-proxy
+  # The same database with the modes that check the server certificate,
+  # whose name is that of the service in the cluster, not 127.0.0.1.
+  verify-ca:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 25433
+    name: taito_e2e
+    user: taito_app
+    postgresTLS: {<<: *tls, mode: verify-ca}
+    proxy: *proxy
+  verify-full:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 25434
+    name: taito_e2e
+    user: taito_app
+    postgresTLS: {<<: *tls, mode: verify-full}
+    proxy: *proxy
+  # Without a client certificate, which the server refuses.
+  no-certificate:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 25435
+    name: taito_e2e
+    user: taito_app
+    postgresTLS: {mode: require}
+    proxy: *proxy
+
+environments:
+  "pr-*": {}

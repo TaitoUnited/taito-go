@@ -768,8 +768,11 @@ password secrets, the Cloud SQL or Kubernetes proxy and the TLS settings.
 `taito-go db connect:dev` and the other
 [database commands](/reference/cli/database/) read it.
 
-- **Migrations.** A project with the `sqitch-db` plugin needs nothing:
-  `taito-go db deploy:dev` runs Sqitch. A project that migrates with its own
+- **Migrations.** For a project with the `sqitch-db` plugin, the migration
+  writes `migrationsDirectory`: the directory with the name of the database,
+  such as `database`, where the plugin ran Sqitch when it had a
+  `sqitch.conf`. `taito-go db deploy:dev` then runs Sqitch there. A project
+  that migrates with its own
   scripts gets `databases.NAME.migrate`, which names the task of each
   action, from the `db-deploy`, `db-revert` and similar `package.json`
   scripts.
@@ -902,22 +905,30 @@ files of the `docker-compose` plugin in `local`, and the stores of the
 `gcp-secrets`, `aws-secrets` and `aws-secrets-ssm` plugins. A project with
 the `kubectl` plugin and none of those kept its secrets in Kubernetes
 Secrets. Of those, the migration writes only the TLS certificates of the
-databases (see below). Write the store of the others yourself, for all
-secrets at once:
+databases (see below). Write the others yourself. The plugin kept
+`NAME.KEY` as the key `KEY` of the Kubernetes secret `NAME` in the namespace
+of the environment, and the migration names the secret without the prefix
+of the project and environment, so `orders-dev-db-app.password` is
+`db-app.password`. `local` has the same names in files, so write them under
+the environment:
 
 ```yaml title="taito.yaml"
-secretDefaults:
-  store: kubernetes
-  kubernetes:
-    name: ${secret.group}
-    key: ${secret.property}
+environments:
+  dev:
+    secrets:
+      db-app.password:
+        generate: { type: string, length: 48 }
+        kubernetes: { name: orders-dev-db-app, key: password }
 ```
 
 Check the real names first, for example with `kubectl get secrets -n
 orders-dev`, and see [Secret stores](/guides/secrets/secret-stores/). The
 check lists each secret as a difference until `taito.yaml` has it; when the
 store or the name is not what the Bash version used, accept it with
-`--accept '*/secrets/*'`.
+`--accept '*/secrets/*'`. Then mark the item as done. The database of the
+environment may need its password settings too, such as
+`roles.manager.passwordSecret: db-mgr.password`, which the migration wrote
+only for `local`.
 
 **The TLS certificates of a database.** With the `kubectl` plugin, the
 migration writes the secrets `INSTANCE-db-ssl.ca`, `.cert` and `.key` in the
@@ -1973,8 +1984,10 @@ project has several: `taito-go deploy:release:prod TAG`.
 The labels after the tag of the Bash version each added the Helm values file
 `scripts/helm-LABEL.yaml` to the release. Pass each file with `--render`, which
 replaces the variables in it as the Bash version did:
-`taito-go deploy:dev TAG --render scripts/helm-debug.yaml`. `--values` passes
-a file without variables to Helm as it is. See
+`taito-go deploy:dev TAG --render scripts/helm-debug.yaml`. The migration
+converts a label that a file writes as it is, such as `debug`; for a label in
+a variable, such as `"$label"`, it leaves the line and puts it on the
+checklist. `--values` passes a file without variables to Helm as it is. See
 [Override Helm values per pull request label](/guides/ci-cd/pull-request-environments/#override-helm-values-per-pull-request-label).
 
 ### Secrets, links and configuration

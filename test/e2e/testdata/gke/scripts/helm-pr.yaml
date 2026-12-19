@@ -1,0 +1,3 @@
+# Rendered after scripts/helm.yaml by deploy --render in the end-to-end
+# suite, so that its greeting wins.
+greeting: rendered for ${TAITO_ENV}

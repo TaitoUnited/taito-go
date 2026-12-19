@@ -308,6 +308,11 @@ or key out of the repository, store it as a secret; see
     `verify-ca` and `verify-full`. Taito passes the settings as `PGSSLMODE`,
     `PGSSLROOTCERT`, `PGSSLCERT` and `PGSSLKEY`.
 
+    Through a `kubernetes` or `ssh` proxy the client connects to `127.0.0.1`,
+    so `verify-full`, which checks that the server certificate names the
+    host, fails unless the certificate names `127.0.0.1`. Use `verify-ca`
+    there: it checks that your CA signed the server certificate.
+
     ```yaml title="taito.yaml"
     databases:
       app:

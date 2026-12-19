@@ -67,7 +67,7 @@ environments:
    ```text
    # Configuration  /home/me/example/taito.yaml
    # Environment    dev
-   cd /home/me/example && helm --kube-context example-cluster --namespace example-dev uninstall example
+   cd /home/me/example && helm --kube-context example-cluster --namespace example-dev uninstall --ignore-not-found example
    cd /home/me/example/infra/app && terraform init -reconfigure
    cd /home/me/example/infra/app && terraform destroy
    ```

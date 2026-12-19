@@ -20,6 +20,7 @@ databases:
   database:
     dialect: postgres
     host: 127.0.0.1
+    migrationsDirectory: database
     name: orders_dev
     port: 5001
     proxy:
@@ -120,22 +121,20 @@ environments:
             user: orders_local_app
           manager:
             user: orders_local
+    secretDefaults:
+      store: file
+      file:
+        path: secrets/local/orders-local-${secret.name}
     secrets:
       db-app.password:
-        file:
-          path: secrets/local/orders-local-db-app.password
         generate:
           length: 48
           type: string
       db-mgr.password:
-        file:
-          path: secrets/local/orders-local-db-mgr.password
         generate:
           length: 48
           type: string
       session.secret:
-        file:
-          path: secrets/local/orders-local-session.secret
         generate:
           length: 48
           type: string

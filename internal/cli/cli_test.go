@@ -662,6 +662,15 @@ secrets:
 		!strings.Contains(out.err.Error(), "which Taito only reads") {
 		t.Errorf("planned a write of a secret of another namespace: %v", out.err)
 	}
+
+	// Removing every secret of the environment, as environment destroy
+	// --secrets does, keeps it.
+	if out := invoke(
+		t, config, "secret", "remove", "--env", "local", "--all", "--plan",
+	); out.err != nil || !strings.Contains(out.stderr, `Kept secret "common"`) ||
+		strings.Contains(out.stdout, "common-db-ssl") || !strings.Contains(out.stdout, "jwt") {
+		t.Errorf("remove --all: %q %q: %v", out.stdout, out.stderr, out.err)
+	}
 }
 
 // A task replaces taito, so --verbose prints it before, as the runner does

@@ -1,0 +1,18 @@
+global:
+  project: ${taito_project}
+  env: ${taito_env}
+  registry: ${taito_container_registry}
+build:
+  imageTag: none
+server:
+  replicas: ${kubernetes_replicas}
+  env:
+    GREETING: ${server_greeting}
+    DATABASE_HOST: ${db_database_real_host}
+    DATABASE_NAME: ${db_database_name}
+    DATABASE_USER: ${db_database_app_username}
+    FEATURE_FLAGS: ${server_feature_flags}
+    DEBUG: "${server_debug}"
+    NAMESPACE: $taito_namespace
+  secrets:
+    DATABASE_PASSWORD: ${db_database_app_secret}

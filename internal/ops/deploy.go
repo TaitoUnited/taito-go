@@ -579,6 +579,10 @@ func helmWorkflowStep(config project.Effective, alias, action string) ([]process
 		return nil, err
 	}
 
+	if action == "uninstall" {
+		return release.UninstallIfPresent(target.Name)
+	}
+
 	return release.Commands(action, []string{target.Name})
 }
 

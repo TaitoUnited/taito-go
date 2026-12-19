@@ -43,6 +43,7 @@ deployments:
         action: uninstall
   lifecycle:
     apply: provision
+    down: teardown
     destroy: teardown
 
 environments:

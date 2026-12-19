@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -167,6 +168,10 @@ func (m *migrator) compactSecrets(
 	if err != nil {
 		return nil, err.Error()
 	}
+
+	// The sections hold the placeholder of ${env.name}, which is no valid
+	// name, such as of a Helm release.
+	written = bytes.ReplaceAll(written, []byte(envName), []byte(NameVariable))
 
 	resolved, err := parse(
 		filepath.Join(m.directory, ConfigName),
@@ -380,6 +385,7 @@ func storeSettings(ref Secret) map[string]any {
 	case ref.Kubernetes != nil:
 		set("name", ref.Kubernetes.Name)
 		set("key", ref.Kubernetes.Key)
+		set("namespace", ref.Kubernetes.Namespace)
 	case ref.Google != nil:
 		set("project", ref.Google.Project)
 		set("name", ref.Google.Name)

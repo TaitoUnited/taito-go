@@ -5,10 +5,10 @@
 # and never the Cloud SQL proxy. With tools: container the tools run in the
 # taito-tools image, which has them all, and taito-go stays on the runner.
 #
-#   - uses: TaitoUnited/taito-go@v1.0.0-preview.7
+#   - uses: TaitoUnited/taito-go@v1.0.0-preview.8
 #     with:
 #       tools: container
-#       tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.7
+#       tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.8
 #   - run: taito-go doctor --strict --env dev
 #
 # The work is done by action/install and action/run, which
@@ -23,9 +23,9 @@ branding:
 inputs:
   version:
     description: >-
-      The Taito Go release to install, such as 1.0.0-preview.7 or v1.0.0-preview.7, or latest.
+      The Taito Go release to install, such as 1.0.0-preview.8 or v1.0.0-preview.8, or latest.
       By default, the release of the tag that the action is used at
-      (uses: TaitoUnited/taito-go@v1.0.0-preview.7 installs 1.0.0-preview.7); at any other ref,
+      (uses: TaitoUnited/taito-go@v1.0.0-preview.8 installs 1.0.0-preview.8); at any other ref,
       such as a commit SHA, a branch or a major tag such as v1, the latest
       release that is not a pre-release, which at a major tag must have that
       major version. Pre-releases are installed only when named here.
@@ -52,7 +52,7 @@ inputs:
   tools-image:
     description: >-
       The tools image for tools: container, such as
-      ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.7. Sets TAITO_TOOLS_IMAGE.
+      ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.8. Sets TAITO_TOOLS_IMAGE.
       Without it taito-go uses tools.image of taito.yaml, or the taito-tools
       image of its own version.
     required: false

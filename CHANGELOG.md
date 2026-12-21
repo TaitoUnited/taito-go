@@ -4,7 +4,7 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
-## Unreleased
+## 1.0.0-preview.8
 
 ### Commands
 

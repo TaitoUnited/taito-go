@@ -92,6 +92,10 @@ type MigrateOptions struct {
 	// ToolsVersion is the version of the taito-tools image that replaces
 	// the images of the Bash version in CI workflows.
 	ToolsVersion string
+	// Defined are the environment patterns that the taito.yaml of the
+	// project defines already, such as pr-* that a person wrote after an
+	// earlier migration: the environments that they cover are not lost.
+	Defined []string
 }
 
 // MigrateLegacy evaluates taito-config.sh for local, the environment of
@@ -130,15 +134,36 @@ func MigrateLegacy(
 		sources[file] = true
 	}
 
+	// An environment that the configuration tests by its name and runs with
+	// the settings of a listed one, such as canary with those of prod, is
+	// an environment of its own, unless --env selects the environments.
+	var named []string
+
+	if len(environments) == 0 {
+		for _, name := range testedNames(sources, listed) {
+			run, err := evaluator.Evaluate(ctx, name)
+
+			if err == nil && runsAs(name, run, listed) != "" {
+				runs[name] = run
+				named = append(named, name)
+				selected = append(selected, name)
+			}
+		}
+	}
+
 	for _, name := range selected {
 		if !ValidName(name) {
 			return Migration{}, fmt.Errorf("invalid environment name %q", name)
 		}
 
-		if name == "local" {
+		switch {
+		case name == "local":
 			runs[name] = base
-		} else if runs[name], err = evaluator.Evaluate(ctx, name); err != nil {
-			return Migration{}, err
+		case slices.Contains(named, name):
+		default:
+			if runs[name], err = evaluator.Evaluate(ctx, name); err != nil {
+				return Migration{}, err
+			}
 		}
 
 		for _, file := range runs[name].Sources {
@@ -157,6 +182,7 @@ func MigrateLegacy(
 		home:             evaluator.Home,
 		listed:           listed,
 		templatePatterns: options.TemplatePatterns,
+		defined:          options.Defined,
 	}
 	m.knownCommand = options.KnownCommand
 	m.toolsVersion = cmp.Or(options.ToolsVersion, "1.0.0")
@@ -263,6 +289,9 @@ type migrator struct {
 	// templatePatterns writes the patterns that only the Bash project
 	// template sets up too, see templateOnly.
 	templatePatterns bool
+	// defined are the patterns that the taito.yaml of the project defines
+	// already, see MigrateOptions.Defined.
+	defined []string
 	// composeWritten tells that the migration wrote a compose section.
 	composeWritten bool
 	// kubernetes tells that the project uses Kubernetes through
@@ -481,6 +510,28 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 
 	for index, name := range environments {
 		overrides[name] = difference(documents[index], base)
+
+		// An environment that runs with the settings of another, such as
+		// canary with those of prod, extends it.
+		other := runsAs(name, runs[name], m.listed)
+
+		if target := slices.Index(environments, other); target >= 0 && target != reference {
+			override := difference(documents[index], documents[target])
+			override["extends"] = other
+			overrides[name] = override
+
+			m.noteWith(
+				noteDetail{
+					summary: "runs with the settings of " + other + ", so it extends " + other,
+					guide:   guideNamedEnvs,
+				},
+				NoteMapped,
+				"environments."+name,
+				"taito-config.sh runs "+name+" with the settings of "+other+" (taito_env="+other+
+					"), so environments."+name+" extends "+other+" and sets what differs",
+				"",
+			)
+		}
 	}
 
 	// The base configuration is that of a remote environment, so local
@@ -657,8 +708,10 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 		YAML:         document,
 		Problem:      problem,
 		Patterns:     written,
-		Lost:         m.logic.unconverted(append(slices.Clone(written), m.leftOut()...)),
-		LeftOut:      m.leftOut(),
+		Lost: m.logic.unconverted(
+			slices.Concat(written, m.leftOut(), m.defined),
+		),
+		LeftOut: m.leftOut(),
 	}
 
 	if m.cleanMode {

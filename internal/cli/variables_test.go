@@ -306,6 +306,10 @@ func TestTerraformPlanShowsVariablesWithoutSecrets(t *testing.T) {
 	for _, want := range []string{
 		"# Rendered       " + rendered + " ← " + filepath.Join(directory, "scripts", "terraform.yaml") +
 			" (from step 1, removed afterwards)",
+		// A file of render.files that does not exist is skipped, and the
+		// plan says so.
+		"# Skipped        " + filepath.Join(directory, "scripts", "terraform-dev.yaml") +
+			" (not found, left out of " + rendered + ")",
 		"TF_VAR_domain=dev.example.com TF_VAR_zones='[\"a\",\"b\"]' TF_VAR_api_token=*** terraform init " +
 			"-reconfigure -backend-config=path=../state/dev.tfstate",
 		"TF_VAR_api_token=*** terraform apply -var-file=" + rendered,
@@ -340,6 +344,10 @@ func TestTerraformPlanShowsVariablesWithoutSecrets(t *testing.T) {
 	}
 
 	if len(plan.Rendered) != 1 || plan.Rendered[0].Path != rendered ||
+		!slices.Equal(
+			plan.Rendered[0].Skipped,
+			[]string{filepath.Join(directory, "scripts", "terraform-dev.yaml")},
+		) ||
 		!strings.Contains(out.stdout, `"TF_VAR_api_token=***"`) ||
 		strings.Contains(out.stdout, "s3cret-value") {
 		t.Errorf("plan %s", out.stdout)

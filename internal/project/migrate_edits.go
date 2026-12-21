@@ -25,7 +25,10 @@ type FileEdit struct {
 	// of the file is added to it.
 	Line int
 	// Old and New are the line before and after, without the line break.
+	// New may hold line breaks, to add lines before the end of the edit.
 	Old, New string
+	// Delete removes the line, line break included, in place of New.
+	Delete bool
 }
 
 // renamesReferences tells whether the migration renames the ${name}
@@ -93,8 +96,9 @@ var changedCommands = map[string]string{
 	"conventions": "the Go version does not check Git conventions",
 	"env-merge":   "merge the branches with git",
 	"ci":          "the CI workflow decides what runs; call the commands of the steps directly",
-	"artifact":    "build and push images with '" + cliname.Command + " image bake --image-tag TAG --push'",
-	"build":       "build images with '" + cliname.Command + " image bake'",
+	"artifact": "build images with '" + cliname.Command + " image bake --image-tag TAG TARGET', " +
+		"whose Bake file pushes them, and promote them with '" + cliname.Command + " image promote'",
+	"build": "build images with '" + cliname.Command + " image bake'",
 	"build-release": "the build release of the Bash version ran the semantic-release plugin: the npm " +
 		"script release-post:ENV, with a token of the version control exported. The Go version has no " +
 		"command for it: run semantic-release, or the script, as a step of the workflow, with the " +
@@ -507,7 +511,9 @@ func (m *migrator) planEdits() []FileEdit {
 	for _, file := range slices.Sorted(maps.Keys(m.usage.files)) {
 		scanned := m.usage.files[file]
 
-		if scanned.kind == kindProse || scanned.kind == kindOther || scanned.kind == kindTerraform {
+		if scanned.kind == kindProse || scanned.kind == kindOther ||
+			scanned.kind == kindTerraform ||
+			m.chartFile(file) {
 			continue
 		}
 
@@ -517,9 +523,31 @@ func (m *migrator) planEdits() []FileEdit {
 			assigned = assignedNames(scanned.lines)
 		}
 
+		var steps map[int]FileEdit
+
+		if scanned.kind == kindWorkflow {
+			trimmed := make([]string, len(scanned.lines))
+
+			for index, line := range scanned.lines {
+				trimmed[index] = strings.TrimRight(line, "\r\n")
+			}
+
+			steps = m.workflowEdits(file, trimmed)
+		}
+
 		for index, line := range scanned.lines {
 			text := strings.TrimRight(line, "\r\n")
 			changed := text
+
+			// A line of a docker step that the migration converts, or keeps
+			// as it is.
+			if edit, found := steps[index]; found {
+				if edit.Delete || edit.New != edit.Old {
+					edits = append(edits, edit)
+				}
+
+				continue
+			}
 
 			if scanned.kind.runsCommands() && !scanned.comment[index] {
 				changed = m.rewriteCalls(file, index+1, changed)
@@ -771,6 +799,11 @@ func ApplyEdits(directory string, edits []FileEdit) error {
 
 			if text != edit.Old {
 				return fmt.Errorf("%s:%d changed while the migration ran", file, edit.Line)
+			}
+
+			if edit.Delete {
+				lines[edit.Line-1] = ""
+				continue
 			}
 
 			lines[edit.Line-1] = edit.New + strings.TrimPrefix(lines[edit.Line-1], text)

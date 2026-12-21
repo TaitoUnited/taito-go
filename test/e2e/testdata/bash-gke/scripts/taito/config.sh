@@ -3,6 +3,11 @@
 set -a
 
 taito_target_env=${taito_target_env:-local}
+# A pull request environment runs in the namespace of dev, with its
+# database and secrets, as in full-stack-template.
+if [[ ${taito_target_env} == "pr-"* ]]; then
+  taito_env=dev
+fi
 taito_env=${taito_env:-$taito_target_env}
 taito_version=1
 taito_plugins="

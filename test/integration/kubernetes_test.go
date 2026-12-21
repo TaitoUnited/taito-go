@@ -1078,6 +1078,92 @@ kubernetes:
 		p.ok("", "environment", "destroy", "--env", "local", "--yes")
 	})
 
+	// A chart of apiVersion v1 lists its dependencies in requirements.yaml
+	// and locks them in requirements.lock. Its charts/ directory is not
+	// committed, so the upgrade fetches the dependencies first.
+	t.Run("v1 chart with requirements", func(t *testing.T) {
+		const namespace = "legacy"
+
+		p := newProject(t, `version: 1
+kubernetes:
+  context: default
+  namespace: `+namespace+`
+deployments:
+  helm:
+    app:
+      name: legacy
+      chart: charts/legacy
+      install: true
+`)
+
+		p.write("charts/legacy/Chart.yaml", "apiVersion: v1\nname: legacy\nversion: 0.1.0\n")
+		p.write(
+			"charts/legacy/requirements.yaml",
+			"dependencies:\n  - name: common\n    version: 0.1.0\n    repository: file://../common\n",
+		)
+		p.write(
+			"charts/legacy/templates/configmap.yaml",
+			"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ .Release.Name }}-legacy\n",
+		)
+		p.write("charts/common/Chart.yaml", "apiVersion: v1\nname: common\nversion: 0.1.0\n")
+		p.write(
+			"charts/common/templates/configmap.yaml",
+			"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ .Release.Name }}-common\n",
+		)
+		p.write("kubeconfig", access)
+		p.setenv("KUBECONFIG", filepath.Join(p.root, "kubeconfig"))
+		p.tool("helm", helmImage, network, "KUBECONFIG")
+		inCluster("create", "namespace", namespace)
+
+		chart := filepath.Join(p.root, "charts", "legacy")
+
+		if plan := p.ok(
+			"",
+			"helm",
+			"upgrade",
+			"--env",
+			"local",
+			"--plan",
+			"app",
+		); !strings.Contains(
+			plan,
+			"helm dependency update "+chart,
+		) {
+			t.Fatalf("plan without requirements.lock: %s", plan)
+		}
+
+		p.ok("", "helm", "upgrade", "--env", "local", "app")
+
+		if _, err := os.Stat(filepath.Join(chart, "requirements.lock")); err != nil {
+			t.Fatalf("the update wrote no requirements.lock: %v", err)
+		}
+
+		inCluster("get", "configmap", "legacy-common", "--namespace", namespace)
+
+		// With the lock, the next upgrade builds the locked versions.
+		if err := os.RemoveAll(filepath.Join(chart, "charts")); err != nil {
+			t.Fatal(err)
+		}
+
+		if plan := p.ok(
+			"",
+			"helm",
+			"upgrade",
+			"--env",
+			"local",
+			"--plan",
+			"app",
+		); !strings.Contains(
+			plan,
+			"helm dependency build "+chart,
+		) {
+			t.Fatalf("plan with requirements.lock: %s", plan)
+		}
+
+		p.ok("", "helm", "upgrade", "--env", "local", "app")
+		inCluster("delete", "namespace", namespace, "--wait=false")
+	})
+
 	// Helm 3 patches the release from the client, so it has no field
 	// owners, no conflicts and no --force-conflicts option.
 	t.Run("Helm 3", func(t *testing.T) {

@@ -102,7 +102,8 @@ type secretMapping struct {
 // docker-compose plugin in local; Google Secret Manager with the
 // gcp-secrets plugin, and AWS Secrets Manager or the SSM Parameter Store
 // with the aws-secrets or aws-secrets-ssm plugin, when it is not a backup
-// and no kubectl plugin keeps the secrets too. Each secret gets the
+// and no kubectl plugin keeps the secrets too; and the Kubernetes secrets
+// of the kubectl plugin, when no other plugin keeps them. Each secret gets the
 // generate setting of its method, where Taito has one. taito_secrets
 // stays in legacy.variables, as the Bash commands read it.
 func (m *migrator) secrets(
@@ -127,12 +128,13 @@ func (m *migrator) secrets(
 		ValidName(settings["taito_provider_region"])
 	files := environment == LocalEnvironment &&
 		pluginEnabled(plugins, "docker-compose", environment)
-	// The kubectl plugin kept the secrets in Kubernetes. Only the TLS
-	// certificates of the databases are mapped there so far, by the names
-	// that the database plugins read.
-	kubectl := environment != LocalEnvironment && pluginEnabled(plugins, "kubectl", environment) &&
+	// The kubectl plugin kept the secrets in Kubernetes, unless a secrets
+	// plugin kept them too, and then the migration cannot tell which store
+	// holds the value. A taito.yaml with a legacy section has no kubernetes
+	// section, which a kubernetes store needs.
+	kubectl := m.cleanMode && environment != LocalEnvironment &&
+		pluginEnabled(plugins, "kubectl", environment) &&
 		!otherSecretStore(environment, settings, plugins)
-	tlsSecrets := databaseTLSSecretNames(settings)
 
 	var unmapped, encoded, methods, kubernetes []string
 
@@ -157,7 +159,7 @@ func (m *migrator) secrets(
 					"path": path.Join("secrets", environment, group+"."+property),
 				},
 			}
-		case kubectl && tlsSecrets[secret.name]:
+		case kubectl:
 			if entry = secret.kubernetesSecret(settings["taito_namespace"]); entry == nil {
 				unmapped = append(unmapped, secret.name)
 			} else {
@@ -214,11 +216,11 @@ func (m *migrator) secrets(
 			noteDetail{summary: "Kubernetes secrets: " + joinAnd(kubernetes), guide: guideSecrets},
 			NoteMapped,
 			"secrets",
-			"from taito_secrets: the TLS certificates "+joinAnd(
+			"from taito_secrets: "+joinAnd(
 				kubernetes,
-			)+" of the databases, as "+
-				"the kubectl plugin of the Bash version kept them: the Kubernetes secret is the name before "+
-				"the first dot and the key the rest, in the namespace that a copy/NAMESPACE or "+
+			)+", as the kubectl plugin of the Bash version "+
+				"kept them: the Kubernetes secret is the name before the first dot and the key the "+
+				"rest, in the namespace of the environment or in the one that a copy/NAMESPACE or "+
 				"read/NAMESPACE method names; "+cliname.Command+" reads them there and copies nothing",
 			environment,
 		)
@@ -327,8 +329,9 @@ func (m *migrator) secrets(
 			NoteReview,
 			"secrets",
 			fmt.Sprintf("taito_secrets lists %s, whose store the migration cannot tell (only the "+
-				"files of the docker-compose plugin in local, and the gcp-secrets, aws-secrets and aws-secrets-ssm plugins without "+
-				"kubectl are mapped); add them under secrets by hand", strings.Join(unmapped, ", ")),
+				"files of the docker-compose plugin in local, the gcp-secrets, aws-secrets and "+
+				"aws-secrets-ssm plugins without kubectl, and kubectl without those, are mapped); add "+
+				"them under secrets by hand", strings.Join(unmapped, ", ")),
 			environment,
 		)
 	}
@@ -468,6 +471,12 @@ func (m *migrator) passwordSecrets(
 
 		databases[alias] = db
 
+		if environment != LocalEnvironment && m.cleanMode && user != "" && !connected &&
+			db.PasswordSecret == "" {
+			m.missingPassword(alias, environment, user,
+				cmp.Or(settings["db_"+alias+"_mgr_secret"], name+"-db-mgr.password"))
+		}
+
 		// The users exist where the Bash version created them, and nowhere
 		// else: a new environment needs them, and Taito creates only
 		// managed users.
@@ -491,4 +500,44 @@ func (m *migrator) passwordSecrets(
 			})
 		}
 	}
+}
+
+// missingPassword puts on the checklist a remote database whose commands
+// connect as user without a password setting, because the secret that held
+// the password in the Bash version is not in taito.yaml: the commands and
+// the check would fail on the missing password. One item lists the
+// environments of a database.
+func (m *migrator) missingPassword(alias, environment, user, secret string) {
+	if m.missingPasswords == nil {
+		m.missingPasswords = map[string][]string{}
+	}
+
+	name := m.shownName(environment)
+
+	if slices.Contains(m.missingPasswords[alias], name) {
+		return
+	}
+
+	m.missingPasswords[alias] = append(m.missingPasswords[alias], name)
+	environments := slices.Sorted(slices.Values(m.missingPasswords[alias]))
+	id := "database-password:" + alias
+
+	if m.checklist.items != nil {
+		delete(m.checklist.items, id)
+	}
+
+	m.checklist.add(ChecklistItem{
+		ID:    id,
+		Kind:  ItemDecide,
+		Title: "Give the database " + alias + " the secret with the password of its user",
+		Why: "the database commands of " + joinAnd(environments) + " connect as " + user +
+			", whose password the Bash version read from the secret " + secret + "; the " +
+			"migration cannot tell where that secret is now, so taito.yaml has no password for " +
+			"the user, and the commands and the check fail",
+		Do: "Add the secret under secrets, with the store that holds it, and name it in " +
+			"databases." + alias + ".passwordSecret, such as passwordSecret: db-mgr.password; for " +
+			"another role whose password the commands need, write roles.ROLE." +
+			"connectPasswordSecret. Then mark this as done.",
+		Guide: guideDatabases,
+	})
 }

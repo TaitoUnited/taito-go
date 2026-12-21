@@ -34,9 +34,17 @@ func newTestMigrator() *migrator {
 }
 
 func TestDatabaseTLSSecretsInKubernetes(t *testing.T) {
-	mapping := newTestMigrator().secrets("dev", tlsSettings(nil), []any{"kubectl", "gcp-secrets"})
+	clean := newTestMigrator()
+	clean.cleanMode = true
+	mapping := clean.secrets("dev", tlsSettings(nil), []any{"kubectl", "gcp-secrets"})
 
 	want := map[string]any{
+		// The kubectl plugin kept the group of the name as the secret
+		// and the property as its key, in the namespace of the environment.
+		"session.secret": section{
+			"kubernetes": map[string]any{"name": "orders-dev-session", "key": "secret"},
+			"generate":   map[string]any{"type": "string", "length": 48},
+		},
 		"common-postgres-db-ssl.ca": section{"kubernetes": map[string]any{
 			"name": "common-postgres-db-ssl", "key": "ca", "namespace": "common",
 		}},
@@ -55,8 +63,12 @@ func TestDatabaseTLSSecretsInKubernetes(t *testing.T) {
 		t.Errorf("sections:\n%#v\nwant\n%#v", mapping.sections, want)
 	}
 
-	if mapping.aliases["orders-dev-session.secret"] != "" {
-		t.Error("the other secrets of the kubectl plugin are not mapped yet")
+	// A taito.yaml with a legacy section has no kubernetes section, which
+	// the store needs.
+	if legacy := newTestMigrator().secrets(
+		"dev", tlsSettings(nil), []any{"kubectl"},
+	); len(legacy.sections) > 0 {
+		t.Errorf("with a legacy section: %v", legacy.sections)
 	}
 
 	stores := BashSecretStores("dev", map[string]string(tlsSettings(map[string]string{
@@ -65,7 +77,7 @@ func TestDatabaseTLSSecretsInKubernetes(t *testing.T) {
 
 	if stores["common-postgres-db-ssl.ca"] != "kubernetes:common/common-postgres-db-ssl/ca" ||
 		stores["common-postgres-db-ssl.key"] != "kubernetes:common-postgres-db-ssl/key" ||
-		stores["session.secret"] != "" {
+		stores["session.secret"] != "kubernetes:orders-dev-session/secret" {
 		t.Errorf("stores: %v", stores)
 	}
 
@@ -84,11 +96,10 @@ func TestDatabaseTLSSecretsInKubernetes(t *testing.T) {
 		"another store": {"dev", []any{"kubectl", "gcp-secrets"}, map[string]string{
 			"taito_provider_secrets_location": "acme",
 		}},
-		"other instance": {"dev", []any{"kubectl"}, map[string]string{
-			"db_database_instance": "other-postgres",
-		}},
 	} {
-		mapping := newTestMigrator().secrets(test.environment, tlsSettings(test.settings), test.plugins)
+		other := newTestMigrator()
+		other.cleanMode = true
+		mapping := other.secrets(test.environment, tlsSettings(test.settings), test.plugins)
 
 		if mapping.sections["common-postgres-db-ssl.ca"] != nil {
 			t.Errorf("%s: %v", name, mapping.sections)

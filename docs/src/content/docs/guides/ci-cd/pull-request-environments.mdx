@@ -140,17 +140,24 @@ the files of the labels of the pull request with `--render`:
 ```yaml title=".github/workflows/pull-request.yaml"
 - if: github.event.action != 'closed'
   env:
-    LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+    LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
   run: |
-    set -f
     files=()
-    for label in $LABELS; do
-      case "$label" in *[!a-z0-9-]*) continue ;; esac
+    while IFS= read -r label; do
+      label=$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | tr -s '-')
+      case "$label" in '' | *[!a-z0-9-]*) continue ;; esac
       file="scripts/helm-$label.yaml"
       if [ -f "$file" ]; then files+=(--render "$file"); fi
-    done
+    done < <(jq -r '.[]' <<< "$LABELS")
     taito-go deploy --env "$ENV" --image-tag "$GITHUB_SHA" "${files[@]}" app
 ```
+
+The loop finds the file of a label as the Bash version did: the label in
+lower case, with its spaces as hyphens and repeated hyphens as one, so that
+the label `Big Feature` reads `scripts/helm-big-feature.yaml`. A label
+without a file is skipped. After that, the loop takes only names of
+lowercase letters, digits and hyphens, so that a label cannot name a file
+outside `scripts/`.
 
 A `--render` file reads variables, such as `${TAITO_PROJECT}`, like a file
 of `render.files`, as the label files of the Bash version did. Its values
@@ -158,11 +165,9 @@ win over those of the files of the release, and a later file wins over an
 earlier one; see
 [Add values files for one deployment](/guides/deploy/helm/#add-values-files-for-one-deployment).
 For a file without variables, `--values` passes it to Helm as it is.
-`--plan` shows the rendered file in the `helm upgrade` command. The loop
-takes only labels of lowercase letters, digits and hyphens, so that a label
-cannot name a file outside `scripts/`, and `set -f` keeps the shell from
-expanding a label such as `*`. Add `labeled` and `unlabeled` to the `types`
-of the trigger to deploy again when the labels change.
+`--plan` shows the rendered file in the `helm upgrade` command. Add
+`labeled` and `unlabeled` to the `types` of the trigger to deploy again when
+the labels change.
 
 ## Give each environment a database
 

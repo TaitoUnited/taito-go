@@ -176,3 +176,109 @@ func TestUpgradeFetchesDeclaredDependencies(t *testing.T) {
 		t.Errorf("dry run with a local dependency: %q", got)
 	}
 }
+
+// A chart of apiVersion v1 lists its dependencies in requirements.yaml and
+// locks them in requirements.lock.
+func TestUpgradeFetchesRequirementsOfV1Chart(t *testing.T) {
+	directory := t.TempDir()
+	chart := filepath.Join(directory, "chart")
+
+	write := func(name, content string) {
+		t.Helper()
+
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(chart, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(filepath.Join(chart, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	upgrade := func(args ...string) string {
+		t.Helper()
+
+		commands, err := (Release{Context: "ctx", Namespace: "ns", Directory: directory}).Commands(
+			"upgrade",
+			append(args, "app", "chart"),
+		)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		lines := make([]string, len(commands)-1)
+
+		for i, command := range commands[:len(commands)-1] {
+			lines[i] = process.QuoteArgs(command.Arguments)
+		}
+
+		return strings.Join(lines, "\n")
+	}
+
+	write("Chart.yaml", "apiVersion: v1\nname: app\nversion: 1.0.0\n")
+
+	if got := upgrade(); got != "" {
+		t.Errorf("no requirements: %q", got)
+	}
+
+	write("requirements.yaml", "dependencies: []\n")
+
+	if got := upgrade(); got != "" {
+		t.Errorf("no dependencies: %q", got)
+	}
+
+	write(
+		"requirements.yaml",
+		"dependencies:\n  - name: redis\n    version: 1.0.0\n    repository: https://charts.example\n",
+	)
+
+	if got := upgrade(); got != "helm dependency update chart" {
+		t.Errorf("unlocked: %q", got)
+	}
+
+	if got := upgrade("--dry-run=client"); got != "" {
+		t.Errorf("unlocked dry run: %q", got)
+	}
+
+	// A Chart.lock does not lock the requirements of a v1 chart.
+	write("Chart.lock", "dependencies: []\n")
+
+	if got := upgrade(); got != "helm dependency update chart" {
+		t.Errorf("Chart.lock of a v1 chart: %q", got)
+	}
+
+	write(
+		"requirements.lock",
+		"dependencies:\n  - name: redis\n    repository: https://charts.example\n    version: 1.0.0\n",
+	)
+
+	if got := upgrade(); got != "helm dependency build chart" {
+		t.Errorf("locked: %q", got)
+	}
+
+	if got := upgrade("--dry-run=client"); got != "helm dependency build chart" {
+		t.Errorf("locked dry run without the archive: %q", got)
+	}
+
+	write("charts/redis-1.0.0.tgz", "archive")
+
+	if got := upgrade("--dry-run=client"); got != "" {
+		t.Errorf("locked dry run with the archive: %q", got)
+	}
+
+	// A requirements.yaml of a v2 chart is not Helm's to read.
+	write("Chart.yaml", "apiVersion: v2\nname: app\nversion: 1.0.0\n")
+
+	if got := upgrade(); got != "" {
+		t.Errorf("v2 chart with requirements.yaml: %q", got)
+	}
+
+	write("Chart.yaml", "apiVersion: v1\nname: app\nversion: 1.0.0\n")
+	write("requirements.yaml", "dependencies: [")
+
+	if _, err := (Release{Context: "c", Namespace: "n", Directory: directory}).Commands(
+		"upgrade", []string{"app", "chart"},
+	); err == nil || !strings.Contains(err.Error(), "requirements.yaml") {
+		t.Errorf("invalid requirements.yaml: %v", err)
+	}
+}

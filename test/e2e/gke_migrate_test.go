@@ -4,6 +4,8 @@ package e2e
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"os"
@@ -142,13 +144,12 @@ spec:
 //   - kubernetes-proxy-targets: the selector of the proxy pod, from
 //     kubectl get pods --show-labels -n db-proxy;
 //   - kubernetes-targets: the selector of the server;
-//   - secrets:dev: the passwords that the kubectl plugin kept in the
-//     namespace of the environment, as the Kubernetes secret before the
-//     first dot of the name and the key after it. They go under the
-//     environment, as local has the same names in files. The database of
-//     dev then needs its password settings, which local got from the
-//     migration, and the master user, who creates the database and its
-//     users, a password: nothing on the checklist says so.
+//   - the database of dev: the migration writes the passwords that the
+//     kubectl plugin kept in the namespace of the environment, with
+//     secretDefaults; the roles get the passwords that create the users
+//     in place of those that connect as them,
+//     and the master user, who creates the database and its users, a
+//     password: nothing on the checklist says so.
 var bashGKEHandEdits = [][2]string{
 	{
 		"    proxy-database:\n      selector: app=e2e-gke-postgres\n",
@@ -164,16 +165,11 @@ var bashGKEHandEdits = [][2]string{
         masterPasswordSecret: pg-master
         roles:
           app:
+            connectPasswordSecret: null
             passwordSecret: db-app.password
           manager:
             passwordSecret: db-mgr.password
     secrets:
-      db-app.password:
-        generate: {type: string, length: 48}
-        kubernetes: {name: e2e-gke-dev-db-app, key: password}
-      db-mgr.password:
-        generate: {type: string, length: 48}
-        kubernetes: {name: e2e-gke-dev-db-mgr, key: password}
       pg-master:
         kubernetes: {name: e2e-gke-postgres-master, key: password, namespace: common}
 `,
@@ -230,9 +226,16 @@ func TestMigratedKubernetesProject(t *testing.T) {
 		for _, want := range []string{
 			"context: gke_taito-teemu-sandbox_europe-north1-a_taito-e2e-gke\n",
 			"migrationsDirectory: database\n",
+			"    name: e2e-gke-${env.name}-${secret.group}\n",
 			"namespace: db-proxy\n",
 			"caSecret: e2e-gke-postgres-db-ssl.ca\n",
 			"mode: require\n",
+			// taito_env is dev in pr-*: the variable env, which the render
+			// files and the names of its secrets follow.
+			"  env: ${env.name}\n",
+			"          - scripts/helm-${var.env}.yaml\n",
+			"  pr-*:\n    variables:\n      env: dev\n",
+			"        name: e2e-gke-dev-${secret.group}\n",
 		} {
 			if !strings.Contains(string(data), want) {
 				t.Errorf("taito.yaml lacks %q:\n%s", want, data)
@@ -253,12 +256,17 @@ func TestMigratedKubernetesProject(t *testing.T) {
 		}
 
 		for _, want := range []string{
-			"`kubernetes-proxy-targets`", "`kubernetes-targets`", "`secrets:dev`",
+			"`kubernetes-proxy-targets`", "`kubernetes-targets`",
 			"`kubernetes-credentials`", "`delete:bash-configuration`",
 		} {
 			if !strings.Contains(string(items), want) {
 				t.Errorf("the checklist lacks %s:\n%s", want, items)
 			}
+		}
+
+		// The migration writes the secrets of the kubectl plugin itself.
+		if strings.Contains(string(items), "`secrets:dev`") {
+			t.Errorf("the checklist asks for the secrets of dev:\n%s", items)
 		}
 	})
 
@@ -293,8 +301,8 @@ func TestMigratedKubernetesProject(t *testing.T) {
 		done := string(items)
 
 		for _, id := range []string{
-			"helm-values", "kubernetes-credentials", "kubernetes-proxy-targets",
-			"kubernetes-targets", "secrets:dev",
+			"config-parts", "helm-values", "kubernetes-credentials", "kubernetes-proxy-targets",
+			"kubernetes-targets",
 		} {
 			done = strings.Replace(done, "- [ ] `"+id+"`", "- [x] `"+id+"`", 1)
 		}
@@ -427,8 +435,12 @@ func TestMigratedKubernetesProject(t *testing.T) {
 			t.Errorf("Sqitch did not deploy the change:\n%s", tail(out, 40))
 		}
 
-		want := tag + "/beta/true/e2e-gke-dev/hello from dev/48"
-		command := "echo $IMAGE_TAG/$FEATURE_FLAGS/$DEBUG/$NAMESPACE/$GREETING/${#DATABASE_PASSWORD}"
+		// Both image tag paths of imageTagValue, and the global values of
+		// scripts/helm-set.yaml, reach the pod.
+		want := tag + "/" + tag + "/gcp/europe-north1-a/e2e-gke-dev" +
+			"/beta/true/e2e-gke-dev/hello from dev/48"
+		command := "echo $IMAGE_TAG/$GLOBAL_IMAGE_TAG/$ZONE" +
+			"/$FEATURE_FLAGS/$DEBUG/$NAMESPACE/$GREETING/${#DATABASE_PASSWORD}"
 
 		var got string
 
@@ -461,6 +473,68 @@ func TestMigratedKubernetesProject(t *testing.T) {
 			}
 		},
 	)
+
+	// A pull request environment runs beside dev in its namespace, with the
+	// database and the secrets of dev, and reads scripts/helm-dev.yaml. The
+	// chart is of apiVersion v1, so deploy fetches the subchart of its
+	// requirements.yaml first.
+	t.Run("a pull request environment runs beside dev with its objects", func(t *testing.T) {
+		pr := fmt.Sprintf("pr-%d", time.Now().Unix()%100000)
+		prTag := tag + "-pr"
+
+		t.Cleanup(func() {
+			if out, err := box.run(box.binary, "stop:"+pr, "--yes"); err != nil {
+				t.Errorf("stop %s: %v\n%s", pr, err, tail(out, 20))
+			}
+		})
+
+		box.taito("deploy", "--env", pr, "--image-tag", prTag, "--yes", "deploy")
+
+		deployment := "deployment/e2e-gke-" + pr + "-server"
+
+		if out, err := box.kubectl("rollout", "status", deployment, "--namespace",
+			bashGKENamespace, "--timeout", "2m"); err != nil {
+			t.Fatalf("the server of %s: %v\n%s", pr, err, tail(out, 10))
+		}
+
+		want := prTag + "/" + prTag + "/dev/hello from " + pr + "/48"
+		command := "echo $IMAGE_TAG/$GLOBAL_IMAGE_TAG/$VALUES_OF/$GREETING/${#DATABASE_PASSWORD}"
+
+		if out, err := box.kubectl("exec", deployment, "--namespace", bashGKENamespace, "--",
+			"sh", "-c", command); err != nil || strings.TrimSpace(out) != want {
+			t.Errorf("the pod of %s has %q, want %q: %v", pr, tail(out, 5), want, err)
+		}
+
+		// The password is the one of dev, from the secret of dev: their
+		// digests match, and neither is printed.
+		encoded, err := box.kubectl("get", "secret", "e2e-gke-dev-db-app", "--namespace",
+			bashGKENamespace, "--output", "jsonpath={.data.password}")
+		password, decodeErr := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
+
+		if err != nil || decodeErr != nil {
+			t.Fatalf("read the secret of dev: %v %v", err, decodeErr)
+		}
+
+		digest := sha256.Sum256(password)
+
+		if out, err := box.kubectl("exec", deployment, "--namespace", bashGKENamespace, "--",
+			"sh", "-c", `printf %s "$DATABASE_PASSWORD" | sha256sum`); err != nil ||
+			!strings.HasPrefix(strings.TrimSpace(out), hex.EncodeToString(digest[:])) {
+			t.Errorf("%s does not use the password of dev: %v", pr, err)
+		}
+
+		if out, err := box.kubectl("get", "configmap", "e2e-gke-"+pr+"-common", "--namespace",
+			bashGKENamespace, "--output", "jsonpath={.data.from}"); err != nil ||
+			out != "the subchart of requirements.yaml" {
+			t.Errorf("the subchart: %v\n%s", err, tail(out, 5))
+		}
+
+		// dev runs on.
+		if out, err := box.kubectl("get", "deployment/e2e-gke-dev-server", "--namespace",
+			bashGKENamespace, "--output", "name"); err != nil {
+			t.Errorf("dev is gone: %v\n%s", err, out)
+		}
+	})
 
 	t.Run("status shows the server", func(t *testing.T) {
 		if out := box.taito("status:dev"); !strings.Contains(out, "e2e-gke-dev-server") {

@@ -153,6 +153,9 @@ func workflowTasks(tasks map[int]taskPlan) []workflowTask {
 type planRendered struct {
 	Path    string   `json:"path"`
 	Sources []string `json:"sources"`
+	// Skipped are the files of the render setting that do not exist, which
+	// the file is made without.
+	Skipped []string `json:"skipped,omitempty"`
 	// Step is the index of the first step that reads it, from 0.
 	Step int `json:"step"`
 }
@@ -166,7 +169,10 @@ func renderedFiles(steps []process.Command) []planRendered {
 			if !slices.ContainsFunc(rendered, func(known planRendered) bool {
 				return known.Path == file.Path
 			}) {
-				rendered = append(rendered, planRendered{file.Path, file.Sources, index})
+				rendered = append(
+					rendered,
+					planRendered{file.Path, file.Sources, file.Skipped, index},
+				)
 			}
 		}
 	}
@@ -290,6 +296,13 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 				file.Step+1,
 			),
 		)
+
+		if len(file.Skipped) > 0 {
+			header.line(
+				"# Skipped",
+				strings.Join(file.Skipped, ", ")+" (not found, left out of "+file.Path+")",
+			)
+		}
 	}
 
 	for _, note := range plan.ComposeServices {

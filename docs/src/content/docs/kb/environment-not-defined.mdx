@@ -88,6 +88,21 @@ environments:
         port: 6000
 ```
 
+## An alias reads the name as a target
+
+In an [alias](/reference/cli/command-aliases/) such as `deploy:canary`, a
+name that is not an environment is read as the target of the alias: a
+workflow, a database or a link. When the project has no such target either,
+the message names both lists:
+
+```text
+taito-go: "canary" is neither an environment nor a workflow of the project (environments: local, dev, prod; workflows: deploy); use deploy[:WORKFLOW]:ENV [TAG]
+```
+
+An alias that takes no target, such as `env apply:canary`, says
+`"canary" is not an environment of the project (local, dev, prod), and env apply takes no target`.
+Add the environment as above, or correct the name.
+
 ## Next steps
 
 - [Environments and overrides](/concepts/environments/): how an environment

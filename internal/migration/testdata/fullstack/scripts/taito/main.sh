@@ -15,6 +15,14 @@ taito_environments="dev prod"
 taito_containers="client server"
 taito_databases="database"
 
+# Pull request environments run with the settings of dev, and canary with
+# those of prod
+if [[ ${taito_target_env} == "pr-"* ]]; then
+  taito_env=dev
+elif [[ ${taito_target_env} == "canary" ]]; then
+  taito_env=prod
+fi
+
 taito_zone=acme-zone
 taito_provider=gcp
 taito_provider_region=europe-west1
@@ -44,7 +52,11 @@ db_database_mgr_secret=$taito_project-$taito_env-db-mgr.password
 dockerfile=Dockerfile
 
 case $taito_env in
+  dev)
+    ci_exec_test=true
+    ;;
   prod)
+    ci_exec_release=true
     taito_zone=acme-prod
     taito_resource_namespace_id=acme-prod
     taito_domain=orders.example.com

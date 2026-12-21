@@ -101,13 +101,18 @@ func (release Release) Commands(operation string, args []string) ([]process.Comm
 }
 
 // dependencies returns the commands that fetch the chart's dependencies.
-// Charts without dependencies need none. With a Chart.lock, "dependency
+// Charts without dependencies need none. With a lock file, "dependency
 // build" installs the locked versions without rewriting the lock. Without
 // one, "dependency update" resolves and writes it, except in a dry run,
 // which then relies on the charts/ directory as it is. A dry run also
 // leaves the build out when charts/ has every locked version already, so
 // that it writes nothing; when one is missing, the render needs it and the
 // build downloads it. Both refresh the repository indexes themselves.
+//
+// A chart of apiVersion v2 lists its dependencies in Chart.yaml and locks
+// them in Chart.lock. An older chart of apiVersion v1 lists them in
+// requirements.yaml and locks them in requirements.lock, which Helm still
+// reads for it.
 func (release Release) dependencies(chart string, dryRun bool) ([]process.Command, error) {
 	directory := chart
 
@@ -127,11 +132,26 @@ func (release Release) dependencies(chart string, dryRun bool) ([]process.Comman
 	}
 
 	var metadata struct {
+		APIVersion   string      `yaml:"apiVersion"`
 		Dependencies []yaml.Node `yaml:"dependencies"`
 	}
 
 	if err := yaml.Unmarshal(data, &metadata); err != nil {
 		return nil, fmt.Errorf("read %s: %w", filepath.Join(directory, "Chart.yaml"), err)
+	}
+
+	lockFile := "Chart.lock"
+
+	if metadata.APIVersion == "v1" {
+		requirements, found, err := readRequirements(directory)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if found {
+			metadata.Dependencies, lockFile = requirements, "requirements.lock"
+		}
 	}
 
 	if len(metadata.Dependencies) == 0 {
@@ -140,15 +160,15 @@ func (release Release) dependencies(chart string, dryRun bool) ([]process.Comman
 
 	helm := release.helm()
 
-	switch _, err := os.Stat(filepath.Join(directory, "Chart.lock")); {
+	switch _, err := os.Stat(filepath.Join(directory, lockFile)); {
 	case err == nil:
-		if dryRun && dependenciesPresent(directory) {
+		if dryRun && dependenciesPresent(directory, lockFile) {
 			return nil, nil
 		}
 
 		return []process.Command{helm.Command("dependency", "build", chart)}, nil
 	case !errors.Is(err, os.ErrNotExist):
-		return nil, fmt.Errorf("inspect Helm chart lock: %w", err)
+		return nil, fmt.Errorf("inspect Helm chart lock %s: %w", lockFile, err)
 	case dryRun:
 		return nil, nil
 	default:
@@ -156,12 +176,37 @@ func (release Release) dependencies(chart string, dryRun bool) ([]process.Comman
 	}
 }
 
+// readRequirements returns the dependencies of requirements.yaml of the
+// chart in directory, and whether the file exists.
+func readRequirements(directory string) ([]yaml.Node, bool, error) {
+	path := filepath.Join(directory, "requirements.yaml")
+	data, err := os.ReadFile(path)
+
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, nil
+	}
+
+	if err != nil {
+		return nil, false, fmt.Errorf("read Helm chart requirements: %w", err)
+	}
+
+	var requirements struct {
+		Dependencies []yaml.Node `yaml:"dependencies"`
+	}
+
+	if err := yaml.Unmarshal(data, &requirements); err != nil {
+		return nil, false, fmt.Errorf("read %s: %w", path, err)
+	}
+
+	return requirements.Dependencies, true, nil
+}
+
 // dependenciesPresent tells whether charts/ of the chart in directory has
-// the archive of every dependency of its Chart.lock. A dependency of a
-// local directory (file://) is never present: its archive may be older
-// than the directory.
-func dependenciesPresent(directory string) bool {
-	data, err := os.ReadFile(filepath.Join(directory, "Chart.lock"))
+// the archive of every dependency of its lock file, Chart.lock or
+// requirements.lock. A dependency of a local directory (file://) is never
+// present: its archive may be older than the directory.
+func dependenciesPresent(directory, lockFile string) bool {
+	data, err := os.ReadFile(filepath.Join(directory, lockFile))
 
 	if err != nil {
 		return false

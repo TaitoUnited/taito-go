@@ -1,0 +1,4 @@
+# The values of dev, which its pull request environments share.
+server:
+  env:
+    VALUES_OF: dev

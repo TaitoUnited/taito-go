@@ -1,15 +1,15 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ .Values.global.project }}-{{ .Values.global.env }}-server
+  name: {{ .Values.global.project }}-{{ .Values.global.targetEnv }}-server
   labels: {app: server, taito-e2e: "true"}
 spec:
   replicas: {{ .Values.server.replicas }}
   selector:
-    matchLabels: {app: server}
+    matchLabels: {app: server, env: {{ .Values.global.targetEnv | quote }}}
   template:
     metadata:
-      labels: {app: server, taito-e2e: "true"}
+      labels: {app: server, env: {{ .Values.global.targetEnv | quote }}, taito-e2e: "true"}
     spec:
       terminationGracePeriodSeconds: 1
       containers:
@@ -21,6 +21,12 @@ spec:
           env:
             - name: IMAGE_TAG
               value: {{ .Values.build.imageTag | quote }}
+            # The values that the helm plugin of the Bash version set with
+            # --set, which the migration writes into scripts/helm-set.yaml.
+            - name: GLOBAL_IMAGE_TAG
+              value: {{ .Values.global.build.imageTag | quote }}
+            - name: ZONE
+              value: {{ printf "%s/%s/%s" .Values.global.zone.provider .Values.global.zone.providerZone .Values.global.zone.namespace | quote }}
             {{- range $name, $value := .Values.server.env }}
             - name: {{ $name }}
               value: {{ $value | quote }}

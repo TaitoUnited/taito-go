@@ -1,3 +1,5 @@
-apiVersion: v2
+# A chart of Helm 2, as full-stack-template had: apiVersion v1 with its
+# dependencies in requirements.yaml.
+apiVersion: v1
 name: e2e-gke
-version: 1.0.0
+version: 0.1.0

@@ -352,6 +352,26 @@ func TestExecTracesCommands(t *testing.T) {
 	}
 }
 
+func TestTraceNamesSkippedFiles(t *testing.T) {
+	var trace bytes.Buffer
+
+	command := New("", "true")
+	command.Files = []File{{
+		Path:    "/p/.taito/tmp/rendered/helm-app-dev.yaml",
+		Sources: []string{"/p/scripts/helm.yaml"},
+		Skipped: []string{"/p/scripts/helm-dev.yaml", "/p/a b.yaml"},
+	}}
+
+	writeTrace(&trace, command)
+
+	want := "+ true\n+ # skipped, not found: /p/scripts/helm-dev.yaml '/p/a b.yaml' " +
+		"(rendering /p/.taito/tmp/rendered/helm-app-dev.yaml)\n"
+
+	if got := trace.String(); got != want {
+		t.Fatalf("trace = %q", got)
+	}
+}
+
 func TestRunAllStopsAtFailedStep(t *testing.T) {
 	var out bytes.Buffer
 

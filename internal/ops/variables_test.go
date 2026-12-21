@@ -267,7 +267,7 @@ func TestHelmGetsRenderedValues(t *testing.T) {
 			Render: &project.HelmRender{
 				Files: []string{"scripts/helm.yaml", "scripts/helm-dev.yaml"},
 			},
-			ImageTagValue: "image.tag",
+			ImageTagValue: project.ValuePaths{"image.tag"},
 		},
 	}
 
@@ -315,6 +315,30 @@ func TestHelmGetsRenderedValues(t *testing.T) {
 
 	if got := arguments(commands); got != want {
 		t.Errorf("commands with extra files:\n%s\nwant:\n%s", got, want)
+	}
+
+	// Each value of a list gets the tag, and none without a tag.
+	release := config.Deployments.Helm["app"]
+	release.ImageTagValue = project.ValuePaths{"build.imageTag", "global.build.imageTag"}
+	config.Deployments.Helm["app"] = release
+
+	for tag, set := range map[string]string{
+		"1.2.3": " --set-string build.imageTag=1.2.3 --set-string global.build.imageTag=1.2.3",
+		"":      "",
+	} {
+		commands, err = HelmUpgrade(config, "app", false, tag, HelmExtra{})
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		want = strings.Replace(
+			arguments(commands), " shop "+filepath.Join(config.Directory, "chart"), "", 1,
+		)
+
+		if !strings.HasSuffix(want, rendered+set) {
+			t.Errorf("tag %q: %s", tag, arguments(commands))
+		}
 	}
 }
 

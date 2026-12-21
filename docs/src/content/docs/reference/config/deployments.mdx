@@ -73,7 +73,7 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `wait` | boolean | - | - | Waits until the resources of the release are ready. |
 | `skipCRDs` | boolean | - | - | Leaves out the custom resource definitions of the chart. |
 | `forceConflicts` | boolean | - | - | Lets the chart take over fields that another tool owns, such as `replicas` after `taito-go kubernetes scale`, with `helm upgrade --force-conflicts`. Without it Helm 4 fails on such a field. It also overrides what an autoscaler or another controller has set on those fields. Helm 3 does not have the option. |
-| `imageTagValue` | string | - | - | The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands. Format: dot-separated names, such as `image.tag`. |
+| `imageTagValue` | string or list of strings | - | - | The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands, or a list of such values, such as `[build.imageTag, global.build.imageTag]` for a chart whose dependencies read the tag from `global`. Each gets the tag with `--set-string`; without a tag none is set. Format: dot-separated names, such as `image.tag`. |
 
 ## deployments.helm.NAME.render
 

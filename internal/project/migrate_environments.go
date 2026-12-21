@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // The migration evaluates taito-config.sh only for the environments of
@@ -393,6 +395,20 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 		switch {
 		case slices.Contains(left, sample.pattern):
 			continue
+		case !slices.Contains(converted, sample.pattern) && slices.Contains(m.defined, sample.pattern):
+			m.noteWith(
+				noteDetail{
+					summary: "Not converted; taito.yaml defines it already, so its environments keep working.",
+					guide:   guideNamedEnvs,
+				},
+				NoteReview,
+				"environments."+sample.pattern,
+				"not converted to a pattern, and the taito.yaml of the project defines it already, so its "+
+					"environments keep working: check it against taito-config.sh with --check",
+				"",
+			)
+
+			continue
 		case slices.Contains(converted, sample.pattern):
 			m.noteWith(
 				noteDetail{
@@ -435,7 +451,7 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 
 	for _, pattern := range m.logic.patterns() {
 		if _, sampled := reasons[pattern]; !sampled && !slices.Contains(converted, pattern) &&
-			!slices.Contains(left, pattern) &&
+			!slices.Contains(left, pattern) && !slices.Contains(m.defined, pattern) &&
 			!slices.ContainsFunc(
 				m.logic.samples,
 				func(sample environmentSample) bool { return sample.pattern == pattern },
@@ -454,7 +470,7 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 		}
 	}
 
-	covered := append(slices.Clone(converted), left...)
+	covered := slices.Concat(converted, left, m.defined)
 	unconverted := m.logic.unconverted(covered)
 
 	for _, file := range m.logic.files {
@@ -528,4 +544,76 @@ func (m *migrator) templateSources(patterns []string) []string {
 	}
 
 	return slices.Sorted(slices.Values(files))
+}
+
+// DefinedPatterns returns the environment patterns of the taito.yaml at
+// path, such as pr-*, or nil when it does not exist or does not parse.
+func DefinedPatterns(path string) []string {
+	data, err := os.ReadFile(path)
+
+	if err != nil {
+		return nil
+	}
+
+	var document struct {
+		Environments map[string]any `yaml:"environments"`
+	}
+
+	if yaml.Unmarshal(data, &document) != nil {
+		return nil
+	}
+
+	var patterns []string
+
+	for key := range document.Environments {
+		if IsEnvironmentPattern(key) {
+			patterns = append(patterns, key)
+		}
+	}
+
+	return slices.Sorted(slices.Values(patterns))
+}
+
+// environmentEqual matches a test of taito_target_env or taito_env against
+// one name, such as [[ ${taito_target_env} == "canary" ]], by the name.
+var environmentEqual = regexp.MustCompile(
+	`\$\{?(?:taito_target_env|taito_env)\}?"?\s*==?\s*["']?([A-Za-z0-9][A-Za-z0-9_-]*)["']?\s*(?:\]|;|\)|&&|\|\||$)`,
+)
+
+// testedNames returns the environment names that the sourced files test
+// one by one and that taito_environments does not list, such as canary,
+// which full-stack-template runs with the settings of prod. sources are
+// absolute.
+func testedNames(sources map[string]bool, listed []string) []string {
+	names := map[string]bool{}
+
+	for file := range sources {
+		data, err := os.ReadFile(file)
+
+		if err != nil {
+			continue
+		}
+
+		for _, match := range environmentEqual.FindAllStringSubmatch(string(data), -1) {
+			if name := match[1]; name != LocalEnvironment && !slices.Contains(listed, name) &&
+				ValidName(name) {
+				names[name] = true
+			}
+		}
+	}
+
+	return slices.Sorted(maps.Keys(names))
+}
+
+// runsAs returns the environment of taito_environments whose settings an
+// evaluated environment runs with, such as prod for canary, or "" when it
+// runs with its own.
+func runsAs(name string, run LegacyRun, listed []string) string {
+	env := run.Variables["taito_env"]
+
+	if env == "" || env == name || env == LocalEnvironment || !slices.Contains(listed, env) {
+		return ""
+	}
+
+	return env
 }

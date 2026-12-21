@@ -1,0 +1,11 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.global.project }}-{{ .Values.global.env }}-server
+spec:
+  replicas: {{ .Values.server.replicas }}
+  template:
+    spec:
+      containers:
+        - name: server
+          image: {{ .Values.global.registry }}/server:{{ .Values.global.build.imageTag }}

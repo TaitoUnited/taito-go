@@ -244,6 +244,9 @@ variables:
   db_database_app_secret: db-app
   db_database_mgr_secret: db-mgr.password
   db_other_secret: orders-dev-db-other.password
+  db_database_ssl_ca_secret: common-postgres-db-ssl.ca
+  API_SECRET: not a name
+  db_database_ssl_key_secret: ""
   STRIPE: ` + "sk_" + `live_0123456789abcdefghijklmn
 secrets:
   db-app.password: {file: {path: secrets/app}}
@@ -266,6 +269,7 @@ environments:
 
 	for _, want := range []string{
 		"variable API_TOKEN: its name looks like a credential",
+		"variable API_SECRET: its name looks like a credential",
 		"variable default_password: its name looks like a credential",
 		"variable STRIPE: its value looks like a credential",
 	} {

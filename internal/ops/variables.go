@@ -183,8 +183,17 @@ func renderedFile(
 		return process.File{}, err
 	}
 
+	var skipped []string
+
+	for _, source := range sources {
+		if !slices.Contains(read, source) {
+			skipped = append(skipped, source)
+		}
+	}
+
 	return process.File{
-		Path: path, Data: data, Sources: read, Parents: parents, Root: config.Directory,
+		Path: path, Data: data, Sources: read, Skipped: skipped, Parents: parents,
+		Root: config.Directory,
 	}, nil
 }
 

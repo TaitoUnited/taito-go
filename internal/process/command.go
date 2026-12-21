@@ -114,6 +114,9 @@ type File struct {
 	Data []byte
 	// Sources are the files that Data was made from, for plans.
 	Sources []string
+	// Skipped are the files that Data was to be made from and that do not
+	// exist, for plans and traces.
+	Skipped []string
 	// Parents is the number of directories above the file that are
 	// removed with it when they are empty.
 	Parents int

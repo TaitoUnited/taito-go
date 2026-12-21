@@ -137,10 +137,13 @@ func typeDoc(t reflect.Type) string { return docComments[typeKey(t)] }
 var nodeType = reflect.TypeFor[yaml.Node]()
 
 // The types of taito.yaml that are written in more than one form: a
-// command is a string or a list, and a step a command or a mapping.
+// command is a string or a list, value paths a string or a list, and a step
+// a command or a mapping.
 var (
 	commandType = reflect.TypeFor[project.Command]()
-	stepTypes   = []reflect.Type{
+	// valuePaths is one value path or a list of them.
+	valuePaths = reflect.TypeFor[project.ValuePaths]()
+	stepTypes  = []reflect.Type{
 		reflect.TypeFor[project.Step](), reflect.TypeFor[project.Action](),
 		reflect.TypeFor[project.Precondition](),
 	}

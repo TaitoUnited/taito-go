@@ -4,6 +4,31 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### Commands
+
+- **Chart dependencies of an `apiVersion: v1` chart.** `helm upgrade`, a Helm step of a workflow and their `--plan` and `--dry-run` fetch the dependencies of `requirements.yaml` with `helm dependency build` when there is a `requirements.lock`, and with `helm dependency update` when there is not, as they do for the dependencies of `Chart.yaml` and `Chart.lock`. Before, such a chart without a committed `charts/` directory failed to upgrade.
+- **Skipped values files.** A file of `render.files` that does not exist is still skipped, and `--plan` now names it on a `# Skipped` line, `--output json` in `skipped` of the rendered file, and `--verbose` in a comment after the command.
+- **An alias with an undefined environment.** `deploy:canary` in a project without the environment and the workflow `canary` says that `canary` is neither, and lists the environments and the workflows, instead of "deploy needs an environment". The aliases of databases and links do the same, and an alias without a target, such as `env apply:canary`, says that `canary` is not an environment.
+- **The hint for a label after the tag** of `deploy:ENV TAG LABEL` names the file as the Bash version found it, with the label in lower case and its spaces as hyphens, quoted for the shell, says that the Bash version skipped a label without a file, and names the labels whose file does not exist.
+
+### Configuration
+
+- **`imageTagValue` takes a list** of chart values, such as `[build.imageTag, global.build.imageTag]`, for a chart whose dependencies read the tag from `global`. Each gets the `--image-tag` with `--set-string`; without a tag none is set.
+
+### Migration from Taito CLI (Bash)
+
+- **Pull request environments with Kubernetes secrets.** `config migrate` converted no `pr-*` pattern of a project whose database certificates were Kubernetes secrets, and a second run asked for `--accept-lost-environments` although `taito.yaml` had the pattern. It now converts the pattern, and a pattern that `taito.yaml` defines already is not lost.
+- **The secrets of the `kubectl` plugin** are written in the `kubernetes` store, with `secretDefaults` for the layout of each environment and the namespace of a `copy/` or `read/` secret, and the databases get their password settings in each environment. Before, only the database certificates were written, and the checklist asked for the rest.
+- **`taito_env` of an environment that runs as another**, such as `pr-123` as `dev`, becomes the variable `env` of the pattern, and the Helm release renders `scripts/helm-${var.env}.yaml`, as the `helm` plugin did.
+- **The `--set` values of the `helm` plugin** that the chart reads, such as `global.env` and `global.zone.name`, go to `scripts/helm-set.yaml`, which the release renders last, and the image tag goes to `imageTagValue`, as `build.imageTag`, `global.build.imageTag` or both, by what the chart reads. The migration no longer edits the files of a chart.
+- **`canary`** and other environments that the configuration sets up by name, with the settings of a listed one, become environments that extend it.
+- **Workflow steps that ran the image** (`uses: docker://…taito-cli…` with `args`) become `run` steps that call `taito-go`, after the setup step of the action; a step that cannot be converted goes on the checklist.
+- **`ci_exec_*` settings** that turned CI/CD steps off in some environments go on the checklist with the environments that ran the steps and the workflow lines.
+- **The checklist names more:** the `gcloud` command for the cluster of each environment, the Bake target of an image that the Bash version built from another directory or with another Dockerfile, a remote database whose user has no password secret, and for each CI step that still runs the image, what to write instead.
+- `config validate` no longer warns about a variable such as `db_database_ssl_ca_secret` that names a secret of the Bash version, and the `unset-settings` item says how to define a setting named `taito_*`.
+
 ## 1.0.0-preview.7
 
 ### Commands

@@ -81,6 +81,14 @@ const (
 	// guideVersioning is the guide to versioning and semantic release, which
 	// replaces the build release command of the Bash version.
 	guideVersioning = "https://taitounited.github.io/taito-go/guides/build-and-release/versioning/"
+	// guideGitHubBake, guidePromote and guidePullRequestLabels show the
+	// steps that replace artifact prepare, artifact release and the labels
+	// of a deployment of the Bash version in a workflow.
+	guideGitHubBake = "https://taitounited.github.io/taito-go/guides/ci-cd/github-actions/" +
+		"#deploy-with-the-action"
+	guidePromote           = "https://taitounited.github.io/taito-go/guides/build-and-release/promote-images/"
+	guidePullRequestLabels = "https://taitounited.github.io/taito-go/guides/ci-cd/" +
+		"pull-request-environments/#override-helm-values-per-pull-request-label"
 	// guideComposeServices is the section about compose.services.
 	guideComposeServices = MigrationGuide + "#let-taitoyaml-configure-the-compose-services"
 )

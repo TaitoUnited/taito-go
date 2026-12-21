@@ -58,17 +58,17 @@ environments:
 Here `dev` uses its own namespace and adds a values file. A release has these
 settings:
 
-| Field            | Use                                                                                                      |
-| ---------------- | -------------------------------------------------------------------------------------------------------- |
-| `name`           | The Helm release name: a lowercase DNS label of up to 53 characters. Required.                           |
-| `chart`          | The chart directory, relative to the project root. Required.                                             |
-| `values`         | Values files, relative to the project root, in the order Helm reads them.                                |
-| `render`         | Values files rendered with variables. See [Render values from variables](#render-values-from-variables). |
-| `install`        | Add `--install`, so that `upgrade` creates a missing release.                                            |
-| `wait`           | Add `--wait`, so that `upgrade` waits until the resources are ready.                                     |
-| `skipCRDs`       | Add `--skip-crds`.                                                                                       |
-| `forceConflicts` | Add `--force-conflicts`, so that the chart takes over fields that another tool owns (Helm 4).            |
-| `imageTagValue`  | The chart value, such as `image.tag`, that gets `--image-tag` in deployment workflows.                   |
+| Field            | Use                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| `name`           | The Helm release name: a lowercase DNS label of up to 53 characters. Required.                            |
+| `chart`          | The chart directory, relative to the project root. Required.                                              |
+| `values`         | Values files, relative to the project root, in the order Helm reads them.                                 |
+| `render`         | Values files rendered with variables. See [Render values from variables](#render-values-from-variables).  |
+| `install`        | Add `--install`, so that `upgrade` creates a missing release.                                             |
+| `wait`           | Add `--wait`, so that `upgrade` waits until the resources are ready.                                      |
+| `skipCRDs`       | Add `--skip-crds`.                                                                                        |
+| `forceConflicts` | Add `--force-conflicts`, so that the chart takes over fields that another tool owns (Helm 4).             |
+| `imageTagValue`  | The chart value, such as `image.tag`, that gets `--image-tag` in deployment workflows, or a list of them. |
 
 ## Render values from variables
 
@@ -103,7 +103,10 @@ env:
 
 Taito merges the files that exist, replaces `${NAME}`, and passes the result
 to `helm upgrade` as one more `--values` file, after the files of `values`
-and before `imageTagValue`. The rules are those of
+and before `imageTagValue`. A file that does not exist is skipped, so that
+`scripts/helm-${env.name}.yaml` is needed only for the environments that
+override something. `--plan` names the skipped files on a `# Skipped` line,
+and `--verbose` in a comment after the `helm upgrade` command. The rules are those of
 [Terraform's rendered file](/guides/deploy/terraform/#render-a-variables-file):
 a later file overrides an earlier one, `$${` is a literal `${`, an unknown
 name is an error, a bare `$NAME` or `$$` passes on as text, and the file in `.taito/tmp/rendered/` is removed when the
@@ -173,9 +176,26 @@ cd /home/me/acme && helm --kube-context acme-cluster --namespace acme-dev upgrad
 of Secret resources (`--hide-secret`). It does not contact the cluster, so
 charts that use `lookup` render without the live values.
 
-A chart with dependencies renders from `charts/`: when a version of
-`Chart.lock` is missing there, the dry run downloads it with
-`helm dependency build`.
+### Chart dependencies
+
+Before `helm upgrade`, Taito fetches the dependencies of a chart into its
+`charts/` directory, so that you do not need to commit them:
+
+- **With a lock file**, `helm dependency build` installs the locked
+  versions and leaves the lock as it is.
+- **Without one**, `helm dependency update` resolves the versions and writes
+  the lock. Commit it.
+
+A chart of `apiVersion: v2` lists its dependencies in `Chart.yaml` and locks
+them in `Chart.lock`. An older chart of `apiVersion: v1` lists them in
+`requirements.yaml` and locks them in `requirements.lock`, and Taito reads
+those, as Helm does. A chart without dependencies gets neither command.
+
+A dry run writes nothing that it can avoid. It renders from `charts/` as it
+is, and runs `helm dependency build` only when a version of the lock file is
+missing there, or when a dependency is a local directory (`file://`), whose
+archive may be older than the directory. Without a lock file it fetches
+nothing. `--plan` shows the dependency command as the first step.
 
 ## Roll back after a failed deployment
 

@@ -151,7 +151,9 @@ These are not part of `make verify`:
     project of the full-stack template with the `kubectl` and `helm` plugins,
     the database proxy and Sqitch, does the checklist as a person would, and
     runs the result: apply, the CI script of the project, connect with a
-    password and a client certificate, status and stop.
+    password and a client certificate, a `pr-*` environment that runs beside
+    dev with its database and secrets, a chart of apiVersion v1 with a
+    subchart in `requirements.yaml`, status and stop.
   - `TestAuth` runs `auth` with a kubeconfig that does not exist yet, in the
     tools image and with the tools of this computer.
 

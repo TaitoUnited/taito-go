@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.global.project }}-{{ .Values.global.targetEnv }}-common
+  labels: {taito-e2e: "true"}
+data:
+  from: the subchart of requirements.yaml

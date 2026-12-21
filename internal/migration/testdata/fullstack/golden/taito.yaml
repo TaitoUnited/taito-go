@@ -6,7 +6,6 @@ variables:
   container_registry: europe-west1-docker.pkg.dev/acme-zone/orders
   db_database_app_secret: orders-dev-db-app.password
   db_database_app_username: orders_dev_app
-  db_database_mgr_secret: orders-dev-db-mgr.password
   db_database_real_host: 10.0.0.3
   db_database_ssl_ca_secret: ""
   db_database_ssl_cert_secret: ""
@@ -14,7 +13,12 @@ variables:
   default_password: secret1234
   dockerfile: Dockerfile
   domain: orders-dev.example.com
+  env: ${env.name}
   kubernetes_replicas: "1"
+  provider: gcp
+  provider_region: europe-west1
+  provider_zone: europe-west1-b
+  zone: acme-zone
 
 databases:
   database:
@@ -22,6 +26,7 @@ databases:
     host: 127.0.0.1
     migrationsDirectory: database
     name: orders_dev
+    passwordSecret: db-mgr.password
     port: 5001
     proxy:
       cloudSQL:
@@ -30,21 +35,43 @@ databases:
         region: europe-west1
     roles:
       app:
+        connectPasswordSecret: db-app.password
         user: orders_dev_app
       manager:
         user: orders_dev
+
+secretDefaults:
+  store: kubernetes
+  kubernetes:
+    key: ${secret.property}
+    name: orders-${env.name}-${secret.group}
+
+secrets:
+  db-app.password:
+    generate:
+      length: 48
+      type: string
+  db-mgr.password:
+    generate:
+      length: 48
+      type: string
+  session.secret:
+    generate:
+      length: 48
+      type: string
 
 deployments:
   helm:
     app:
       chart: scripts/helm
-      imageTagValue: build.imageTag
+      imageTagValue: global.build.imageTag
       install: true
       name: orders-${env.name}
       render:
         files:
           - scripts/helm.yaml
-          - scripts/helm-${env.name}.yaml
+          - scripts/helm-${var.env}.yaml
+          - scripts/helm-set.yaml
   lifecycle:
     destroy: destroy
     down: down
@@ -85,6 +112,8 @@ tasks:
         - docker-compose-cicd.yaml
       service: orders-server-cicd
     description: Runs the test suites of server/test-suites
+    secretFiles:
+      db-mgr.password: db-mgr.password
   unit-server:
     command: npm run unit:server --
     description: Runs the package.json script unit:server
@@ -98,6 +127,14 @@ links:
     url: https://github.com/acme/orders
 
 environments:
+  canary:
+    extends: prod
+    variables:
+      env: prod
+    secretDefaults:
+      kubernetes:
+        name: orders-prod-${secret.group}
+
   dev: {}
 
   local:
@@ -106,18 +143,15 @@ environments:
     variables:
       db_database_app_secret: orders-local-db-app.password
       db_database_app_username: orders_local_app
-      db_database_mgr_secret: orders-local-db-mgr.password
       domain: orders-local.example.com
     databases:
       database:
         host: orders-database
         name: orders_local
-        passwordSecret: db-mgr.password
         port: 5432
         proxy: null
         roles:
           app:
-            connectPasswordSecret: db-app.password
             user: orders_local_app
           manager:
             user: orders_local
@@ -125,19 +159,7 @@ environments:
       store: file
       file:
         path: secrets/local/orders-local-${secret.name}
-    secrets:
-      db-app.password:
-        generate:
-          length: 48
-          type: string
-      db-mgr.password:
-        generate:
-          length: 48
-          type: string
-      session.secret:
-        generate:
-          length: 48
-          type: string
+      kubernetes: null
     compose:
       files:
         - docker-compose.yaml
@@ -151,20 +173,32 @@ environments:
           exec: true
           files: null
           service: orders-server
+        secretFiles: null
     links:
       app:
         url: https://orders-local.example.com
+
+  pr-*:
+    variables:
+      domain: orders-${env.name}.example.com
+      env: dev
+    secretDefaults:
+      kubernetes:
+        name: orders-dev-${secret.group}
+    links:
+      app:
+        url: https://orders-${env.name}.example.com
 
   prod:
     variables:
       db_database_app_secret: orders-prod-db-app.password
       db_database_app_username: orders_prod_app
-      db_database_mgr_secret: orders-prod-db-mgr.password
       db_database_ssl_ca_secret: common-postgres-db-ssl.ca
       db_database_ssl_cert_secret: common-postgres-db-ssl.cert
       db_database_ssl_key_secret: common-postgres-db-ssl.key
       domain: orders.example.com
       kubernetes_replicas: "2"
+      zone: acme-prod
     databases:
       database:
         name: orders_prod

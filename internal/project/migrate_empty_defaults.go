@@ -108,7 +108,7 @@ func (m *migrator) renderedFiles(environment string, document map[string]any) {
 
 			for _, file := range files {
 				if name, ok := file.(string); ok {
-					path := strings.ReplaceAll(name, envName, environment)
+					path := m.settingsFile(name, environment)
 					m.rendered[path] = true
 					m.renderedKinds[path] = kind
 				}
@@ -208,6 +208,24 @@ func (m *migrator) unsetSettings() {
 		why += joinAnd(shell) + looks + " from its environment and Taito does not"
 	}
 
+	do := "For each line, remove the reference if nothing needs it, or define the name under " +
+		"variables in taito.yaml, as NAME: \"\" where an empty value is what is meant. The " +
+		"item goes when every name is under variables."
+
+	// taito.yaml refuses a variable whose name starts with taito_.
+	for _, name := range names {
+		if variable, reserved := strings.CutPrefix(name, "taito_"); reserved && variable != "" {
+			do = "For each line, remove the reference if nothing needs it, or define the name " +
+				"under variables in taito.yaml, as NAME: \"\" where an empty value is what is " +
+				"meant. taito.yaml refuses a variable whose name starts with taito_, so rename " +
+				"such a reference in the file first, such as ${" + name + "} to ${" + variable +
+				"}, and define the new name. The item goes when no file reads a name that is not " +
+				"under variables."
+
+			break
+		}
+	}
+
 	m.checklist.add(ChecklistItem{
 		ID:       UnsetSettingsItem,
 		Kind:     ItemDecide,
@@ -215,10 +233,8 @@ func (m *migrator) unsetSettings() {
 		Uses:     uses,
 		Settings: slices.Concat(names, shell),
 		Why:      why,
-		Do: "For each line, remove the reference if nothing needs it, or define the name under " +
-			"variables in taito.yaml, as NAME: \"\" where an empty value is what is meant. The " +
-			"item goes when every name is under variables.",
-		Guide: guideVariables,
+		Do:       do,
+		Guide:    guideVariables,
 	})
 
 	m.noteWith(

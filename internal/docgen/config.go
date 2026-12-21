@@ -401,7 +401,7 @@ func typeName(t reflect.Type) string {
 	t = elem(t)
 
 	switch {
-	case t == commandType:
+	case t == commandType, t == valuePaths:
 		return "string or list of strings"
 	case slices.Contains(stepTypes, t):
 		return "string, list of strings or object"

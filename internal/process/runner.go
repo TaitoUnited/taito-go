@@ -537,18 +537,39 @@ func Traced(runner Runner, trace io.Writer) Runner {
 	return tracer{runner: runner, trace: trace}
 }
 
+// writeTrace writes the trace line of command to trace and, as shell
+// comments after it, the files that its Files were made without because
+// they do not exist.
+func writeTrace(trace io.Writer, command Command) {
+	blocks := []ui.Block{ui.Trace(command.String())}
+
+	for _, file := range command.Files {
+		if len(file.Skipped) > 0 {
+			blocks = append(blocks, ui.Trace(
+				"# skipped, not found: "+QuoteArgs(
+					file.Skipped,
+				)+" (rendering "+Quote(
+					file.Path,
+				)+")",
+			))
+		}
+	}
+
+	_ = ui.Write(trace, blocks...)
+}
+
 type tracer struct {
 	runner Runner
 	trace  io.Writer
 }
 
 func (t tracer) Run(ctx context.Context, command Command, streams IO) error {
-	_ = ui.Write(t.trace, ui.Trace(command.String()))
+	writeTrace(t.trace, command)
 	return t.runner.Run(ctx, command, streams)
 }
 
 func (t tracer) Output(ctx context.Context, command Command, stderr io.Writer) ([]byte, error) {
-	_ = ui.Write(t.trace, ui.Trace(command.String()))
+	writeTrace(t.trace, command)
 	return t.runner.Output(ctx, command, stderr)
 }
 
@@ -614,7 +635,7 @@ func (runner Exec) supervise(
 	captured *bytes.Buffer,
 ) error {
 	if runner.Trace != nil {
-		_ = ui.Write(runner.Trace, ui.Trace(command.String()))
+		writeTrace(runner.Trace, command)
 	}
 
 	signals := make(chan os.Signal, 1)

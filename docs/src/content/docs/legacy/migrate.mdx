@@ -811,6 +811,14 @@ kubectl get pods --show-labels -n db-proxy
 taito-go db proxy:prod --plan
 ```
 
+**"Give the database NAME the secret with the password of its user"**: the
+Bash version read the password of the user that the database commands
+connect as from a secret whose store the migration cannot tell, such as when
+a secrets plugin and `kubectl` both kept it. Add the secret under `secrets`
+and name it in `passwordSecret` of the database, or in
+`roles.ROLE.connectPasswordSecret` for another role. Until then the database
+commands and the check fail on the missing password.
+
 **"Decide who creates the users of the database NAME in a new environment"**:
 the migration writes the users as users that exist, so that no command
 changes them: `passwordSecret` of the database and `connectPasswordSecret` of
@@ -899,42 +907,25 @@ The names keep the `.PROPERTY` suffix of the Bash version, such as `.secret`
 and `.password`, so the values that the stores hold now are found. See
 [Secret names](/concepts/secrets/#secret-names).
 
-**"Add the secrets of ENV under secrets"**: the migration could not tell
-where the Bash version kept the secrets of the environment. It writes the
-files of the `docker-compose` plugin in `local`, and the stores of the
-`gcp-secrets`, `aws-secrets` and `aws-secrets-ssm` plugins. A project with
-the `kubectl` plugin and none of those kept its secrets in Kubernetes
-Secrets. Of those, the migration writes only the TLS certificates of the
-databases (see below). Write the others yourself. The plugin kept
-`NAME.KEY` as the key `KEY` of the Kubernetes secret `NAME` in the namespace
-of the environment, and the migration names the secret without the prefix
-of the project and environment, so `orders-dev-db-app.password` is
-`db-app.password`. `local` has the same names in files, so write them under
-the environment:
+**The Kubernetes secrets of the `kubectl` plugin.** A project with the
+`kubectl` plugin and none of the `gcp-secrets`, `aws-secrets` and
+`aws-secrets-ssm` plugins kept its secrets in Kubernetes Secrets, and the
+migration writes them in the `kubernetes` store, split as the plugin split
+them: `NAME.KEY` is the key `KEY` of the Kubernetes secret `NAME` in the
+namespace of the environment. The migration names the secret without the
+prefix of the project and environment, so `orders-dev-db-app.password` is
+`db-app.password`, and the layout goes to `secretDefaults`:
 
 ```yaml title="taito.yaml"
-environments:
-  dev:
-    secrets:
-      db-app.password:
-        generate: { type: string, length: 48 }
-        kubernetes: { name: orders-dev-db-app, key: password }
+secretDefaults:
+  store: kubernetes
+  kubernetes:
+    name: orders-${env.name}-${secret.group}
+    key: ${secret.property}
 ```
 
-Check the real names first, for example with `kubectl get secrets -n
-orders-dev`, and see [Secret stores](/guides/secrets/secret-stores/). The
-check lists each secret as a difference until `taito.yaml` has it; when the
-store or the name is not what the Bash version used, accept it with
-`--accept '*/secrets/*'`. Then mark the item as done. The database of the
-environment may need its password settings too, such as
-`roles.manager.passwordSecret: db-mgr.password`, which the migration wrote
-only for `local`.
-
-**The TLS certificates of a database.** With the `kubectl` plugin, the
-migration writes the secrets `INSTANCE-db-ssl.ca`, `.cert` and `.key` in the
-`kubernetes` store, split as the plugin split them: the Kubernetes secret
-`INSTANCE-db-ssl` and the keys `ca`, `cert` and `key`. A `copy/NAMESPACE` or
-`read/NAMESPACE` secret gets `namespace: NAMESPACE`, and Taito reads it there:
+A `copy/NAMESPACE` or `read/NAMESPACE` secret, such as the TLS certificates
+of a database, gets `namespace: NAMESPACE`, and Taito reads it there:
 
 ```yaml title="taito.yaml"
 secrets:
@@ -944,6 +935,20 @@ secrets:
       key: ca
       namespace: common
 ```
+
+The database of each remote environment gets the password settings that
+name these secrets, such as `passwordSecret: db-mgr.password`. Check the real
+names, for example with `kubectl get secrets -n orders-dev`, and see
+[Secret stores](/guides/secrets/secret-stores/).
+
+**"Add the secrets of ENV under secrets"**: the migration could not tell
+where the Bash version kept the secrets of the environment, such as when a
+secrets plugin also filled the Kubernetes Secrets. Write each secret under
+the environment, or under `secrets` when no other environment has it, with
+the store that holds its value now and a `generate` setting. The check lists
+each secret as a difference until `taito.yaml` has it; when the store or the
+name is not what the Bash version used, accept it with
+`--accept '*/secrets/*'`. Then mark the item as done.
 
 **"Copy the database certificates into the namespace of each environment"**:
 the Bash version copied a `copy/NAMESPACE` secret into the namespace of the
@@ -1032,19 +1037,35 @@ access before you run `taito-go terraform module plan --env dev gcp`.
 For a project with the `kubectl` and `helm` plugins, the migration writes
 `kubernetes` (the context and the namespace of each environment) and a Helm
 release under `deployments.helm`, with `scripts/helm.yaml` and
-`scripts/helm-ENV.yaml` as rendered values.
+`scripts/helm-ENV.yaml` as rendered values. ENV is the environment whose
+settings the environment runs with, as the `helm` plugin read it from
+`taito_env`: `scripts/helm-${var.env}.yaml` where a pattern or `canary` runs
+with the settings of another environment.
+
+The `helm` plugin also set values with `--set`: `global.env`, `global.zone.*`,
+`global.project.*`, `global.build.imageTag` and the same without `global.`.
+The migration writes the ones that the chart reads to
+`scripts/helm-set.yaml`, which the release renders after the other files, as
+`--set` came after them. A chart with dependencies gets all the `global.`
+values, as the migration cannot see what a dependency reads. A
+`scripts/helm-set.yaml` that exists already is kept. A value whose parent a values file of the project sets to a single value, such as `global.project: orders`, is left out, as the templates read that value. The image tag goes to
+`imageTagValue` instead, as `build.imageTag`, `global.build.imageTag` or
+both, by what the chart reads, so that a release deploys without
+`--image-tag` too.
 
 - **"Set kubernetes.context to the kube context of each environment"**: the
   Bash version made a kube context of its own in its container, so
   `taito-config.sh` does not name the context of your kubeconfig. List yours
   with `kubectl config get-contexts` and write the name.
-- **"Get the credentials of the cluster once on each computer"**: on Google
+- **"Get the credentials of the clusters once on each computer"**: on Google
   Cloud the migration writes the context name that `gcloud` gives,
-  `gke_PROJECT_LOCATION_CLUSTER`. Each developer and the CI workflow run the
-  command of the item once:
+  `gke_PROJECT_LOCATION_CLUSTER`. The item names the command for the cluster
+  of each environment, as `prod` is often in another cluster and project.
+  Each developer and the CI workflow run them once:
 
   ```sh
   gcloud container clusters get-credentials common-kube --project acme-zone --region europe-west1
+  gcloud container clusters get-credentials common-kube --project acme-prod --region europe-west1
   ```
 
 - **"Add kubernetes.targets with the label selector of each target"**: the
@@ -1066,8 +1087,8 @@ release under `deployments.helm`, with `scripts/helm.yaml` and
   not find the target in a remote environment.
 
 - **"Check the values of the Helm release with a plan"**: the `helm` plugin
-  also set `build.version`, `build.commit` and values of its own templates.
-  Compare the plan with a release of the Bash version:
+  also set `build.version` and `build.commit`, which the migration leaves
+  out. Compare the plan with a release of the Bash version:
 
   ```sh
   taito-go deploy:dev abc123 --plan
@@ -1156,6 +1177,23 @@ images:
 ```
 
 `taito-go image bake --image-tag abc123 --plan server` prints the build.
+
+An image that the Bash version built from another directory or with another
+Dockerfile, as `artifact prepare:TARGET:ENV TAG DOCKERTARGET SAVE CONTEXT
+SERVICE_DIR DOCKERFILE` in a CI step, is on the item too, with its Bake
+target. For example, `artifact prepare:storybook:dev TAG "" false ./client
+./client Dockerfile.storybook` gives:
+
+```hcl title="docker-bake.hcl"
+target "storybook" {
+  context    = "client"
+  dockerfile = "Dockerfile.storybook"
+  tags       = ["${REGISTRY}/storybook:${TAG}"]
+}
+```
+
+A project with a `docker-bake.hcl` that has no target for such an image gets
+**"Add the targets of NAMES to docker-bake.hcl"**.
 
 ### Bash plugins and extensions
 
@@ -1307,6 +1345,38 @@ becomes `taito-go`:
 +          taito-go "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}"
 ```
 
+A step that ran the image of the Bash version with the command as its
+arguments becomes a `run` step that calls `taito-go`, with the command
+converted as on any other line. The first such step of a job gets the setup
+step of the action before it, unless the job has one:
+
+```diff
++      - uses: TaitoUnited/taito-go@v1.0.0-preview.7
++        with:
++          tools: container
++          tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.7
++
+       - name: Deploy
+-        uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp
+-        with:
+-          args: deployment deploy:${{ env.ENV }} ${{ github.sha }}
++        run: taito-go deployment deploy:${{ env.ENV }} --yes ${{ github.sha }}
+```
+
+A step with other inputs, such as `entrypoint`, or a command that the
+migration cannot convert keeps the image, and **"Convert the steps of FILE
+that run the image of the Bash version"** lists it, with what to write for
+each command:
+
+| Command of the step                                           | Write instead                                                                                                                       |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `artifact prepare:TARGET:ENV TAG`                             | `taito-go image bake --env ENV --image-tag TAG TARGET`, with a Bake target that pushes the image; see [Images](#images)             |
+| `artifact release:TARGET:ENV TAG`                             | `taito-go image promote --env ENV TARGET`; see [Promote images](/guides/build-and-release/promote-images/)                          |
+| `deployment wait:ENV`                                         | `wait: true` on the Helm release, or `taito-go kubernetes wait --env ENV TARGET` once `kubernetes.targets` has selectors            |
+| `deployment deploy:ENV TAG` with the labels of a pull request | The label loop of [Pull request environments](/guides/ci-cd/pull-request-environments/#override-helm-values-per-pull-request-label) |
+| `env merge:ENV`                                               | `git merge` and `git push` in a `run` step, with a token that may push                                                              |
+| `build release:ENV`                                           | semantic-release as a step; see [Versioning](/guides/build-and-release/versioning/)                                                 |
+
 **"Run the CI/CD workflow once and check it"** stays until a person has seen
 the workflow pass and marks it as done: it does not go when you replace the
 image with the action. Before you push, read the workflow for what the old image
@@ -1386,8 +1456,14 @@ did that the new one does not:
   that uses the Docker engine of the runner from inside the image cannot
   mount the secret files of a task; run `taito-go` on the runner instead.
 - **`ci_exec_*` settings**, which told the Bash version which steps to run in
-  an environment, have no counterpart: the workflow decides. One of them
-  changed the image tag; see
+  an environment, have no counterpart: the workflow decides. Where a setting
+  turned steps off in some environments, **"Run STEPS in CI/CD only where
+  ci_exec_NAME ran them"** lists the environments that ran them and the
+  workflow lines, such as the test suites, which ran only with
+  `ci_exec_test=true`. Give each step a condition, such as
+  `if: env.ENV == 'dev'`. `ci_exec_test_init` and `ci_exec_revert`, which
+  the Go version does not do, get a **"Decide whether CI/CD needs"** item.
+  `ci_exec_build` changed the image tag; see
   [The untested image tag](#the-untested-image-tag).
 
 **Other CI services.** For `cloudbuild.yaml`, `.gitlab-ci.yml`,
@@ -1595,12 +1671,13 @@ deployments:
   helm:
     app:
       chart: scripts/helm
-      imageTagValue: build.imageTag
+      imageTagValue: [build.imageTag, global.build.imageTag]
       name: orders-${env.name}
       render:
         files:
           - scripts/helm.yaml
           - scripts/helm-${env.name}.yaml
+          - scripts/helm-set.yaml
   lifecycle:
     destroy: destroy
     down: down
@@ -1726,19 +1803,21 @@ prints them all.
 
 ### What the migration edits
 
-| File                                                    | Edits                                                                                           |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Compose files (`docker-compose*.yaml`)                  | `${OLD}` to `${NEW}`; secret files under `tmp/secrets/ENV/` to `${TAITO_SECRET_FILES}/NAME`     |
-| YAML files under `scripts/`, not under `scripts/taito/` | `${OLD}` to `${NEW}`                                                                            |
-| Shell scripts                                           | `${OLD}` and `$OLD` to the new name; `taito COMMAND` to `taito-go COMMAND`                      |
-| `package.json`                                          | The same, in the scripts                                                                        |
-| `.github/workflows/*.yaml`                              | The image of the Bash version to the `taito-tools` image; `taito COMMAND` to `taito-go COMMAND` |
-| `.gitignore`                                            | Adds `/.taito/tmp/`                                                                             |
+| File                                                    | Edits                                                                                                                                                                              |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Compose files (`docker-compose*.yaml`)                  | `${OLD}` to `${NEW}`; secret files under `tmp/secrets/ENV/` to `${TAITO_SECRET_FILES}/NAME`                                                                                        |
+| YAML files under `scripts/`, not under `scripts/taito/` | `${OLD}` to `${NEW}`                                                                                                                                                               |
+| Shell scripts                                           | `${OLD}` and `$OLD` to the new name; `taito COMMAND` to `taito-go COMMAND`                                                                                                         |
+| `package.json`                                          | The same, in the scripts                                                                                                                                                           |
+| `.github/workflows/*.yaml`                              | The image of the Bash version to the `taito-tools` image; `taito COMMAND` to `taito-go COMMAND`; a step that ran the image becomes a `run` step after the setup step of the action |
+| `.gitignore`                                            | Adds `/.taito/tmp/`                                                                                                                                                                |
 
-An edit changes one line and nothing else on it. A line that the migration
-does not understand fully is left alone and put on the checklist. It never
-edits `taito-config.sh`, files under `scripts/taito/`, source code, Terraform
-files, Helm charts, or documentation.
+An edit changes one line and nothing else on it, except in a step of a
+workflow that ran the image, and the migration writes
+`scripts/helm-set.yaml`. A line that the migration does not understand fully
+is left alone and put on the checklist. It never edits `taito-config.sh`,
+files under `scripts/taito/`, source code, Terraform files, the files of a
+Helm chart, or documentation.
 
 ### The `environments` note
 
@@ -1802,6 +1881,20 @@ is the base configuration. Where the Bash version ran such an environment
 with the settings of another, as full-stack-template sets `taito_env` to
 `dev` for `pr-*` environments, the files that read `taito_env` read the
 variable `env`, which is `dev` there, and `TAITO_ENV` is `pr-123`.
+
+An environment that the configuration tests by its full name and that is
+not in `taito_environments`, such as `canary` in full-stack-template, which
+runs with the settings of `prod`, becomes an environment of its own that
+extends that one. The migration evaluates it as the Bash version did and
+writes what differs, unless `--env` selects the environments:
+
+```yaml title="taito.yaml"
+environments:
+  canary:
+    extends: prod
+    variables:
+      env: prod
+```
 
 A pattern environment that keeps the secrets of the environment it extends,
 as these `pr-*` environments keep those of `dev`, shares them:

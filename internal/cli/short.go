@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -13,6 +16,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/docgen"
 	"github.com/TaitoUnited/taito-go/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/shortform"
 	"github.com/TaitoUnited/taito-go/internal/ui"
@@ -389,17 +393,90 @@ func (request *shortRequest) readings(address []string, targets targetLister) ([
 		return nil, fmt.Errorf(
 			"%q is not an environment of the project (%s); use %s",
 			second,
-			strings.Join(
-				slices.Concat(
-					[]string{project.LocalEnvironment},
-					file.Environments(),
-					file.Patterns(),
-				),
-				", ",
-			),
+			request.environmentNames(),
 			shortform.Grammar,
 		)
 	}
+}
+
+// environmentNames lists the environments of the project for a message:
+// local, those that taito.yaml defines, and its patterns.
+func (request *shortRequest) environmentNames() string {
+	return strings.Join(
+		slices.Concat(
+			[]string{project.LocalEnvironment},
+			request.file.Environments(),
+			request.file.Patterns(),
+		),
+		", ",
+	)
+}
+
+// listedTargets are the kinds of targets that taito.yaml lists in full, so
+// that a name that it does not list is no target of the kind.
+var listedTargets = []string{shortform.Database, shortform.Link, shortform.Workflow}
+
+// notEnvironment reports the lone part of an address that is no
+// environment of the project and no target of the form either, such as
+// the canary of deploy:canary in a project without that environment and
+// workflow: it names both lists, instead of the error of a command that
+// runs without an environment.
+func (request *shortRequest) notEnvironment(form shortform.Form, read reading) error {
+	if read.env != "" || read.target == "" || request.file.Defines(read.target) {
+		return nil
+	}
+
+	if form.Target == "" {
+		return request.usage(
+			"%q is not an environment of the project (%s), and %s takes no target; use %s",
+			read.target,
+			request.environmentNames(),
+			form.Name,
+			form.Synopsis(),
+		)
+	}
+
+	if !slices.Contains(listedTargets, form.Target) {
+		return nil
+	}
+
+	selected := request.selected
+
+	if selected == project.LocalEnvironment {
+		selected = ""
+	}
+
+	var names []string
+
+	for _, environment := range []string{"", selected} {
+		if config, err := request.file.Resolve(environment); err == nil {
+			names = append(names, shortTargets(form.Target, config)...)
+		}
+	}
+
+	slices.Sort(names)
+	names = slices.Compact(names)
+
+	if slices.Contains(names, read.target) {
+		return nil
+	}
+
+	kind := strings.TrimPrefix(kindLabel(form.Target), "a ")
+	listed := strings.Join(names, ", ")
+
+	if listed == "" {
+		listed = "none"
+	}
+
+	return request.usage(
+		"%q is neither an environment nor %s of the project (environments: %s; %ss: %s); use %s",
+		read.target,
+		kindLabel(form.Target),
+		request.environmentNames(),
+		kind,
+		listed,
+		form.Synopsis(),
+	)
 }
 
 // known reports whether the project has a target with the name, in local
@@ -472,6 +549,10 @@ func (request *shortRequest) form(form shortform.Form, read reading) ([]string, 
 		return nil, err
 	}
 
+	if err := request.notEnvironment(form, read); err != nil {
+		return nil, err
+	}
+
 	if read.target != "" && form.Target == "" {
 		return nil, request.usage("%s takes no target; use %s", form.Name, form.Synopsis())
 	}
@@ -530,10 +611,8 @@ func (request *shortRequest) form(form shortform.Form, read reading) ([]string, 
 	if form.Arguments == "[TAG]" {
 		if index := firstArgument(cmd, args); index >= 0 {
 			return nil, request.usage(
-				"%s takes one TAG, and %q follows it; for a label of the Bash version, which "+
-					"added the Helm values file scripts/helm-LABEL.yaml, use --render "+
-					"scripts/helm-%s.yaml",
-				form.Name, args[index], args[index],
+				"%s",
+				labelHint(form.Name, config.Directory, cmd, args[index:]),
 			)
 		}
 	}
@@ -543,6 +622,70 @@ func (request *shortRequest) form(form shortform.Form, read reading) ([]string, 
 	}
 
 	return slices.Concat(words, args), nil
+}
+
+// labelFile is the values file that the Bash version added for a label
+// after the tag of deploy: the label in lower case, with its spaces as
+// dashes and repeated dashes as one, in scripts/helm-LABEL.yaml.
+func labelFile(label string) string {
+	name := strings.ReplaceAll(strings.ToLower(label), " ", "-")
+
+	for strings.Contains(name, "--") {
+		name = strings.ReplaceAll(name, "--", "-")
+	}
+
+	return "scripts/helm-" + name + ".yaml"
+}
+
+// labelHint is the error of deploy:ENV TAG LABEL ..., the labels of the
+// Bash version: it names the --render options of the files that the
+// labels stand for. The Bash version skipped a label without a file, so a
+// file that does not exist is named as one to leave out.
+func labelHint(name, directory string, cmd *cobra.Command, args []string) string {
+	var labels, options, missing []string
+
+	for index := firstArgument(cmd, args); index >= 0; index = firstArgument(cmd, args) {
+		label := args[index]
+		args = args[index+1:]
+
+		labels = append(labels, strconv.Quote(label))
+		file := labelFile(label)
+
+		if _, err := os.Stat(filepath.Join(directory, filepath.FromSlash(file))); err == nil {
+			options = append(options, "--render "+process.Quote(file))
+		} else {
+			missing = append(missing, process.Quote(file))
+		}
+	}
+
+	follow := "follows"
+
+	if len(labels) > 1 {
+		follow = "follow"
+	}
+
+	hint := fmt.Sprintf(
+		"%s takes one TAG, and %s %s it. For a label, the Bash version added the Helm "+
+			"values file scripts/helm-LABEL.yaml, with the label in lower case and its spaces "+
+			"as dashes, and skipped a label without that file",
+		name,
+		strings.Join(labels, ", "),
+		follow,
+	)
+
+	if len(options) > 0 {
+		hint += "; use " + strings.Join(options, " ")
+	}
+
+	switch len(missing) {
+	case 0:
+	case 1:
+		hint += "; " + missing[0] + " does not exist, so leave its label out"
+	default:
+		hint += "; " + strings.Join(missing, ", ") + " do not exist, so leave their labels out"
+	}
+
+	return hint
 }
 
 // leadingSwitches splits off the options at the start of args that are

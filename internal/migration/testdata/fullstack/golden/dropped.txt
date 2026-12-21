@@ -1,5 +1,3 @@
-taito_provider
-taito_provider_region
-taito_provider_zone
+ci_exec_release
+ci_exec_test
 taito_resource_namespace_id
-taito_zone

@@ -174,7 +174,7 @@ var docComments = map[string]string{
 	"project.HelmRelease":                        "HelmRelease is a Helm release that workflows and the `taito-go helm` commands manage, in the namespace of the `kubernetes` section.",
 	"project.HelmRelease.Chart":                  "Chart is the chart directory, relative to the project root.",
 	"project.HelmRelease.ForceConflicts":         "ForceConflicts lets the chart take over fields that another tool owns, such as `replicas` after `taito-go kubernetes scale`, with `helm upgrade --force-conflicts`. Without it Helm 4 fails on such a field. It also overrides what an autoscaler or another controller has set on those fields. Helm 3 does not have the option.",
-	"project.HelmRelease.ImageTagValue":          "ImageTagValue is the dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands.",
+	"project.HelmRelease.ImageTagValue":          "ImageTagValue is the dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands, or a list of such values, such as `[build.imageTag, global.build.imageTag]` for a chart whose dependencies read the tag from `global`. Each gets the tag with `--set-string`; without a tag none is set.",
 	"project.HelmRelease.Install":                "Install installs the release when it does not exist yet, with `helm upgrade --install`.",
 	"project.HelmRelease.Name":                   "Name is the release name.",
 	"project.HelmRelease.Render":                 "Render merges YAML files into one values file for the release, with the variables of the project replaced.",

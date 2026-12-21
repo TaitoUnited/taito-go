@@ -8,8 +8,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-
-	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // Background is a command that runs alongside the commands of taito, such
@@ -56,7 +54,7 @@ func StartWith(runner Runner, command Command, streams IO) (*Background, error) 
 	}
 
 	if trace := traceOf(runner); trace != nil {
-		_ = ui.Write(trace, ui.Trace(command.String()))
+		writeTrace(trace, command)
 	}
 
 	return Start(command, streams)

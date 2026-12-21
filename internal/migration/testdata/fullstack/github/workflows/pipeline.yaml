@@ -1,0 +1,47 @@
+name: pipeline
+on:
+  push:
+    branches: [dev, prod, canary]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      ENV: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build storybook
+        uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp
+        with:
+          args: >
+            artifact
+            prepare:storybook:${{ env.ENV }} ${{ github.sha }} "" false ./client ./client
+            Dockerfile.storybook
+
+      - name: Deploy database migrations
+        uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp
+        with:
+          args: db deploy:${{ env.ENV }}
+
+      - name: Deploy
+        uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp
+        with:
+          args: >
+            deployment deploy:${{ env.ENV }}
+            ${{ github.sha }}
+
+      - name: Wait for the deployment
+        uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp
+        with:
+          args: deployment wait:${{ env.ENV }}
+
+      - name: Test
+        uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp
+        with:
+          args: test:server:${{ env.ENV }}
+
+      - name: Notify
+        uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp
+        with:
+          entrypoint: /bin/sh
+          args: -c "scripts/deploy-notify.sh"

@@ -132,7 +132,14 @@ func (m *migrator) compactSecrets(
 	// parent may be an environment, overrides.
 	effective := map[string]secretForm{}
 
-	for _, name := range append(slices.Clone(names), slices.Sorted(maps.Keys(samples))...) {
+	// An environment that extends another, as canary extends prod, after
+	// the other.
+	ordered := slices.Clone(names)
+	slices.SortStableFunc(ordered, func(a, b string) int {
+		return extendsDepth(explicit, a) - extendsDepth(explicit, b)
+	})
+
+	for _, name := range append(ordered, slices.Sorted(maps.Keys(samples))...) {
 		if name == reference {
 			continue
 		}
@@ -212,6 +219,19 @@ func (m *migrator) compactSecrets(
 	return written, ""
 }
 
+// extendsDepth counts the environments that an environment extends, in a
+// chain.
+func extendsDepth(file File, name string) int {
+	depth := 0
+
+	for seen := map[string]bool{}; file.extends[name] != "" && !seen[name]; depth++ {
+		seen[name] = true
+		name = file.extends[name]
+	}
+
+	return depth
+}
+
 // sameSecrets compares the secrets of environment name in two
 // configurations: their stores and generate settings, which of them are
 // shared with other environments, and in local which of them count as
@@ -283,6 +303,13 @@ func secretsForm(secrets map[string]Secret, name string, literal func(string) st
 	fields := map[string]bool{}
 
 	for alias, ref := range secrets {
+		// A Kubernetes secret of another namespace, such as a certificate
+		// that the environments share, follows the layout of that
+		// namespace, and keeps its own settings.
+		if ref.Kubernetes != nil && ref.Kubernetes.Namespace != "" {
+			continue
+		}
+
 		if secretStoreOf(ref) == store {
 			values[alias] = storeSettings(ref)
 
@@ -439,18 +466,22 @@ func bestTemplate(field string, values map[string]map[string]any) any {
 		count := 0
 
 		for alias, settings := range values {
-			if fits(
-				map[string]any{field: candidate},
-				map[string]any{field: settings[field]},
-				alias,
-			) {
+			// A secret without the setting fits only leaving it out.
+			own := map[string]any{}
+
+			if value, found := settings[field]; found {
+				own[field] = value
+			}
+
+			if fits(map[string]any{field: candidate}, own, alias) {
 				count++
 			}
 		}
 
 		// The first candidate that fits the most wins: the name form comes
-		// before the group and property form.
-		if count > bestCount {
+		// before the group and property form. Leaving the setting out wins
+		// a tie, as each secret that the value fits can name it itself.
+		if count > bestCount || count == bestCount && candidate == nil && best != nil {
 			best, bestCount = candidate, count
 		}
 	}
@@ -477,6 +508,22 @@ func secretTemplates(value, alias string) []any {
 				templates,
 				value[:start]+SecretGroupVariable+value[start+len(group):end]+
 					SecretPropertyVariable+value[end+len(property):],
+			)
+		}
+	}
+
+	// A store that splits the name over two settings, as the kubectl
+	// plugin of the Bash version kept the group as the name of a
+	// Kubernetes secret and the property as its key, names one part in
+	// each.
+	for _, part := range []struct{ text, variable string }{
+		{group, SecretGroupVariable},
+		{property, SecretPropertyVariable},
+	} {
+		if index := strings.LastIndex(value, part.text); index >= 0 && part.text != alias {
+			templates = append(
+				templates,
+				value[:index]+part.variable+value[index+len(part.text):],
 			)
 		}
 	}

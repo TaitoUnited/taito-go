@@ -16,7 +16,7 @@ import (
 // describes a store, or "" for a secret whose store the migration cannot
 // tell. variables are the settings of taito-config.sh for the environment.
 func BashSecretStores(environment string, variables map[string]string) map[string]string {
-	m := &migrator{notes: map[[3]string]map[string]bool{}}
+	m := &migrator{notes: map[[3]string]map[string]bool{}, cleanMode: true}
 	stores := map[string]string{}
 	mapping := m.secrets(environment, variables, pluginList(variables))
 

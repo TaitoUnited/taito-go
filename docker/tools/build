@@ -24,7 +24,11 @@ done
 cd "${repo}"
 
 # Bake reads its variables from the environment, so the ones that the
-# script does not set are cleared.
+# script does not set are cleared. VARIANTS, which "make tools-image
+# VARIANTS=gcp" exports, is a list in the Bake file and the arguments
+# name the targets here.
+unset VARIANTS
+
 VERSION='' MOVING_TAGS=false GHA_CACHE='' \
   REPOSITORY=${TAITO_TOOLS_REPOSITORY:-taito-tools} \
   GO_VERSION=$(sed 's/^go//' release/go-version) \

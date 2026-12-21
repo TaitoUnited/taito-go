@@ -1,7 +1,7 @@
 <!-- taito-go config migrate: generated checklist, replaced by the next run -->
 # Migration checklist
 
-What is left of the migration to Taito Go: 16 of 16 items are open.
+What is left of the migration to Taito Go: 18 of 18 items are open.
 `taito-go config migrate --check` writes this file again. An item about a file leaves the list when the
 file is fixed. An item under "Decide" leaves it when you mark it as done here: replace `[ ]` with `[x]`.
 Refer to an item by its ID, in backticks after the box, which stays the same between runs.
@@ -35,7 +35,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 ## Decide
 
 - [ ] `config-parts` Decide whether to keep taito.yaml as one file or split it into parts <!-- config-parts -->
-  - Why: the migration writes one taito.yaml, which has 248 lines here; a section or an environment can also be in a file of its own in .taito, such as .taito/databases.yaml, and which way reads better is up to the people of the project
+  - Why: the migration writes one taito.yaml, which has 247 lines here; a section or an environment can also be in a file of its own in .taito, such as .taito/databases.yaml, and which way reads better is up to the people of the project
   - Do: Ask the owner of the project; do not choose for them. To split, wait until 'taito-go config migrate --check' passes, move each chosen section with its key to .taito/SECTION.yaml, and run 'taito-go config validate'. Mark this as done either way.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#one-file-or-parts
 - [ ] `database-users:database` Decide who creates the users of the database database in a new environment <!-- database-users:database -->
@@ -73,6 +73,17 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
   - Why: ci_exec_build is true in dev and pr-*. There a deployment of the Bash version in CI added -untested to the image tag, unless the tag had it or the file taitoflag_images_exist existed, because the build pushes TAG-untested and the pipeline promotes it to TAG after the tests. The Go version deploys the tag it is given, so the same command would deploy TAG, an image that does not exist yet. 'taito-go config migrate --check' cannot see this: the tag is a value of the run
   - Do: Where the pipeline deploys before it promotes the image, pass the tag with the suffix, such as 'taito-go deploy --env "${DEPLOY_ENV}" --image-tag "${IMAGE_TAG}-untested"', and pass the plain tag where it deploys an image that is promoted already. Check each with --plan. If the pipeline never built with the suffix, mark this as done.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#the-untested-image-tag
+- [ ] `ci-gate:ci_exec_test` Decide whether CI/CD runs the test suites and deployment verify <!-- ci-gate:ci_exec_test -->
+  - `.github/workflows/pipeline.yaml:28` `run: taito "test:server:${DEPLOY_ENV}"`
+  - `.github/workflows/pipeline.yaml:30` `run: taito deployment-verify:${DEPLOY_ENV}`
+  - Why: in CI/CD the Bash version ran the test suites and deployment verify only with ci_exec_test=true, which no environment set, so these steps did nothing. The Go version has no such setting and the migration drops it: the steps now run in every environment whose branch runs the workflow
+  - Do: Remove the steps, or keep them where they should run now, with a condition such as 'if: env.ENV == 'dev'' with the variable that holds the environment. Then mark this as done.
+  - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#switch-the-ci-workflow
+- [ ] `ci-gate:ci_exec_release` Decide whether CI/CD runs the release of semantic-release (build prepare and build release) <!-- ci-gate:ci_exec_release -->
+  - `.github/workflows/pipeline.yaml:33` `run: taito build release:${DEPLOY_ENV}`
+  - Why: in CI/CD the Bash version ran the release of semantic-release (build prepare and build release) only with ci_exec_release=true, which no environment set, so these steps did nothing. The Go version has no such setting and the migration drops it: the steps now run in every environment whose branch runs the workflow
+  - Do: Remove the steps, or keep them where they should run now, with a condition such as 'if: env.ENV == 'dev'' with the variable that holds the environment. Then mark this as done.
+  - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#switch-the-ci-workflow
 - [ ] `docs` Update the documentation that shows commands of the Bash version <!-- docs -->
   - `README.md:3` `Run 'taito start' to start the services. (1 lines)`
   - Why: documentation is prose, which the migration does not rewrite

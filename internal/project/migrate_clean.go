@@ -74,6 +74,14 @@ type cleanState struct {
 	// toolsVersion is the version of the taito-tools image for CI
 	// workflows.
 	toolsVersion string
+	// helmSet tells that the Helm release renders HelmSetFile.
+	helmSet bool
+	// missingPasswords are the environments of each database whose user
+	// has no password setting; see missingPassword.
+	missingPasswords map[string][]string
+	// ciCalls are the commands of the docker steps of the workflows that
+	// the migration converted, by the uses line of the step.
+	ciCalls []Use
 }
 
 // pluginList is the taito_plugins of an environment as the list that the
@@ -97,7 +105,7 @@ func (m *migrator) prepareClean(runs map[string]LegacyRun) {
 	m.proxyInstances = map[string]map[string]string{}
 	m.leftover = map[string]bool{}
 	m.raw = map[string]bool{}
-	m.names = planNames(m.full)
+	m.names = planNames(m.full, m.otherSamples())
 
 	for _, run := range runs {
 		for name := range run.Variables {
@@ -150,10 +158,46 @@ func (m *migrator) prepareClean(runs map[string]LegacyRun) {
 
 	m.planTasks()
 	m.edits = m.planEdits()
+
+	helmSet, rendered := m.helmSetEdits()
+	m.edits = append(m.edits, helmSet...)
+	m.helmSet = rendered
 	m.checkUses()
 	m.checkSourceCalls()
 	m.checkBashReferences()
 	m.checkLeftovers()
+	m.checkCredentials()
+}
+
+// otherSamples are the environment names of the evaluated samples whose
+// pattern the migration does not write, by sample: taito_env and
+// taito_target_env. The patterns that are left out on purpose do not
+// count.
+func (m *migrator) otherSamples() map[string]map[string]string {
+	others := map[string]map[string]string{}
+	left := m.leftOut()
+
+	for _, sample := range m.logic.samples {
+		if sample.problem != nil || slices.Contains(left, sample.pattern) {
+			continue
+		}
+
+		for name, run := range sample.runs {
+			if _, written := m.full[name]; written {
+				continue
+			}
+
+			others[name] = map[string]string{}
+
+			for _, setting := range []string{"taito_env", "taito_target_env"} {
+				if value, set := run.Variables[setting]; set {
+					others[name][setting] = value
+				}
+			}
+		}
+	}
+
+	return others
 }
 
 // keptWhere names where a setting that project files read is kept.
@@ -282,6 +326,14 @@ func (m *migrator) decideVariables() {
 		case renamed != setting && refers(renamed):
 			need(setting)
 		case strings.HasPrefix(setting, "taito_") && len(m.otherUses(setting)) > 0:
+			need(setting)
+		}
+	}
+
+	// The files of the Helm release read these, whether a project file
+	// does or not.
+	for _, setting := range m.helmSettings() {
+		if m.needed[setting] == "" {
 			need(setting)
 		}
 	}
@@ -641,7 +693,9 @@ var bashWord = regexp.MustCompile(`taitounited/taito-cli|(?:^|[\s"'\[,])taito(?:
 
 // variableEnvironment matches a taito command whose environment comes
 // from a variable, as in deployment-deploy:${DEPLOY_ENV}.
-var variableEnvironment = regexp.MustCompile(`\btaito(?:-go)?\b[^#]*:\$\{?[A-Za-z_]`)
+var variableEnvironment = regexp.MustCompile(
+	`\btaito(?:-go)?\b[^#]*:\$(?:\{\{\s*|\{)?[A-Za-z_]`,
+)
 
 // checkBranchEnvironments puts on the checklist the CI/CD commands that
 // take their environment from a variable. The Bash version read the name
@@ -661,6 +715,12 @@ func (m *migrator) checkBranchEnvironments() {
 			if variableEnvironment.MatchString(line) {
 				uses = append(uses, Use{File: file, Line: index + 1, Text: strings.TrimSpace(line)})
 			}
+		}
+	}
+
+	for _, use := range m.ciCalls {
+		if variableEnvironment.MatchString(use.Text) {
+			uses = append(uses, use)
 		}
 	}
 
@@ -844,6 +904,7 @@ func (m *migrator) checkCI() {
 
 	m.checkBranchEnvironments()
 	m.checkUntestedTag()
+	m.checkCIGates()
 
 	for _, file := range otherCI {
 		scanned := m.usage.files[file]
@@ -964,9 +1025,17 @@ func (m *migrator) cleanDocument(
 	variables := map[string]any{}
 
 	for setting, name := range m.needed {
-		if value, set := full[setting]; set {
+		value, set := full[setting]
+
+		switch {
+		case setting == "taito_env" && set && value == environment:
+			// The environments that run with their own settings share one
+			// value, and those that run with the settings of another, such as
+			// pr-123 as dev, override it.
+			variables[name] = envName
+		case set:
 			variables[name] = value
-		} else if m.emptyVariables[setting] {
+		case m.emptyVariables[setting]:
 			variables[name] = ""
 		}
 	}
@@ -1049,9 +1118,9 @@ func (m *migrator) checkSecrets(environment string, full map[string]string) {
 		Kind:  ItemDecide,
 		Title: "Add the secrets of " + environment + " under secrets",
 		Why: "the migration cannot tell where the Bash version kept " + joinAnd(missing) +
-			": it writes the files of the docker-compose plugin in local and the secrets of the " +
-			"gcp-secrets, aws-secrets and aws-secrets-ssm plugins, but not the Kubernetes secrets " +
-			"of the kubectl plugin, which a secrets plugin may have filled from another store",
+			": it writes the files of the docker-compose plugin in local, the secrets of the " +
+			"gcp-secrets, aws-secrets and aws-secrets-ssm plugins, and the Kubernetes secrets of " +
+			"the kubectl plugin, but not where a secrets plugin and kubectl both kept them",
 		Do: "Write each secret under environments." + environment + ".secrets, or under secrets " +
 			"when no other environment has it, with the store that holds its value now (google, " +
 			"aws, kubernetes or file) and a generate setting. The kubectl plugin kept NAME.KEY as " +
@@ -1148,17 +1217,6 @@ func (m *migrator) kubernetesSection(
 				"of the base settings or of the environment.",
 			Guide: guideKubernetes,
 		})
-	} else {
-		m.checklist.add(ChecklistItem{
-			ID:    "kubernetes-credentials",
-			Kind:  ItemDecide,
-			Title: "Get the credentials of the cluster once on each computer",
-			Why: "kubernetes.context is the context that gcloud names (" + context + " for " +
-				environment + "); the Bash version fetched the credentials in its container on every run",
-			Do: "Run 'gcloud container clusters get-credentials " + name +
-				"' with --project and --zone or --region, also in the CI workflow.",
-			Guide: guideKubernetes,
-		})
 	}
 
 	for _, setting := range []string{"kubernetes_cluster", "kubernetes_name", "kubernetes_user"} {
@@ -1218,21 +1276,58 @@ func (m *migrator) imagesSection(
 		},
 	)
 
+	remote := pluginEnabled(plugins, "docker", environment) && environment != LocalEnvironment
+	prepared := m.preparedImages()
+	targets, tag := map[string]bool{}, ""
+
+	for _, match := range bakeTarget.FindAllStringSubmatch(string(data), -1) {
+		targets[match[1]] = true
+	}
+
+	// The images that the Bash version built from another directory or
+	// with another Dockerfile, and that the Bake file does not build.
+	var others, lines []string
+
+	var uses []Use
+
+	for _, image := range prepared {
+		if targets[image.target] {
+			continue
+		}
+
+		uses = append(uses, image.use)
+
+		if line := image.bakeTargetText(); !slices.Contains(lines, line) {
+			lines = append(lines, line)
+			others = append(others, image.target)
+		}
+	}
+
+	builds := ""
+
+	if len(lines) > 0 {
+		builds = " The lines below built " + joinAnd(others) + " from another directory or with " +
+			"another Dockerfile, as artifact prepare:TARGET:ENV TAG DOCKERTARGET SAVE CONTEXT " +
+			"SERVICE_DIR DOCKERFILE told the docker plugin; their Bake targets: " +
+			strings.Join(lines, "; ") + "."
+	}
+
 	if err != nil {
-		if pluginEnabled(plugins, "docker", environment) && len(containers) > 0 &&
-			environment != LocalEnvironment {
+		names := slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(containers),
+			others...))))
+
+		if remote && len(names) > 0 {
 			m.checklist.add(ChecklistItem{
-				ID:   "images",
-				Kind: ItemDecide,
-				Title: "Write " + bakeFileName + " and the images section for " + joinAnd(
-					containers,
-				),
+				ID:    "images",
+				Kind:  ItemDecide,
+				Title: "Write " + bakeFileName + " and the images section for " + joinAnd(names),
+				Uses:  uses,
 				Why: "the Bash version built each directory with its Dockerfile.build and pushed the image " +
 					"to taito_container_registry itself; the Go version builds the targets of a Bake file, " +
 					"which the project does not have",
 				Do: "Copy the Bake file of the guide, with a target for each container, and add " +
-					"images.NAME with bakeFile, bakeTarget and imageTagVariable. Skip this if the CI " +
-					"workflow builds the images without Taito.",
+					"images.NAME with bakeFile, bakeTarget and imageTagVariable." + builds + " Skip " +
+					"this if the CI workflow builds the images without Taito.",
 				Guide: guideImages,
 			})
 		}
@@ -1240,10 +1335,18 @@ func (m *migrator) imagesSection(
 		return nil
 	}
 
-	targets, tag := map[string]bool{}, ""
-
-	for _, match := range bakeTarget.FindAllStringSubmatch(string(data), -1) {
-		targets[match[1]] = true
+	if remote && len(lines) > 0 {
+		m.checklist.add(ChecklistItem{
+			ID:    "images",
+			Kind:  ItemDecide,
+			Title: "Add the targets of " + joinAnd(others) + " to " + bakeFileName,
+			Uses:  uses,
+			Why: "the Bash version built these images itself, and " + bakeFileName + " has no " +
+				"target for them",
+			Do: "Add the targets to " + bakeFileName + " and images.NAME with bakeFile, bakeTarget " +
+				"and imageTagVariable to taito.yaml." + builds,
+			Guide: guideImages,
+		})
 	}
 
 	for _, match := range bakeVariable.FindAllStringSubmatch(string(data), -1) {
@@ -1630,20 +1733,32 @@ func (m *migrator) deploymentsSection(
 
 	helm := map[string]any{}
 
-	if pluginEnabled(plugins, "helm", environment) &&
-		isFile(filepath.Join(m.directory, "scripts", "helm", "Chart.yaml")) &&
-		ValidName(full["taito_project"]) {
+	if m.helmRelease(environment, full) {
 		release := map[string]any{
 			"name":          full["taito_project"] + "-" + envName,
-			"chart":         "scripts/helm",
+			"chart":         helmChart,
 			"install":       true,
-			"imageTagValue": "build.imageTag",
+			"imageTagValue": m.imageTagPaths(),
 		}
 
+		var files []any
+
+		// The files of the settings environment, as the plugin read them,
+		// and then what it set with --set.
 		if isFile(filepath.Join(m.directory, "scripts", "helm.yaml")) {
-			release["render"] = map[string]any{
-				"files": []any{"scripts/helm.yaml", "scripts/helm-" + envName + ".yaml"},
-			}
+			files = append(
+				files,
+				"scripts/helm.yaml",
+				"scripts/helm-"+m.settingsEnvironment()+".yaml",
+			)
+		}
+
+		if m.helmSet {
+			files = append(files, HelmSetFile)
+		}
+
+		if len(files) > 0 {
+			release["render"] = map[string]any{"files": files}
 		}
 
 		helm["app"] = release

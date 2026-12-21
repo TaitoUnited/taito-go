@@ -1,3 +1,36 @@
+.github/workflows/pipeline.yaml:21
+  - - name: Deploy database migrations
+  + - uses: TaitoUnited/taito-go@v1.0.0
+  + with:
+  + tools: container
+  + tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+  + 
+  + - name: Deploy database migrations
+.github/workflows/pipeline.yaml:22
+  - uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp
+  + run: taito-go db deploy:${{ env.ENV }}
+.github/workflows/pipeline.yaml:23
+  - with:
+.github/workflows/pipeline.yaml:24
+  - args: db deploy:${{ env.ENV }}
+.github/workflows/pipeline.yaml:27
+  - uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp
+  + run: taito-go deployment deploy:${{ env.ENV }} --yes ${{ github.sha }}
+.github/workflows/pipeline.yaml:28
+  - with:
+.github/workflows/pipeline.yaml:29
+  - args: >
+.github/workflows/pipeline.yaml:30
+  - deployment deploy:${{ env.ENV }}
+.github/workflows/pipeline.yaml:31
+  - ${{ github.sha }}
+.github/workflows/pipeline.yaml:39
+  - uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp
+  + run: taito-go test:server:${{ env.ENV }}
+.github/workflows/pipeline.yaml:40
+  - with:
+.github/workflows/pipeline.yaml:41
+  - args: test:server:${{ env.ENV }}
 docker-compose-cicd.yaml:6
   - TEST_ENV: ${taito_target_env}
   + TEST_ENV: ${TAITO_ENV}
@@ -9,13 +42,13 @@ docker-compose-cicd.yaml:8
   + DATABASE_NAME: ${TAITO_DATABASE_DATABASE_NAME}
 docker-compose-cicd.yaml:14
   - file: ${DOCKER_HOST_PATH}/tmp/secrets/${taito_env}/${db_database_mgr_secret}
-  + file: ${DOCKER_HOST_PATH}/tmp/secrets/${TAITO_ENV}/${db_database_mgr_secret}
+  + file: ${TAITO_SECRET_FILES}/db-mgr.password
 docker-compose.yaml:16
   - COMMON_PROJECT: ${taito_project}
   + COMMON_PROJECT: ${TAITO_PROJECT}
 docker-compose.yaml:17
   - COMMON_ENV: ${taito_env}
-  + COMMON_ENV: ${TAITO_ENV}
+  + COMMON_ENV: ${env}
 docker-compose.yaml:18
   - COMMON_DOMAIN: ${taito_domain}
   + COMMON_DOMAIN: ${domain}
@@ -39,13 +72,13 @@ docker-compose.yaml:32
   + POSTGRES_PASSWORD: ${default_password}
 docker-compose.yaml:36
   - file: ./secrets/${taito_env}/${db_database_app_secret}
-  + file: ./secrets/${TAITO_ENV}/${db_database_app_secret}
+  + file: ./secrets/${env}/${db_database_app_secret}
 package.json:6
   - "taito-host-init": "taito -z ${taito_options} init:${taito_env} && npm run import-db-data",
-  + "taito-host-init": "taito -z ${taito_options} init:${TAITO_ENV} && npm run import-db-data",
+  + "taito-host-init": "taito -z ${taito_options} init:${env} && npm run import-db-data",
 package.json:7
   - "import-db-data": "if [ -f ./database/data/${taito_env}.sql ]; then taito ${taito_options} db import:${taito_env} ./database/data/${taito_env}.sql; fi",
-  + "import-db-data": "if [ -f ./database/data/${TAITO_ENV}.sql ]; then taito-go db import:${TAITO_ENV} ./database/data/${TAITO_ENV}.sql; fi",
+  + "import-db-data": "if [ -f ./database/data/${env}.sql ]; then taito-go db import:${env} ./database/data/${env}.sql; fi",
 package.json:8
   - "info:local": "taito db connect:local",
   + "info:local": "taito-go db connect:local",
@@ -72,7 +105,7 @@ scripts/helm.yaml:3
   + project: ${TAITO_PROJECT}
 scripts/helm.yaml:4
   - env: ${taito_env}
-  + env: ${TAITO_ENV}
+  + env: ${env}
 scripts/helm.yaml:5
   - targetEnv: ${taito_target_env}
   + targetEnv: ${TAITO_ENV}
@@ -87,6 +120,30 @@ scripts/helm.yaml:16
   + APP_URL: https://${domain}/
 .gitignore:4
   + /.taito/tmp/
+scripts/helm-set.yaml:1
+  + # The values that the helm plugin of Taito CLI (Bash) set with --set.
+scripts/helm-set.yaml:2
+  + # Written by taito-go config migrate; deployments.helm renders this
+scripts/helm-set.yaml:3
+  + # file after the other values files, as --set came after them.
+scripts/helm-set.yaml:4
+  + global:
+scripts/helm-set.yaml:5
+  + env: "${TAITO_ENV}"
+scripts/helm-set.yaml:6
+  + zone:
+scripts/helm-set.yaml:7
+  + name: "${zone}"
+scripts/helm-set.yaml:8
+  + namespace: "${TAITO_NAMESPACE}"
+scripts/helm-set.yaml:9
+  + provider: "${provider}"
+scripts/helm-set.yaml:10
+  + providerRegion: "${provider_region}"
+scripts/helm-set.yaml:11
+  + providerZone: "${provider_zone}"
+scripts/helm-set.yaml:12
+  + resourceNamespace: ""
 scripts/helm.yaml:17
   - PRICE_LABEL: $$5
   + PRICE_LABEL: $5

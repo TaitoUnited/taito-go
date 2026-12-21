@@ -288,6 +288,18 @@ func TestShortCommandErrors(t *testing.T) {
 		{"env-merge:dev", "there is no env merge in Taito Go"},
 		{"secret copy:dev", "taito-go secret read --env SOURCE NAME | taito-go secret write --env TARGET NAME"},
 		{"trouble", "run taito-go doctor"},
+		// A lone name that is neither an environment nor a target of the
+		// form names both lists.
+		{"deploy:canary v1", `"canary" is neither an environment nor a workflow of the project ` +
+			"(environments: local, dev, prod, pr-*; workflows: app); use deploy[:WORKFLOW]:ENV [TAG]"},
+		{"deployment deploy:canary", `"canary" is neither an environment nor a workflow`},
+		{"--env dev deploy:canary", `"canary" is neither an environment nor a workflow`},
+		{"db connect:canary", `"canary" is neither an environment nor a database of the project ` +
+			"(environments: local, dev, prod, pr-*; databases: main)"},
+		{"env apply:canary", `"canary" is not an environment of the project ` +
+			"(local, dev, prod, pr-*), and env apply takes no target; use env apply:ENV"},
+		{"promote:canary", `"canary" is not an environment of the project`},
+		{"secret show:canary api-key", `"canary" is not an environment of the project`},
 	} {
 		app := shortApp(t, shortConfig)
 		_, translated, err := app.shortCommand(newRoot(app), strings.Fields(test.args))
@@ -1148,8 +1160,46 @@ environments:
 
 	_, _, err := app.shortCommand(newRoot(app), []string{"deploy:dev", "1.2.3", "debug"})
 
-	if err == nil || !strings.Contains(err.Error(), "--render scripts/helm-debug.yaml") {
+	if err == nil || !strings.Contains(
+		err.Error(),
+		"skipped a label without that file; scripts/helm-debug.yaml does not exist, so leave its "+
+			"label out",
+	) {
 		t.Fatalf("deploy:dev 1.2.3 debug: %v", err)
+	}
+
+	// The label is normalised as the Bash version did, and the file of a
+	// label that exists is named with --render, quoted.
+	scripts := filepath.Join(app.Dir, "scripts")
+
+	if err := os.MkdirAll(scripts, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(
+		filepath.Join(scripts, "helm-big-feature.yaml"),
+		nil,
+		0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(scripts, "helm-it's.yaml"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err = app.shortCommand(newRoot(app), []string{
+		"deploy:dev", "1.2.3", "Big  Feature", "--values", "a.yaml", "It's", "Debug",
+	})
+
+	for _, want := range []string{
+		`deploy takes one TAG, and "Big  Feature", "It's", "Debug" follow it.`,
+		`; use --render scripts/helm-big-feature.yaml --render 'scripts/helm-it'\''s.yaml'`,
+		"; scripts/helm-debug.yaml does not exist, so leave its label out",
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("labels: %v; want %q", err, want)
+		}
 	}
 
 	got, _, err := app.shortCommand(newRoot(app), []string{

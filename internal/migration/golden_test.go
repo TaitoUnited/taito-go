@@ -107,7 +107,13 @@ func describeEdits(edits []project.FileEdit) string {
 			fmt.Fprintf(&text, "  - %s\n", strings.TrimSpace(edit.Old))
 		}
 
-		fmt.Fprintf(&text, "  + %s\n", strings.TrimSpace(edit.New))
+		if edit.Delete {
+			continue
+		}
+
+		for _, line := range strings.Split(edit.New, "\n") {
+			fmt.Fprintf(&text, "  + %s\n", strings.TrimSpace(line))
+		}
 	}
 
 	return text.String()
@@ -219,16 +225,20 @@ func TestGoldenMigrations(t *testing.T) {
 
 			result := check(t, root)
 
-			// The secrets of the Kubernetes project are on its checklist:
-			// the migration cannot tell their store. So are the settings
-			// that scripts/helm.yaml reads and nothing sets, which make
-			// the values of dev and prod differ.
+			// The settings that scripts/helm.yaml of the Kubernetes project
+			// reads and nothing sets are on its checklist, and make the
+			// values of dev, prod, canary and the pull requests differ. The migration writes the
+			// Kubernetes secrets of the kubectl plugin, so they do not.
 			if name == "fullstack" {
-				if open := len(result.Open()); open != 8 {
-					t.Errorf("the check found %d differences, not the 6 secrets and 2 values", open)
+				if open := len(result.Open()); open != 4 {
+					t.Errorf(
+						"the check found %d differences, not the values of 4 environments: %+v",
+						open,
+						result.Open(),
+					)
 				}
 
-				result.Accept([]string{"*/secrets/*", "*/helm:app/values"})
+				result.Accept([]string{"*/helm:app/values"})
 			}
 
 			if open := result.Open(); len(open) > 0 || result.Compared == 0 {

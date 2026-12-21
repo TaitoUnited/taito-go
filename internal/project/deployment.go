@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // TerraformModule is a Terraform root module that workflows and `taito-go terraform
@@ -149,8 +151,53 @@ type HelmRelease struct {
 	ForceConflicts bool `yaml:"forceConflicts"`
 	// ImageTagValue is the dot-separated chart value, such as `image.tag`,
 	// that gets the `--image-tag` of `taito-go deploy` and the `taito-go
-	// environment` commands.
-	ImageTagValue string `yaml:"imageTagValue" schema:"pattern=valuePath"`
+	// environment` commands, or a list of such values, such as
+	// `[build.imageTag, global.build.imageTag]` for a chart whose
+	// dependencies read the tag from `global`. Each gets the tag with
+	// `--set-string`; without a tag none is set.
+	ImageTagValue ValuePaths `yaml:"imageTagValue" schema:"pattern=valuePath"`
+}
+
+// ValuePaths are dot-separated chart values, written as one string or a
+// list of strings.
+type ValuePaths []string
+
+// UnmarshalYAML reads one value path or a list of them.
+func (paths *ValuePaths) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind == yaml.ScalarNode {
+		var path string
+
+		if err := node.Decode(&path); err != nil {
+			return err
+		}
+
+		*paths = nil
+
+		if path != "" {
+			*paths = ValuePaths{path}
+		}
+
+		return nil
+	}
+
+	var list []string
+
+	if err := node.Decode(&list); err != nil {
+		return err
+	}
+
+	*paths = list
+
+	return nil
+}
+
+// MarshalYAML writes one value path as a string, as it is usually written.
+func (paths ValuePaths) MarshalYAML() (any, error) {
+	if len(paths) == 1 {
+		return paths[0], nil
+	}
+
+	return []string(paths), nil
 }
 
 // DeploymentStep is a step of a workflow. Set exactly one of `terraform`, `helm`,
@@ -342,14 +389,18 @@ func (release HelmRelease) validate(name string) error {
 		}
 	}
 
-	if release.ImageTagValue != "" {
-		for key := range strings.SplitSeq(release.ImageTagValue, ".") {
+	for index, path := range release.ImageTagValue {
+		for key := range strings.SplitSeq(path, ".") {
 			if !ValidName(key) {
 				return fmt.Errorf(
-					"deployments.helm entry %q needs a dot-separated imageTagValue",
-					name,
+					"deployments.helm entry %q needs a dot-separated imageTagValue, not %q",
+					name, path,
 				)
 			}
+		}
+
+		if slices.Contains(release.ImageTagValue[:index], path) {
+			return fmt.Errorf("deployments.helm entry %q lists imageTagValue %q twice", name, path)
 		}
 	}
 

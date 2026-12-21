@@ -2229,9 +2229,22 @@
           "type": "boolean"
         },
         "imageTagValue": {
-          "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "items": {
+                "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            }
+          ],
+          "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands, or a list of such values, such as `[build.imageTag, global.build.imageTag]` for a chart whose dependencies read the tag from `global`. Each gets the tag with `--set-string`; without a tag none is set."
         },
         "install": {
           "description": "Installs the release when it does not exist yet, with `helm upgrade --install`.",
@@ -2300,14 +2313,27 @@
         "imageTagValue": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-              "type": "string"
+              "anyOf": [
+                {
+                  "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
+                }
+              ]
             },
             {
               "type": "null"
             }
           ],
-          "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands."
+          "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands, or a list of such values, such as `[build.imageTag, global.build.imageTag]` for a chart whose dependencies read the tag from `global`. Each gets the tag with `--set-string`; without a tag none is set."
         },
         "install": {
           "anyOf": [

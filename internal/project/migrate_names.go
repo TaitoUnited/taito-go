@@ -107,8 +107,12 @@ var databaseSetting = regexp.MustCompile(`^db_(.+)_(host|port|name|username)$`)
 // maps to a value only when the value is the same as the setting in every
 // environment and sample of settings, so that a file reads what it read:
 // taito_env maps to TAITO_ENV unless the Bash version runs some
-// environment with the settings of another, such as pr-123 as dev.
-func planNames(settings map[string]map[string]string) renames {
+// environment with the settings of another, such as pr-123 as dev. others
+// are the environment names of the other evaluated samples, such as those
+// of a pattern that the migration could not write, by sample: they decide
+// only taito_env and taito_target_env, as the environments of a lost
+// pattern still read the files.
+func planNames(settings, others map[string]map[string]string) renames {
 	names := renames{
 		to:       map[string]string{},
 		from:     map[string]string{},
@@ -127,10 +131,15 @@ func planNames(settings map[string]map[string]string) renames {
 	maps.Copy(names.to, runtimeNames)
 
 	for _, name := range []string{"taito_env", "taito_target_env"} {
-		if everywhere(func(environment string, variables map[string]string) bool {
+		same := func(environment string, variables map[string]string) bool {
 			value, set := variables[name]
 			return !set || value == environment
-		}) {
+		}
+
+		if everywhere(same) && !slices.ContainsFunc(
+			slices.Collect(maps.Keys(others)),
+			func(environment string) bool { return !same(environment, others[environment]) },
+		) {
 			names.to[name] = TaitoEnv
 		}
 	}

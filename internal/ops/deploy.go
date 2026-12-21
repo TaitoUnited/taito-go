@@ -346,8 +346,10 @@ func HelmUpgrade(
 		options = append(options, "--values", file)
 	}
 
-	if imageTag != "" && target.ImageTagValue != "" {
-		options = append(options, "--set-string", target.ImageTagValue+"="+imageTag)
+	if imageTag != "" {
+		for _, path := range target.ImageTagValue {
+			options = append(options, "--set-string", path+"="+imageTag)
+		}
 	}
 
 	options = append(options, target.Name, filepath.Join(config.Directory, target.Chart))
@@ -506,7 +508,7 @@ func WorkflowWith(
 			}
 		case step.Helm != "" && (step.Action == "" || step.Action == "upgrade"):
 			action = "upgrade"
-			bound = bound || config.Deployments.Helm[step.Helm].ImageTagValue != "" ||
+			bound = bound || len(config.Deployments.Helm[step.Helm].ImageTagValue) > 0 ||
 				config.Deployments.Helm[step.Helm].Render != nil || len(options.Helm.Render) > 0
 			upgrades = true
 			steps, err = HelmUpgrade(config, step.Helm, dryRun, imageTag, options.Helm)

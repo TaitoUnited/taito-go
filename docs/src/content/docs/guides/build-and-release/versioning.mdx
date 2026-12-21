@@ -98,6 +98,19 @@ cd /home/me/acme && helm --kube-context acme-cluster --namespace acme-dev upgrad
 
 `environment apply` takes the same `--image-tag` option.
 
+A chart whose dependencies read the tag from `global` takes a list, and
+each value gets the tag:
+
+```yaml title="taito.yaml"
+deployments:
+  helm:
+    web:
+      imageTagValue: [build.imageTag, global.build.imageTag]
+```
+
+Without a tag, Taito sets none of them, and the chart keeps the tag of its
+values files.
+
 ## Release, then deploy the released version
 
 In CI, release first, then deploy the tag that the release produced. With

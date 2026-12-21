@@ -286,6 +286,13 @@ func (s *schemas) value(t reflect.Type, r rules, owner reflect.Type, overlay boo
 	switch {
 	case t == commandType:
 		return object{"anyOf": commandForms()}
+	case t == valuePaths:
+		path := s.value(reflect.TypeFor[string](), rules{pattern: r.pattern}, owner, false)
+
+		return object{"anyOf": []any{
+			path,
+			object{"type": "array", "items": path, "minItems": 1, "uniqueItems": true},
+		}}
 	case slices.Contains(stepTypes, t):
 		return object{"anyOf": append(commandForms(), s.ref(t, false))}
 	}

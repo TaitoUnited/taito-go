@@ -9,7 +9,7 @@ variables:
   db_database_mgr_secret: billing-dev-db-mgr.password
   default_password: secret1234
   domain: billing-dev.dev.example.com
-  env: dev
+  env: ${env.name}
   resource_namespace_id: acme-dev
 
 databases:
@@ -143,7 +143,6 @@ environments:
       db_database_app_username: billing_local_app
       db_database_mgr_secret: billing-local-db-mgr.password
       domain: billing-local.dev.example.com
-      env: local
     databases:
       database:
         host: billing-database
@@ -180,6 +179,7 @@ environments:
   pr-*:
     variables:
       domain: billing-${env.name}.dev.example.com
+      env: dev
     databases:
       database:
         name: billing_pr_${env.suffix}
@@ -210,7 +210,6 @@ environments:
       db_database_app_username: billing_prod_app
       db_database_mgr_secret: billing-prod-db-mgr.password
       domain: billing.example.com
-      env: prod
       resource_namespace_id: acme-prod
     databases:
       database:

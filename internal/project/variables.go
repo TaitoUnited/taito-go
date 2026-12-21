@@ -458,12 +458,24 @@ func secretName(secrets map[string]Secret, value string) bool {
 	return false
 }
 
+// bashSecretName is the name of a secret of the Bash version, such as
+// orders-dev-db-app.password: the Kubernetes secret, a dot and the key.
+var bashSecretName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*\.[A-Za-z0-9][A-Za-z0-9_-]*$`)
+
+// secretReference tells whether a variable only names a secret by its
+// name, as the db_ALIAS_ROLE_secret settings of the Bash version did: the
+// name ends in _secret and the value is the name of a secret of the Bash
+// version, also where taito.yaml has no secret of that name.
+func secretReference(name, value string) bool {
+	return strings.HasSuffix(strings.ToLower(name), "_secret") && bashSecretName.MatchString(value)
+}
+
 // VariableWarnings lists the variables of every environment whose name or
 // value looks like a credential: taito.yaml is committed, and commands
 // pass the variables to tools and print them in reports, so a credential
 // belongs under secrets. A name alone is not reported for a variable that
-// only local sets, where a default of a local service belongs, or whose
-// value is the name of a secret.
+// only local sets, where a default of a local service belongs, whose value
+// is empty, or whose value is the name of a secret.
 func (file File) VariableWarnings() []string {
 	names := []string{LocalEnvironment}
 
@@ -503,8 +515,10 @@ func (file File) VariableWarnings() []string {
 			switch {
 			case secretValue(config.Variables[name]):
 				reason = "its value looks like a credential"
-			case credentialName(name) && !localOnly(environment, name) &&
-				!secretName(config.Secrets, config.Variables[name]):
+			case credentialName(name) && config.Variables[name] != "" &&
+				!localOnly(environment, name) &&
+				!secretName(config.Secrets, config.Variables[name]) &&
+				!secretReference(name, config.Variables[name]):
 				reason = "its name looks like a credential"
 			default:
 				continue

@@ -257,6 +257,7 @@ func (m *migrator) planTasks() {
 	}
 
 	m.planDirectTasks()
+	m.noteAmbiguousTasks()
 
 	for _, name := range slices.Sorted(maps.Keys(m.tasks)) {
 		form, found := shortform.Find(name)
@@ -285,10 +286,37 @@ func (m *migrator) planTasks() {
 	}
 }
 
+// noteAmbiguousTasks names the pairs of tasks that an address cannot tell
+// apart, such as release and release-prod, where release:prod is refused.
+func (m *migrator) noteAmbiguousTasks() {
+	for _, task := range slices.Sorted(maps.Keys(m.tasks)) {
+		for _, environment := range m.listed {
+			name, found := strings.CutSuffix(task, "-"+environment)
+
+			if !found || !m.tasks[name] {
+				continue
+			}
+
+			address := cliname.Command + " " + name + ":" + environment
+
+			m.noteWith(
+				noteDetail{guide: guideTasks},
+				NoteReview,
+				"tasks",
+				"'"+address+"' is refused, because it can mean the task "+name+" in "+environment+
+					" and the task "+task+"; run them with '"+cliname.Command+" task run --env "+
+					environment+" "+name+"' and '"+cliname.Command+" "+task+"', or rename one",
+				"",
+			)
+		}
+	}
+}
+
 // installScript is the shell command of the task install: npm install,
 // then the install-dev script, or install-ci in CI/CD, as the install
 // command of the Bash version ran them. It is "" for a project without
-// those scripts.
+// those scripts. The scripts got no arguments, and with a condition at
+// its end the task refuses them.
 func (m *migrator) installScript() string {
 	_, dev := m.scripts.body["install-dev"]
 	_, ci := m.scripts.body["install-ci"]

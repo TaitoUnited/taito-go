@@ -10,10 +10,12 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/TaitoUnited/taito-go/internal/cloudrun"
 	"github.com/TaitoUnited/taito-go/internal/compose"
 	"github.com/TaitoUnited/taito-go/internal/kube"
 	"github.com/TaitoUnited/taito-go/internal/ops"
@@ -575,6 +577,11 @@ func remoteDockerEngine(host string) string {
 }
 
 func (app *App) cloudRunCommand() *cobra.Command {
+	var (
+		logs     cloudrun.LogOptions
+		noFollow bool
+	)
+
 	action := func(use, short string, args cobra.PositionalArgs, example string) *cobra.Command {
 		return app.command(spec{
 			use:     use,
@@ -584,6 +591,16 @@ func (app *App) cloudRunCommand() *cobra.Command {
 			plan:    true,
 			remote:  true,
 			targets: cloudRunTargets,
+			flags: func(flags *pflag.FlagSet) {
+				if !strings.HasPrefix(use, "logs ") {
+					return
+				}
+
+				flags.DurationVar(&logs.Since, "since", 24*time.Hour,
+					"how far back the past entries go, such as 30m or 2h")
+				flags.BoolVar(&noFollow, "no-follow", false,
+					"print the past entries and exit")
+			},
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 				target := ""
 
@@ -591,7 +608,13 @@ func (app *App) cloudRunCommand() *cobra.Command {
 					target = args[0]
 				}
 
-				return app.runCloudRun(cmd, config, target)
+				if cmd.Name() == "logs" && logs.Since <= 0 {
+					return usageErrorf(cmd, "--since must be positive, such as 30m")
+				}
+
+				logs.Follow = !noFollow
+
+				return app.runCloudRun(cmd, config, target, logs)
 			},
 		})
 	}
@@ -631,10 +654,18 @@ func (app *App) cloudRunCommand() *cobra.Command {
 				),
 			),
 		),
-		described("Logs follows the logs of one service with gcloud until Ctrl-C.",
+		described(
+			"Logs prints the last 400 log entries of one service, oldest first, from the last 24 hours or\n"+
+				"--since, and follows new ones until Ctrl-C. --no-follow stops after the past entries. It reads\n"+
+				"them from Cloud Logging with gcloud every few seconds, so a new entry shows with a short delay.\n\n"+
+				"A line has the time in UTC, the severity and the message: the text of the entry, or message or\n"+
+				"msg of a structured (JSON) entry, or the whole JSON when it has neither.",
 			action("logs TARGET", "Follow the logs of a service", cobra.ExactArgs(1), examples(
 				rootName+" cloud-run logs --env dev web",
-			))),
+				"# Print the entries of the last 30 minutes and exit",
+				rootName+" cloud-run logs --env dev --since 30m --no-follow web",
+			)),
+		),
 		described(
 			"Shell opens an SSH session to the revision that serves a service, with gcloud. The service must\n"+
 				"have Cloud Run SSH enabled and serve all traffic from one second-generation, single-container\n"+
@@ -651,7 +682,12 @@ func (app *App) cloudRunCommand() *cobra.Command {
 	)
 }
 
-func (app *App) runCloudRun(cmd *cobra.Command, config project.Effective, target string) error {
+func (app *App) runCloudRun(
+	cmd *cobra.Command,
+	config project.Effective,
+	target string,
+	logs cloudrun.LogOptions,
+) error {
 	operation := cmd.Name()
 	client, err := app.providers().CloudRun(config)
 
@@ -676,6 +712,10 @@ func (app *App) runCloudRun(cmd *cobra.Command, config project.Effective, target
 			target,
 			cloudRunPlan{Project: client.Project, Region: client.Region, Services: services},
 		)
+	}
+
+	if operation == "logs" {
+		return client.Logs(cmd.Context(), services[0], logs)
 	}
 
 	return client.Run(cmd.Context(), operation, services)

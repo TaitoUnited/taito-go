@@ -23,9 +23,8 @@ also with `--plan`. Without it, the command fails and asks for one.
 - You have the Google Cloud CLI (`gcloud`) and are logged in with
   `gcloud auth login`. See [Google Cloud Run](/providers/google-cloud-run/)
   for the permissions that each command needs.
-- For `logs` and `shell`, you have the `beta` component, because they run
-  `gcloud beta` commands. `logs` also needs `log-streaming`:
-  `gcloud components install beta log-streaming`.
+- For `shell`, you have the `beta` component, because it runs a `gcloud beta`
+  command: `gcloud components install beta`.
 
 ## Map targets to services
 
@@ -72,11 +71,35 @@ Without a target, `status` and `restart` use every service of
 
 ## Follow the logs
 
-Follow the logs of one service until you press Ctrl-C:
+Print the last 400 log entries of a service, and follow new ones until you
+press Ctrl-C:
 
 ```sh
 taito-go cloud-run logs --env dev web
 ```
+
+```text
+PROJECT: acme-dev REGION: europe-north1 SERVICE: acme-dev-web
+2026-12-28T10:00:01.000Z INFO Server listening on port 8080
+2026-12-28T10:00:07.214Z ERROR Could not reach the payment service
+2026-12-28T10:00:07.220Z INFO GET 500 https://web.dev.acme.example/checkout
+```
+
+Each entry has its time in UTC, its severity and its message. For a service
+that logs JSON, the message is the `message` or `msg` field, or the whole JSON
+when the entry has neither. To see the other fields, open the entry in the
+Logs Explorer of the Google Cloud console.
+
+The past entries are those of the last 24 hours. Choose another time with
+`--since`, and stop after them with `--no-follow`:
+
+```sh
+taito-go cloud-run logs --env dev --since 30m --no-follow web
+```
+
+Taito reads the entries with `gcloud logging read` every few seconds, so a new
+entry shows with a delay of some seconds. An entry that arrives late,
+with a time more than 30 seconds before the newest one shown, is left out.
 
 ## Restart services
 

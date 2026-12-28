@@ -111,8 +111,32 @@ to install another one:
 | Any ref, with `version: 1.0.0-preview.9`   | 1.0.0-preview.9. `version: latest` installs the latest release.                |
 
 The latest release is the newest one that is not a pre-release. A
-pre-release, such as `1.0.0-preview.1`, is installed only when `version`
-names it.
+pre-release, such as `1.0.0-preview.1`, is installed only when `version` or
+the tag that you use the action at names it. When there is no latest release,
+the step fails and asks for `version`.
+
+### Inside a composite action
+
+When your own composite action uses the Taito Go action, set `version`:
+
+```yaml title=".github/actions/deploy/action.yml" {5-6}
+runs:
+  using: composite
+  steps:
+    - uses: TaitoUnited/taito-go@v1.0.0-preview.9
+      with:
+        version: 1.0.0-preview.9
+    - run: taito-go doctor --strict
+      shell: bash
+```
+
+Without `version`, the action reads its tag from the path that the runner
+checked it out to, and from `github.action_ref` when the path has none. GitHub
+documents only the second, which can be empty or name the outer action
+[inside a composite action](https://github.com/actions/runner/issues/2473), so
+`version` is the reliable choice there.
+
+### Pin the action
 
 Pin the action to a release tag or to a full commit SHA, so that a change to
 the action cannot change your pipeline without notice. GitHub recommends a

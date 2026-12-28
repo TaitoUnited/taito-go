@@ -39,6 +39,12 @@ func main() {
 			result.Database = text
 		}
 
+		// Cloud Logging reads a line of JSON as a structured entry, with
+		// its severity and message.
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]string{
+			"severity": "INFO", "message": "answered " + r.URL.Path,
+		})
+
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(result)
 	})
@@ -48,6 +54,7 @@ func main() {
 		port = "8080"
 	}
 
+	log.Print("listening on port " + port)
 	log.Fatal(http.ListenAndServe(":"+port, nil))
 }
 

@@ -489,16 +489,17 @@ kubernetes:
 			t.Fatalf("status --all-namespaces without a selector: %d\n%s", out.code, out.stderr)
 		}
 
-		// Without an index, logs shows the pod that is not running.
-		logs := other.start("kubernetes", "logs", "--env", "local", "job")
-		logs.waitFor("failing-line\n")
-
-		if out := logs.interrupt(); !strings.Contains(out.stdout, "job-z-failing") ||
-			strings.Contains(out.stdout, "\nhealthy-line\n") {
-			t.Fatalf("logs of the failing pod:\nstdout: %s\nstderr: %s", out.stdout, out.stderr)
+		// Without an index, logs shows the pod that is not running. Its
+		// container has exited, so that following its logs ends by itself.
+		if failing := other.ok(
+			"", "kubernetes", "logs", "--env", "local", "job",
+		); !strings.Contains(failing, "job-z-failing") ||
+			!strings.Contains(failing, "\nfailing-line\n") ||
+			strings.Contains(failing, "\nhealthy-line\n") {
+			t.Fatalf("logs of the failing pod: %s", failing)
 		}
 
-		logs = other.start("kubernetes", "logs", "--env", "local", "pair", "0", "sidecar")
+		logs := other.start("kubernetes", "logs", "--env", "local", "pair", "0", "sidecar")
 		logs.waitFor("sidecar-line\n")
 
 		if out := logs.interrupt(); out.code != 130 ||

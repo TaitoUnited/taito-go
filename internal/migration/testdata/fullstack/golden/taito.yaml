@@ -24,6 +24,7 @@ databases:
   database:
     dialect: postgres
     host: 127.0.0.1
+    locale: fi_FI.UTF-8
     migrationsDirectory: database
     name: orders_dev
     passwordSecret: db-mgr.password
@@ -102,6 +103,10 @@ tasks:
   lint-server:
     command: npm run lint:server --
     description: Runs the package.json script lint:server
+  release:
+    command: npm run build && npm run publish
+    description: Runs npm run build && npm run publish in server
+    workingDirectory: server
   release-prod:
     command: echo release
     description: Runs echo release
@@ -147,6 +152,7 @@ environments:
     databases:
       database:
         host: orders-database
+        locale: null
         name: orders_local
         port: 5432
         proxy: null

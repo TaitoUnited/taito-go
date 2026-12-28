@@ -26,14 +26,16 @@ import (
 // The images of the backends and of the client tools. Pinning them makes a
 // tool upgrade show up as a change here.
 const (
-	postgresImage  = "postgres:17-alpine"
-	mysqlImage     = "mysql:8.4"
-	sqitchImage    = "sqitch/sqitch:v1.5.2"
-	terraformImage = "hashicorp/terraform:1.17.1"
-	k3sImage       = "rancher/k3s:v1.37.3-k3s1"
-	kubectlImage   = "registry.k8s.io/kubectl:v1.37.3"
-	helmImage      = "alpine/helm:4.3.2"
-	helm3Image     = "alpine/helm:3.22.2"
+	postgresImage       = "postgres:17-alpine"
+	postgresDebianImage = "postgres:17"
+	mysqlImage          = "mysql:8.4"
+	mariadbImage        = "mariadb:11.8"
+	sqitchImage         = "sqitch/sqitch:v1.5.2"
+	terraformImage      = "hashicorp/terraform:1.17.1"
+	k3sImage            = "rancher/k3s:v1.37.3-k3s1"
+	kubectlImage        = "registry.k8s.io/kubectl:v1.37.3"
+	helmImage           = "alpine/helm:4.3.2"
+	helm3Image          = "alpine/helm:3.22.2"
 )
 
 // ansi matches the escape sequences that colour terminal output.
@@ -494,6 +496,12 @@ func (r *running) waitFor(text string) {
 	for !strings.Contains(r.stdout.String(), text) && !strings.Contains(r.stderr.String(), text) {
 		select {
 		case <-r.done:
+			// It may have printed the text and exited since the check.
+			if strings.Contains(r.stdout.String(), text) ||
+				strings.Contains(r.stderr.String(), text) {
+				return
+			}
+
 			r.t.Fatalf("%s exited before it printed %q\n%s", r.name, text, r.report())
 		case <-time.After(100 * time.Millisecond):
 		}

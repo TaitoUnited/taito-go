@@ -242,6 +242,11 @@ func TestTerraformRenderProblems(t *testing.T) {
 		t.Errorf("error %v", err)
 	}
 
+	if _, err := Terraform(config, "main", "apply", ""); err == nil ||
+		!strings.Contains(err.Error(), "pass --image-tag TAG") {
+		t.Errorf("error %v", err)
+	}
+
 	if _, err := Terraform(config, "main", "plan", "1.2.3"); err != nil {
 		t.Error(err)
 	}
@@ -253,6 +258,57 @@ func TestTerraformRenderProblems(t *testing.T) {
 	if _, err := Terraform(config, "main", "plan", ""); err == nil ||
 		!strings.Contains(err.Error(), "deployments.terraform.main.secretVariables.key") {
 		t.Errorf("error %v", err)
+	}
+}
+
+// A destroy deploys no image: without --image-tag the files of the module
+// get a placeholder, which the plan shows, and imageTagVariable gets none.
+func TestTerraformDestroyNeedsNoImageTag(t *testing.T) {
+	config := variablesProject(t, map[string]string{
+		"infra/main.tf":    "",
+		"scripts/tag.yaml": "tag: ${TAITO_IMAGE_TAG}\n",
+	})
+	config.Deployments.Terraform = map[string]project.TerraformModule{"main": {
+		Directory:        "infra",
+		ImageTagVariable: "image_tag",
+		Render:           &project.TerraformRender{Files: []string{"scripts/tag.yaml"}},
+	}}
+	config.Deployments.Workflows = map[string][]project.DeploymentStep{
+		"down": {{Terraform: "main", Action: "destroy"}},
+	}
+
+	for tag, want := range map[string]string{"": "none", "1.2.3": "1.2.3"} {
+		plan, err := Workflow(config, "down", false, tag)
+
+		if err != nil {
+			t.Fatalf("tag %q: %v", tag, err)
+		}
+
+		for _, command := range plan.Steps[0].Commands {
+			if got := string(command.Files[0].Data); !strings.Contains(got, `"tag": "`+want+`"`) {
+				t.Errorf("tag %q: rendered %s", tag, got)
+			}
+
+			if !slices.Contains(command.Inherited, "TF_VAR_taito_image_tag="+want) {
+				t.Errorf("tag %q: inherited %q", tag, command.Inherited)
+			}
+
+			shown := slices.Contains(command.Environment, "TAITO_IMAGE_TAG=none")
+			hidden := slices.Contains(command.Inherited, "TAITO_IMAGE_TAG="+want)
+
+			if shown != (tag == "") || hidden != (tag != "") {
+				t.Errorf("tag %q: environment %q, inherited %q",
+					tag, command.Environment, command.Inherited)
+			}
+		}
+
+		steps := plan.Steps[0].Commands
+		passed := slices.Contains(steps[len(steps)-1].Arguments, "-var=image_tag=1.2.3")
+
+		if passed != (tag != "") ||
+			strings.Contains(steps[len(steps)-1].String(), "image_tag=none") {
+			t.Errorf("tag %q: %s", tag, steps[len(steps)-1])
+		}
 	}
 }
 

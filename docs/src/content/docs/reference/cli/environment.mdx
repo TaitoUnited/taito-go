@@ -78,7 +78,7 @@ Remove what is deployed of an environment.
 
 Down runs the workflow that `deployments.lifecycle.down` names: steps that remove what a deployment put in the environment, such as `helm` uninstall for a release, `terraform destroy` for the module of a Cloud Run service, compose down on a server, or a task. The environment itself stays, with its infrastructure, secrets and databases, so that `taito-go deploy` brings it up again; to remove it all, use `taito-go environment destroy`.
 
-It always asks for confirmation first, whatever steps the workflow has, unless `--yes` is given; without a terminal, `--yes` is required. With `--yes` Terraform does not ask either; without it, Terraform asks before it destroys resources unless the `destroyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the Terraform steps whose module sets `imageTagVariable`, which a module may need to plan its destroy.
+It always asks for confirmation first, whatever steps the workflow has, unless `--yes` is given; without a terminal, `--yes` is required. With `--yes` Terraform does not ask either; without it, Terraform asks before it destroys resources unless the `destroyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the Terraform steps whose module sets `imageTagVariable`, which a module may need to plan its destroy. Without it, the files that a Terraform destroy step renders read `TAITO_IMAGE_TAG` as `none`, since a destroy deploys no image.
 
 `--dry-run` cannot preview a destroy or uninstall step and refuses a workflow that has one; `--plan` prints the commands instead.
 
@@ -116,7 +116,7 @@ Remove an environment.
 
 Destroy runs the workflow that `deployments.lifecycle.destroy` names, usually steps that uninstall Helm releases and destroy Terraform resources.
 
-It always asks for confirmation first, whatever steps the workflow has, unless `--yes` is given; without a terminal, `--yes` is required. With `--yes` Terraform does not ask either; without it, Terraform asks before it destroys resources unless the `destroyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the Terraform steps whose module sets `imageTagVariable`.
+It always asks for confirmation first, whatever steps the workflow has, unless `--yes` is given; without a terminal, `--yes` is required. With `--yes` Terraform does not ask either; without it, Terraform asks before it destroys resources unless the `destroyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the Terraform steps whose module sets `imageTagVariable`. Without it, the files that a Terraform destroy step renders read `TAITO_IMAGE_TAG` as `none`, since a destroy deploys no image.
 
 `--dry-run` cannot preview a destroy or uninstall step and refuses a workflow that has one; `--plan` prints the commands instead.
 

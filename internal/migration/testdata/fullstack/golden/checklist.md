@@ -40,15 +40,16 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 - [ ] `task-scripts-rewrite` Move the package.json scripts of the Bash version into tasks <!-- task-scripts-rewrite -->
   - `package.json:6` `"taito-host-init": taito -z ${taito_options} init:${taito_env} && npm run import-db-data`
   - Why: their tasks still run them with npm run: each has a condition, a pipe, a setting, a command of the Bash version or scripts run in parallel, which the migration does not turn into the command of a task
-  - Do: For each script, write what it runs under its task in taito.yaml, with command and workingDirectory, or as commands with task and parallel steps; check it with 'taito-go NAME --plan'; then delete the script. A script that the project keeps for itself is renamed without the taito- prefix, and the task runs it under the new name.
+  - Do: For each script, write what it runs under its task in taito.yaml, with command and workingDirectory, or as commands with task and parallel steps, and "$@" where the arguments of the task belong; check it with 'taito-go NAME --plan'; then delete the script. A script that the project keeps for itself is renamed without the taito- prefix, and the task runs it under the new name.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#tasks-from-packagejson
 - [ ] `task-scripts-delete` Delete the package.json scripts that tasks replaced <!-- task-scripts-delete -->
-  - `package.json:13` `"taito-host-release:prod": echo release`
+  - `package.json:13` `"taito-host-release": cd server && npm-run-all build publish`
+  - `package.json:14` `"taito-host-release:prod": echo release`
   - Why: the tasks of taito.yaml run what these scripts ran, without the scripts, so nothing in the Go version reads them; the migration does not delete lines of package.json
-  - Do: Delete the scripts from package.json: npm pkg delete "scripts.taito-host-release:prod".
+  - Do: Delete the scripts from package.json: npm pkg delete "scripts.taito-host-release" "scripts.taito-host-release:prod".
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#tasks-from-packagejson
 - [ ] `call:package.json:clean` Replace the command 'taito clean' of the Bash version <!-- call:package.json:clean -->
-  - `package.json:14` `"clean:all": "taito clean && echo cleaned"`
+  - `package.json:15` `"clean:all": "taito clean && echo cleaned"`
   - Why: the clean of the Bash version removed the containers, the images and the node_modules directories; run 'taito-go down' and remove the rest in the script
   - Do: Rewrite the line with commands of the Go version (taito-go --help lists them), or remove the call.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#a-file-runs-a-command-of-the-bash-version
@@ -66,7 +67,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 ## Decide
 
 - [ ] `config-parts` Decide whether to keep taito.yaml as one file or split it into parts <!-- config-parts -->
-  - Why: the migration writes one taito.yaml, which has 245 lines here; a section or an environment can also be in a file of its own in .taito, such as .taito/databases.yaml, and which way reads better is up to the people of the project
+  - Why: the migration writes one taito.yaml, which has 251 lines here; a section or an environment can also be in a file of its own in .taito, such as .taito/databases.yaml, and which way reads better is up to the people of the project
   - Do: Ask the owner of the project; do not choose for them. To split, wait until 'taito-go config migrate --check' passes, move each chosen section with its key to .taito/SECTION.yaml, and run 'taito-go config validate'. Mark this as done either way.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#one-file-or-parts
 - [ ] `helm-values` Check the values of the Helm release with a plan <!-- helm-values -->

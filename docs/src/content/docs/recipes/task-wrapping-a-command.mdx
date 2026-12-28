@@ -17,7 +17,7 @@ tasks:
   seed:
     description: Load the test data
     workingDirectory: server
-    command: [npm, run, db:seed]
+    command: [npm, run, db:seed, --]
 ```
 
 ```sh
@@ -26,14 +26,16 @@ taito-go task run --env dev migrate
 taito-go task run seed
 ```
 
-A task runs an executable with explicit arguments, without a shell. The
+A command written as a list runs without a shell. The
 `migrate` task starts `sh` itself, because it uses `TAITO_ENV`, the name of
 the selected environment, in an argument. Without `--env` the variable is
 `local`.
 
-Arguments after the task name are appended to the command, so
-`taito-go task run seed --reset` runs `npm run db:seed --reset`. Put Taito
-options such as `--env` and `--plan` before the task name.
+Arguments after the task name are added to the end of the command, so
+`taito-go task run seed --reset` runs `npm run db:seed -- --reset`. The `--` in
+the command makes `npm` pass them on to the script. See
+[Pass arguments to a task](/extend/tasks/#pass-arguments-to-a-task) for other
+commands. Put Taito options such as `--env` and `--plan` before the task name.
 
 When no command of Taito has the name of the task, you can also run it by its
 name alone: `taito-go seed`, or `taito-go seed:dev` for the `dev` environment.

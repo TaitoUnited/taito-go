@@ -74,6 +74,10 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 				switch operation {
 				case "users":
 					change = "create or update the users of " + where
+
+					if !db.Roles.Manager.Managed() {
+						change = "grant the privileges of the users of " + where
+					}
 				case "drop-users":
 					change = "drop the users of " + where
 				}

@@ -86,7 +86,9 @@ Follow the logs of a service.
 
 <CommandAlias command={"taito-go cloud-run logs --env ENV TARGET"} aliases={["taito-go logs[:TARGET][:ENV] [INDEX]"]} />
 
-Logs follows the logs of one service with `gcloud` until Ctrl-C.
+Logs prints the last 400 log entries of one service, oldest first, from the last 24 hours or `--since`, and follows new ones until Ctrl-C. `--no-follow` stops after the past entries. It reads them from Cloud Logging with `gcloud` every few seconds, so a new entry shows with a short delay.
+
+A line has the time in UTC, the severity and the message: the text of the entry, or message or msg of a structured (JSON) entry, or the whole JSON when it has neither.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -102,10 +104,19 @@ Runs the hooks of plugins that name `cloud-run logs`; see [Add a hook](/extend/p
 | --- | --- | --- |
 | `TARGET` | yes | A target of `cloudRun.targets`. |
 
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--no-follow` | - | boolean | - | Print the past entries and exit. |
+| `--since` | - | duration | `24h0m0s` | How far back the past entries go, such as 30m or 2h. |
+
 **Examples**
 
 ```sh
 taito-go cloud-run logs --env dev web
+# Print the entries of the last 30 minutes and exit
+taito-go cloud-run logs --env dev --since 30m --no-follow web
 ```
 
 ## taito-go cloud-run shell

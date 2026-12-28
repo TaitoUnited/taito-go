@@ -215,7 +215,7 @@ The templates are still configured for Taito CLI (Bash), with a
   `taito-go database connect`.
 - **`psql: exec: "psql": executable file not found in $PATH`** Install the
   PostgreSQL client. With Homebrew's `libpq`, also add its `bin` directory to
-  `PATH`, as `brew info libpq` shows.
+  `PATH`; `taito-go doctor` prints the line.
 - **A port is already in use.** Change the published ports in `compose.yaml`,
   and the `port` of the database or the link URL in `taito.yaml` to match.
 - **`Cannot connect to the Docker daemon`** Start Docker and run the command

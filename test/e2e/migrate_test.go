@@ -138,6 +138,23 @@ func TestMigratedProject(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		// A rendered file that reads the image tag, which a destroy has
+		// none of.
+		rendered := filepath.Join(box.directory, "scripts", "terraform.yaml")
+		values, err := os.ReadFile(rendered)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		values = []byte(strings.Replace(
+			string(values), "settings:\n", "settings:\n  release: ${TAITO_IMAGE_TAG}\n", 1,
+		))
+
+		if err := os.WriteFile(rendered, values, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
 		git("rm", "-r", "--quiet", "scripts/taito",
 			"scripts/terraform/gcp-deploy/templates/backend.tfvars", "taito-config.sh")
 
@@ -260,6 +277,14 @@ func TestMigratedProject(t *testing.T) {
 	})
 
 	t.Run("down removes the service and keeps the database and secrets", func(t *testing.T) {
+		// The rendered values read the image tag, which a destroy without
+		// --image-tag gets as a placeholder.
+		if out := box.taito("down:"+env, "--plan"); !strings.Contains(
+			out, "TAITO_IMAGE_TAG=none",
+		) {
+			t.Errorf("the plan does not show the placeholder:\n%s", tail(out, 20))
+		}
+
 		box.taito("down:"+env, "--yes")
 
 		if services := box.tool("gcloud", "run", "services", "list", "--region", sandboxRegion,

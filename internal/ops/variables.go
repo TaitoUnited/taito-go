@@ -126,6 +126,18 @@ func terraformVariables(
 	return result, nil
 }
 
+// show makes plans print the value of the inherited variable name.
+func (environment *terraformEnvironment) show(name string) {
+	for index, entry := range environment.inherited {
+		if strings.HasPrefix(entry, name+"=") {
+			environment.inherited = slices.Delete(environment.inherited, index, index+1)
+			environment.shown = append(environment.shown, entry)
+
+			return
+		}
+	}
+}
+
 // apply adds the environment to command.
 func (environment terraformEnvironment) apply(command *process.Command) {
 	command.Environment = slices.Concat(command.Environment, environment.shown)
@@ -167,8 +179,8 @@ func renderedFile(
 
 	if needsTag {
 		return process.File{}, fmt.Errorf(
-			"the files read %s, which is set only with --image-tag: run a deploy or environment "+
-				"command with --image-tag",
+			"the files read %s, which is set only with --image-tag: pass --image-tag TAG, the tag "+
+				"of the images to deploy, to the deploy or environment command",
 			project.TaitoImageTag,
 		)
 	}

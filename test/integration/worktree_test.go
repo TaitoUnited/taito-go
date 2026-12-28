@@ -26,17 +26,7 @@ func TestWorktreeStacks(t *testing.T) {
 		t.Skip("git is not installed")
 	}
 
-	first, second := freePort(t), freePort(t)
-	low, _ := strconv.Atoi(first)
-	high, _ := strconv.Atoi(second)
-
-	if low > high {
-		low, high = high, low
-	}
-
-	if low == high {
-		t.Skip("found only one free port")
-	}
+	low, high := freePortPair(t)
 
 	name := fmt.Sprintf("taito-worktree-%d", os.Getpid())
 	p := newProject(t, fmt.Sprintf(`version: 1
@@ -453,4 +443,31 @@ volumes:
 	if strings.Contains(left, name) {
 		t.Fatalf("containers or volumes are left:\n%s", left)
 	}
+}
+
+// freePortPair returns two free ports that are at most the largest
+// portStep apart, lower first. The system hands out ports from a range
+// that is wider than that, so it asks until two are near enough.
+func freePortPair(t *testing.T) (low, high int) {
+	t.Helper()
+
+	const maxStep = 10000
+
+	low, _ = strconv.Atoi(freePort(t))
+
+	for range 100 {
+		high, _ = strconv.Atoi(freePort(t))
+
+		if low > high {
+			low, high = high, low
+		}
+
+		if high != low && high-low <= maxStep {
+			return low, high
+		}
+	}
+
+	t.Skip("found no two free ports within the largest portStep")
+
+	return 0, 0
 }

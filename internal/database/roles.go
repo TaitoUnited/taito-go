@@ -1,7 +1,6 @@
 package database
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,19 +10,15 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
-// Roles creates the users of a database and the database with their
-// privileges, by the conventions of Taito CLI (Bash): the manager owns the
-// database and runs migrations, the application reads and writes data, and
-// the viewer reads it.
+// Roles creates and drops the users of a database that Taito manages, by
+// the conventions of Taito CLI (Bash): the manager owns the database and runs
+// migrations, the application reads and writes data, and the viewer reads
+// it. Grants gives them their privileges.
 type Roles struct {
 	Dialect             string
 	MaintenanceDatabase string
-	// Admin creates the users, and for MySQL the database. Its Name is the
-	// database to create.
+	// Admin creates the users. Its Name is the database of the users.
 	Admin Connection
-	// Master gets the privileges of the manager on a PostgreSQL database.
-	// It defaults to the user of Admin.
-	Master string
 	// Manager creates a PostgreSQL database.
 	Manager Credentials
 	// Application and Viewer are created when they name a user.
@@ -34,20 +29,30 @@ type Roles struct {
 	PasswordLength int
 }
 
-// managed returns the users in the order they are created, with what each
-// may do in a MySQL database.
-func (roles Roles) managed() []mysqlRole {
-	all := []mysqlRole{{roles.Manager, "ALL PRIVILEGES"}}
+// managed returns the users in the order they are created.
+func (roles Roles) managed() []Credentials {
+	all := []Credentials{roles.Manager}
 
 	if roles.Application.User != "" {
-		all = append(all, mysqlRole{roles.Application, "ALL PRIVILEGES"})
+		all = append(all, roles.Application)
 	}
 
 	if roles.Viewer.User != "" {
-		all = append(all, mysqlRole{roles.Viewer, "SELECT"})
+		all = append(all, roles.Viewer)
 	}
 
 	return all
+}
+
+// Names returns the names of the users.
+func (roles Roles) Names() []string {
+	var names []string
+
+	for _, role := range roles.managed() {
+		names = append(names, role.User)
+	}
+
+	return names
 }
 
 func (roles Roles) validate(passwords bool) error {
@@ -118,14 +123,6 @@ func (roles Roles) maintenance(connection Connection) (Connection, error) {
 	return connection, nil
 }
 
-// manager returns the connection of the manager to the server of Admin.
-func (roles Roles) manager() Connection {
-	connection := roles.Admin
-	connection.Credentials = roles.Manager
-
-	return connection
-}
-
 // Users returns the command that creates the users, or gives existing ones
 // their passwords, as Admin. The passwords are in its input, never in its
 // arguments. Without passwords the command is for a plan: it has no input.
@@ -146,7 +143,7 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 		sql.WriteString(mysqlNoBackslashEscapes + ";\n")
 
 		for _, role := range roles.managed() {
-			if err := writeMySQLUser(&sql, role.Credentials); err != nil {
+			if err := writeMySQLUser(&sql, role); err != nil {
 				return process.Command{}, err
 			}
 		}
@@ -287,160 +284,6 @@ func (roles Roles) DropUsers() (process.Command, error) {
 
 	for _, role := range managed {
 		command = command.With("-c", "DROP ROLE IF EXISTS "+postgresIdentifier(role.User))
-	}
-
-	return command, nil
-}
-
-// Create returns the command that creates the database and grants the
-// users their privileges on it: as the manager for PostgreSQL, and as Admin
-// for MySQL, where only an administrator may grant.
-func (roles Roles) Create() (process.Command, error) {
-	return roles.privileges(true)
-}
-
-// Grants returns the command that grants the users their privileges on the
-// database that Create created, again: the statements of Create without
-// the one that creates the database. A grant that a user has already is
-// granted again without an error, so that the command can run any time,
-// such as after Users has created a user that was added later.
-func (roles Roles) Grants() (process.Command, error) {
-	return roles.privileges(false)
-}
-
-// privileges returns the command of Create, or with create false that of
-// Grants.
-func (roles Roles) privileges(create bool) (process.Command, error) {
-	if err := roles.validate(false); err != nil {
-		return process.Command{}, err
-	}
-
-	name := roles.Admin.Name
-
-	if roles.Dialect == "mysql" {
-		admin, _ := roles.maintenance(roles.Admin)
-		// The user names are string literals, which mysqlLiteral quotes for
-		// this mode.
-		statements := []string{mysqlNoBackslashEscapes}
-
-		if create {
-			statements = append(statements, "CREATE DATABASE "+mysqlIdentifier(name))
-		}
-
-		for _, role := range roles.managed() {
-			statements = append(statements, role.grant(name))
-		}
-
-		return clientCommand(
-				"mysql",
-				"",
-				"",
-				nil,
-				admin,
-			).With("--protocol=TCP", "--execute", strings.Join(statements, "; ")),
-			nil
-	}
-
-	manager, err := roles.maintenance(roles.manager())
-
-	if err != nil {
-		return process.Command{}, err
-	}
-
-	master := roles.Master
-
-	if master == "" {
-		master = roles.Admin.User
-	}
-
-	if !validIdentifier(master) {
-		return process.Command{}, errors.New(
-			"configure masterUser, or the user of the database, for its privileges",
-		)
-	}
-
-	database := postgresIdentifier(name)
-	owners := postgresIdentifier(roles.Manager.User)
-
-	if master != roles.Manager.User {
-		owners = postgresIdentifier(master) + ", " + owners
-	}
-
-	var statements []string
-
-	if create {
-		statements = append(statements, "CREATE DATABASE "+database)
-	}
-
-	statements = append(statements,
-		"ALTER DATABASE "+database+" SET statement_timeout = '60s'",
-		"GRANT ALL PRIVILEGES ON DATABASE "+database+" TO "+owners,
-		"REVOKE CONNECT ON DATABASE "+database+" FROM PUBLIC",
-	)
-
-	// The rest runs in the new database.
-	inside := []string{
-		"REVOKE ALL ON SCHEMA public FROM PUBLIC",
-		"GRANT USAGE, CREATE ON SCHEMA public TO " + owners,
-	}
-
-	// What the manager creates later, such as in migrations, gets these
-	// privileges.
-	defaults := func(privileges, objects, users string) string {
-		return "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT " + privileges + " ON " + objects + " TO " + users
-	}
-
-	for _, objects := range []string{"TABLES", "SEQUENCES", "FUNCTIONS"} {
-		inside = append(inside, defaults("ALL PRIVILEGES", objects, owners))
-	}
-
-	for _, reader := range []struct {
-		user       string
-		privileges []string
-	}{
-		{roles.Application.User, []string{"SELECT, INSERT, UPDATE, DELETE", "USAGE, SELECT", "EXECUTE"}},
-		{roles.Viewer.User, []string{"SELECT"}},
-	} {
-		if reader.user == "" {
-			continue
-		}
-
-		user := postgresIdentifier(reader.user)
-		statements = append(
-			statements,
-			"GRANT CONNECT, TEMPORARY ON DATABASE "+database+" TO "+user,
-		)
-		inside = append(inside, "GRANT USAGE ON SCHEMA public TO "+user)
-
-		for i, privileges := range reader.privileges {
-			inside = append(
-				inside,
-				defaults(privileges, []string{"TABLES", "SEQUENCES", "FUNCTIONS"}[i], user),
-			)
-		}
-
-		// The tables, sequences and functions that exist already, which
-		// the default privileges do not reach. A new database has none.
-		if !create {
-			for i, privileges := range reader.privileges {
-				inside = append(
-					inside,
-					"GRANT "+privileges+" ON ALL "+[]string{"TABLES", "SEQUENCES", "FUNCTIONS"}[i]+" IN SCHEMA public TO "+user,
-				)
-			}
-		}
-	}
-
-	command := postgresScript(manager)
-
-	for _, statement := range statements {
-		command = command.With("-c", statement)
-	}
-
-	command = command.With("-c", `\connect `+name)
-
-	for _, statement := range inside {
-		command = command.With("-c", statement)
 	}
 
 	return command, nil

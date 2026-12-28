@@ -29,7 +29,8 @@ and in CI/CD.
        command: [printf, 'Hello, %s\n']
    ```
 
-2. Run the task. Arguments after the task name are appended to its command:
+2. Run the task. Arguments after the task name are added to the end of its
+   command:
 
    ```sh
    taito-go task run greet World
@@ -82,6 +83,41 @@ taito-go task run --plan greet World
 cd /home/me/example && printf 'Hello, %s\n' World
 ```
 
+## Get help for a task
+
+Add `-h` or `--help` after the name. Taito prints the help of the task and
+runs nothing:
+
+```sh
+taito-go greet -h
+```
+
+```text
+Usage: taito-go greet [ARG ...]
+
+Print a greeting for the supplied name
+
+Runs
+  printf 'Hello, %s\n'
+
+Arguments
+  They are added to the end of the command.
+
+Ways to run it
+  taito-go greet                  in local
+  taito-go greet:TARGET[:ENV]     with TARGET as the first argument
+  taito-go task run greet         in local
+  taito-go task run --plan greet  shows what would run
+  taito-go task run -- greet -h   gives -h to the task itself
+```
+
+- **It works in every way of running a task:** `taito-go greet:dev -h`,
+  `taito-go lint:client:dev -h` and `taito-go task run greet -h`.
+- **Only a lone `-h` or `--help` shows the help.** With other arguments, as in
+  `taito-go dbtool -h db.example.com`, the task gets them all.
+- **To give a lone `-h` to the task**, put `--` before its name:
+  `taito-go task run -- greet -h`.
+
 ## Write the command
 
 A command is a string or a list:
@@ -89,12 +125,12 @@ A command is a string or a list:
 ```yaml title="taito.yaml"
 tasks:
   lint:
-    command: npm run lint && npm run typecheck
+    command: npm run typecheck && npm run lint --
   release:
     command: [node, scripts/release.ts]
 ```
 
-| Form   | How it runs                                 | Arguments of `task run`                    |
+| Form   | How it runs                                 | Arguments of the task                      |
 | ------ | ------------------------------------------- | ------------------------------------------ |
 | String | In a shell, with `sh -c`                    | Added to the end, or where the string says |
 | List   | The executable with its arguments, no shell | Added to the end                           |
@@ -103,16 +139,66 @@ tasks:
   a terminal.
 - **Use a list** when an argument has spaces or shell characters that must
   stay as they are, as in `[printf, 'Hello, %s\n']`.
-- **Arguments go to the end of a string**, as with `npm run`:
-  `taito-go lint --fix` runs `npm run lint && npm run typecheck --fix`. To
-  put them elsewhere, write `"$@"` or `$1` in the string; then nothing is
-  added to the end.
 
 <Aside>
   Write `$NAME` or `${NAME}` for an environment variable in a string. Only
   `${var.NAME}`, `${env.NAME}` and `${project.NAME}` are replaced by Taito,
   when it reads `taito.yaml`.
 </Aside>
+
+## Pass arguments to a task
+
+What you write after the name of a task are its arguments. They go to the end
+of the command:
+
+```sh
+taito-go lint --fix
+```
+
+With the task above this runs `npm run typecheck && npm run lint -- --fix`.
+The `--` in the command is for `npm`, which otherwise takes `--fix` as an
+option of its own.
+
+To put the arguments elsewhere, write `"$@"` for all of them, or `$1`, `$2`
+and so on for one, in a string. Then nothing is added to the end:
+
+```yaml title="taito.yaml" {3-6}
+tasks:
+  report:
+    command: |
+      for file in "$@"; do
+        node scripts/report.ts "$file"
+      done
+```
+
+Some strings have no end that arguments can go to. A task with such a
+command takes arguments only with a reference such as `"$@"`:
+
+| Command                                          | Arguments                         |
+| ------------------------------------------------ | --------------------------------- |
+| `npm run lint --`, `a && b`, `a \| b`            | Added to the end                  |
+| `"$@"`, `$1` or `${1:-all}` anywhere in a string | Only where the string says        |
+| `awk '{print $1}' report.txt`                    | Added to the end: `$1` is for awk |
+| Several lines, or a here-document                | Refused without a reference       |
+| Ends in `fi`, `done`, `esac`, `}` or `)`         | Refused without a reference       |
+| Ends in `;`, `&` or a comment                    | Refused without a reference       |
+| Several steps, or `parallel`                     | Only the steps with a reference   |
+| A list                                           | Added to the end                  |
+| None, in a [Compose service][compose-service]    | In place of the service's command |
+
+[compose-service]: #run-a-task-in-a-compose-service
+
+```text
+taito-go: task "setup" cannot take arguments: its command has several lines; write "$@" in the command where the arguments belong, or run the task without arguments
+```
+
+- **Nothing runs when a task cannot take its arguments**, and `--plan` fails
+  the same way. Without arguments the task runs.
+- **Each argument arrives as you typed it**, also with spaces, quotes, `;` or
+  `$(…)`. The shell of the task never reads it as a command. Keep the double
+  quotes of `"$@"` and `"$1"`: without them the shell splits an argument at
+  its spaces.
+- **`$1` in single quotes is not a reference**, as in `awk '{print $1}'`.
 
 ## Run several steps
 
@@ -133,7 +219,10 @@ tasks:
 - **A step is a command**, as a string or a list, **or a mapping.** A
   mapping has `command`, or `task` to run another task.
 - **A task has `command` or `commands`**, not both.
-- **Arguments go to the last step.**
+- **Arguments go to the steps that ask for them**, with `"$@"` or `$1` in a
+  string. When no step does, the task takes no arguments. To pass them on to
+  another task, write the step as a command:
+  `taito-go task run generate "$@"`.
 - **`workingDirectory`, `image`, `compose` and the secrets of the task apply
   to every step.** A task that a step runs uses its own.
 - **`--plan` prints every step**, with the steps of the tasks that it runs.
@@ -178,7 +267,8 @@ npm         | ok
   `taito-go: failed in parallel: lint-client`.
 - **An entry is written like a step**, but cannot hold `parallel` itself. Put
   steps that belong together in a task, and run it with `task`.
-- **A step with `parallel` takes no arguments.**
+- **An entry gets the arguments of the task only when it asks for them**, with
+  `"$@"` or `$1` in a string.
 
 ## Run a step for each item
 
@@ -540,6 +630,7 @@ tasks:
       service: server-test
       files: [docker-compose-test.yaml]
       projectName: acme-test
+    command: [npm, run, 'test:integration', --]
     secretFiles:
       api-key: test-api-key
 ```
@@ -552,7 +643,8 @@ taito-go task run --env dev test-server --grep checkout
 - **A new container by default.** The task runs with
   `docker compose run --rm`: Compose starts the services that the service
   depends on, and removes the container afterwards. Without a `command`, the
-  container runs the command of the service.
+  container runs the command of the service. Arguments given to such a task
+  replace that command: an image with an entrypoint gets them.
 - **`exec: true`** runs the command in the running container of the service,
   with `docker compose exec`. It needs a `command`, and the service must be
   running.
@@ -651,6 +743,9 @@ overrode built-in commands. In the Go version, tasks replace them:
   before the task name. See
   [Fix '--plan is passed on to the command'](/kb/option-passed-on/), also for
   the warning about `--output` and other values of `--env`.
+- **`task "NAME" cannot take arguments`** The message says why. Write `"$@"`
+  where the arguments belong; see
+  [Pass arguments to a task](#pass-arguments-to-a-task).
 - **`task "NAME" requires NAME: pass NAME=VALUE before the other arguments`**
   The task lists the value under `requires`. Give it as the message says, or
   set it in the environment.

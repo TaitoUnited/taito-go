@@ -1131,6 +1131,10 @@ func (request *shortRequest) task(rest []string, base project.Effective) ([]stri
 				request.args,
 			)
 
+			// NAME:TARGET -h asks for the help too, where TARGET is an
+			// argument of the task.
+			request.app.taskHelp = helpAlone(args)
+
 			return slices.Concat(
 				slices.Insert(words, 2, slices.Concat(option, switches)...),
 				args,

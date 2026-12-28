@@ -56,7 +56,7 @@ taito-go environment destroy --env pr-12 --databases --database-users --secrets
 
 ## The end-to-end suite
 
-`make test-e2e-gcp` creates a pull request environment with a name of its own, deploys the server, checks that it answers with its variable, its secret and a row from the database, and destroys the environment again. It is not part of `make verify`.
+`make test-e2e-gcp` creates a pull request environment with a name of its own, deploys the server, checks that it answers with its variable, its secret and a row from the database and that `cloud-run logs` shows what it logs, and destroys the environment again. It is not part of `make verify`.
 
 It reaches Google Cloud only through the gcloud directory `~/.config/gcloud-taito-go`, checks that the directory is set to the sandbox project and its test service account, and skips when the directory has no credentials. To set the directory up:
 

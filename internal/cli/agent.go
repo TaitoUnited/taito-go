@@ -233,6 +233,10 @@ func (app *App) agentVerdict(cmd *cobra.Command, args []string) agentVerdict {
 		effect = refinedEffect(cmd, args, *config, words, effect)
 	}
 
+	if app.asksHelp(cmd, args) {
+		effect = effectRead
+	}
+
 	verdict := agentVerdict{
 		Decision: agentAllow, Command: words, Effect: effect, Environment: environment,
 		Reads: app.plan || effect == effectRead,

@@ -35,23 +35,16 @@ func mysqlIdentifier(name string) string {
 	return "`" + strings.ReplaceAll(name, "`", "``") + "`"
 }
 
-// mysqlRole is a managed MySQL user and the privileges it gets on the
-// database.
-type mysqlRole struct {
-	Credentials
-	privileges string
-}
-
 // mysqlNoBackslashEscapes makes a backslash in a string literal of the
 // session an ordinary character, as mysqlLiteral expects.
 const mysqlNoBackslashEscapes = "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES'"
 
-// grant returns the statement that grants role its privileges on database.
+// mysqlGrant returns the statement that grants user privileges on database.
 // The pattern escapes _ and %, which would otherwise match other databases.
-func (role mysqlRole) grant(database string) string {
+func mysqlGrant(privileges, database, user string) string {
 	pattern := mysqlIdentifier(strings.NewReplacer("_", "\\_", "%", "\\%").Replace(database))
 
-	return fmt.Sprintf("GRANT %s ON %s.* TO %s", role.privileges, pattern, mysqlAccount(role.User))
+	return fmt.Sprintf("GRANT %s ON %s.* TO %s", privileges, pattern, mysqlAccount(user))
 }
 
 // writeMySQLUser writes the statements that create the user of

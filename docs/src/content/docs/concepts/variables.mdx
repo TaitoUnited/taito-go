@@ -127,7 +127,8 @@ A value is set only when its setting is: a project without a `kubernetes`
 section has no `TAITO_NAMESPACE`, and the two values of a git worktree are set
 only in a [linked worktree](/guides/local-development/worktrees/). `<DATABASE>` is the name of the database in
 upper case, with `_` for every other character than a letter or a digit:
-`TAITO_DATABASE_REPORT_DB_HOST` for `report-db`. The
+`TAITO_DATABASE_REPORT_DB_HOST` for `report-db`. `TAITO_IMAGE_TAG` needs
+`--image-tag`, except that a Terraform `destroy` step without it gets `none`. The
 [`variables` reference](/reference/config/variables/#values-that-taito-provides)
 describes each value.
 

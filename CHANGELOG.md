@@ -4,6 +4,37 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### Commands
+
+- **`cloud-run logs` shows structured logs.** A service that logs JSON gave empty lines, as `gcloud run services logs` prints only text. The command now reads Cloud Logging with `gcloud logging read` and prints the time, the severity and the message of each entry: its text, the `message` or `msg` of its JSON, or the whole JSON. It starts with the last 400 entries of the last 24 hours, or of `--since`, and follows new ones with a delay of a few seconds; `--no-follow` stops after the past entries. It no longer needs the `beta` and `log-streaming` components of `gcloud`, and the tools images no longer have `log-streaming`.
+- **Homebrew tools that are not on `PATH`.** Homebrew does not link `psql`, `pg_dump` and `pg_restore` of `libpq` and `mysql` and `mysqldump` of `mysql-client`. When one of them is installed but not on `PATH`, `doctor` and a command that needs it name its directory and print the line that adds it to `PATH`, instead of the hint to install it.
+- **`environment down` and `environment destroy` without `--image-tag`.** A Terraform destroy whose rendered files read `TAITO_IMAGE_TAG` failed without a tag. It now gets the placeholder `none`, which `--plan` prints. Steps that plan or apply still fail, and the message says which option to pass.
+- **Breaking: arguments of a task that have no safe place are refused.** Taito adds the arguments of a task to the end of its command. After a command of several lines or one that ends in `;`, an argument ran as a command of its own; after `fi` it was a syntax error, and after a comment it was lost. Such a task now fails before anything runs, also with `--plan`, when it is given arguments, and the message says why. Write `"$@"` in the command where the arguments belong. Without arguments every task runs as before.
+- **Breaking: a task of several steps no longer passes its arguments to its last step.** They go to each step that references them, with `"$@"` or `$1` in a string, also in `parallel`, `if` and `finally`. A task whose steps have no such reference refuses arguments. A task that has only `deps` refuses them too.
+- **`$1` in single quotes is no reference to the arguments**, as in `awk '{print $1}'`: such a command gets the arguments at its end, where they were lost before. The same goes for `\$1`, comments and the body of a shell function.
+- **Help of a task.** `-h` or `--help` alone after a task, as in `taito-go NAME -h`, `taito-go NAME:TARGET:ENV -h` and `taito-go task run NAME -h`, prints what the task runs, whether it takes arguments and the ways to run it, instead of running the task. `taito-go task run -- NAME -h` gives `-h` to the task. The same goes for `taito-go database migrate deploy TARGET -h`, its alias `db deploy -h` and the other `migrate` commands, which ran the migration task with `-h`: they print the help of the command.
+
+### GitHub Action
+
+- **The version inside a composite action.** The action reads the release tag that it is used at from the path of its checkout, as `github.action_ref` can be empty, or the ref of the outer action, inside a composite action. Set the `version` input there: it does not depend on either.
+- Fixed: when there was no release to install, the action printed the error and went on with an empty version, which ended in a 404. It now stops at the error.
+
+### Databases and secrets
+
+- **Privileges for users that Taito does not create.** `database create`, `recreate` and `users` now grant the manager, `app` and `viewer` of `roles` the privileges of their role whenever the role names a `user`, also with only a `connectPassword` setting or none. Before, they granted nothing unless Taito managed the manager, and the application got "permission denied" on every table after a `recreate`. `database users` repairs such a database: it grants on the tables that exist too. A user that is not on the server is skipped with a note, and `--plan` shows the SQL.
+- Fixed: with a password setting on the manager only, the users of the other roles lost the right to connect to the database.
+- **`database drop`, `recreate` and `kill` read only the password that they use**: that of the manager for PostgreSQL, and that of the master user for MySQL. Before, they read those of all managed users, so an account that may read only one of the secrets could not drop a database.
+- **`locale` of a PostgreSQL database**, such as `fi_FI.UTF-8`, sets the collation and character classes of a database that `create` and `recreate` create. Both first check that the server has the locale, so that `recreate` does not drop a database that it cannot create again. Without `locale` nothing changes.
+
+### Migration from Taito CLI (Bash)
+
+- **Privileges of the database users.** The roles that `config migrate` writes now get their privileges, as with the Bash version, without a change in `taito.yaml`.
+- **The locale of the databases.** `config migrate` writes `locale` for the PostgreSQL databases of remote environments: `db_NAME_collate`, or `fi_FI.UTF-8`, the default of the Bash version. `local` gets none, as the `postgres` image does not have it.
+- **Arguments of migrated tasks.** The migration writes tasks that take the arguments that the Bash version gave to their scripts. The task `install` of a project with an `install-ci` script takes none and refuses them; before, they were a syntax error. The checklist item about scripts to move by hand says where `"$@"` goes.
+- **Tasks that share an address.** The review notes name each pair such as `release` and `release-prod`, for which `release:prod` is refused, with the commands that run them.
+
 ## 1.0.0-preview.9
 
 ### Commands

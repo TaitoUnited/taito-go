@@ -97,16 +97,153 @@ taito-go database recreate --yes app
 
 | Command                             | PostgreSQL                                                                  | MySQL                                      |
 | ----------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------ |
-| `taito-go database create TARGET`   | `CREATE DATABASE`                                                           | `CREATE DATABASE`                          |
+| `taito-go database create TARGET`   | `CREATE DATABASE`, then the privileges of the users                         | The same                                   |
 | `taito-go database drop TARGET`     | Disconnects the sessions, then `DROP DATABASE IF EXISTS`                    | `DROP DATABASE IF EXISTS`                  |
-| `taito-go database recreate TARGET` | Disconnects the sessions, `DROP DATABASE IF EXISTS`, `CREATE DATABASE`      | `DROP DATABASE IF EXISTS; CREATE DATABASE` |
+| `taito-go database recreate TARGET` | `drop`, then `create` without creating users                                | The same                                   |
 | `taito-go database kill TARGET`     | Disconnects every other session of the database with `pg_terminate_backend` | Lists the sessions, then `KILL CONNECTION` |
-| `taito-go database users TARGET`    | Creates or updates the users of `roles`, and grants their privileges        | The same                                   |
+| `taito-go database users TARGET`    | Creates or updates the managed users of `roles`, and grants the privileges  | The same                                   |
 
-The commands create or drop only the database and run no migrations. They
-create users and grant privileges only for a database whose `roles.manager`
-has `passwordEnv` or `passwordSecret`; see
+The commands run no migrations. `create` and `recreate` also grant the users
+of `roles` their privileges; see the next section. `create` and `users` create
+the users only when `roles.manager` has `passwordEnv` or `passwordSecret`; see
 [Create the users with the database](/guides/databases/users-and-roles/#create-the-users-with-the-database).
+
+Each command reads only the passwords that it needs:
+
+| Command                    | With managed users                                           | Otherwise                            |
+| -------------------------- | ------------------------------------------------------------ | ------------------------------------ |
+| `create`, `users`          | Those of `masterUser` and of every role with a password      | That of the user that it connects as |
+| `drop`, `recreate`, `kill` | PostgreSQL: that of the manager. MySQL: that of `masterUser` | That of the user that it connects as |
+| `users --drop`             | That of `masterUser`                                         | Not available                        |
+
+Without `masterUser`, the user of the database takes its place.
+
+## The privileges that `create` grants
+
+`create`, `recreate` and `users` grant the manager, `app` and `viewer` of
+`roles` their privileges when the role names a `user`, whether or not Taito
+manages its password:
+
+```yaml title="taito.yaml" {6-12}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    roles:
+      manager:
+        user: example
+      app:
+        user: example_app
+      viewer:
+        user: example_viewer
+```
+
+For this PostgreSQL database, `create` runs this SQL as `example`:
+
+```sql title="taito-go database create app"
+CREATE DATABASE "example";
+\connect "example"
+
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = E'example_app') THEN
+    RAISE NOTICE 'user % is not on the server: skipped its privileges', E'example_app';
+    RETURN;
+  END IF;
+  GRANT CONNECT, TEMPORARY ON DATABASE "example" TO "example_app";
+  GRANT USAGE ON SCHEMA public TO "example_app";
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "example_app";
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO "example_app";
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO "example_app";
+END $$;
+
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = E'example_viewer') THEN
+    RAISE NOTICE 'user % is not on the server: skipped its privileges', E'example_viewer';
+    RETURN;
+  END IF;
+  GRANT CONNECT, TEMPORARY ON DATABASE "example" TO "example_viewer";
+  GRANT USAGE ON SCHEMA public TO "example_viewer";
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO "example_viewer";
+END $$;
+```
+
+- **Run the migrations as the user that creates the database**, usually the
+  manager. The default privileges reach only what that user creates. What
+  another user creates, the `app` and the `viewer` cannot read.
+- A user that is not on the server is skipped with a note, which is common in
+  `local`.
+- The user that creates the database owns it and needs no grants. When that
+  is not the manager, such as when the database sets `user`, the manager and
+  `masterUser` get all privileges. The `app` and the `viewer` then get theirs
+  on what the manager creates too, if the user is a member of the manager; if
+  not, a note says so.
+- `users` also grants the privileges on the tables, sequences and functions
+  that exist. All of them can run again without harm.
+
+When Taito manages the manager, only the users of the roles and `masterUser`
+may connect. `create` then also runs:
+
+```sql title="With managed users"
+ALTER DATABASE "example" SET statement_timeout = '60s';
+REVOKE CONNECT ON DATABASE "example" FROM PUBLIC;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+```
+
+For MySQL and MariaDB, the user of the command grants the manager and the
+`app` `ALL PRIVILEGES` on the database, and the `viewer` `SELECT`. The
+accounts must have the host `%`, such as `'example_app'@'%'`. The user needs
+the right to grant, and to read the accounts: a user that it cannot see is
+skipped with a note.
+
+`--plan` shows the SQL of your database.
+
+## Set the locale of a new database
+
+A new PostgreSQL database gets the locale of the server, which decides how it
+sorts text. `locale` sets another one for the databases that `create` and
+`recreate` create:
+
+```yaml title="taito.yaml" {6}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    locale: fi_FI.UTF-8
+```
+
+```sql title="taito-go database create app"
+CREATE DATABASE "example" ENCODING 'UTF8' LC_COLLATE 'fi_FI.UTF-8' LC_CTYPE 'fi_FI.UTF-8' TEMPLATE template0;
+```
+
+PostgreSQL fixes the locale when it creates a database, so the setting does
+not change a database that exists. To change it, dump the data, recreate the
+database and import the dump.
+
+The server must have the locale. `create` and `recreate` check it first, so
+that `recreate` does not drop a database that it cannot create again:
+
+```text
+ERROR:  the server cannot create a database with the locale fi_FI.UTF-8: could not create locale "fi_FI.UTF-8": No such file or directory
+```
+
+`SELECT collname FROM pg_collation` lists the locales of a server. The check
+needs a maintenance database with the encoding UTF8 and the right to create
+temporary objects in it, which every user has by default. Without them a note
+says that the locale is not checked.
+
+Cloud SQL for PostgreSQL has `fi_FI.UTF-8`, among others. The Debian-based
+`postgres` images have few locales, and the Alpine ones take any name but do
+not sort by it. Leave `locale` out in `local`, or build an
+image that has it:
+
+```dockerfile title="database/Dockerfile"
+FROM postgres:18
+RUN localedef -i fi_FI -c -f UTF-8 -A /usr/share/locale/locale.alias fi_FI.UTF-8
+```
+
+`locale` is PostgreSQL-only.
 
 ## Start a new database from an SQL file
 

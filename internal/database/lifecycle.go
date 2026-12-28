@@ -1,8 +1,10 @@
 package database
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +21,9 @@ type Lifecycle struct {
 	Operation           string
 	Dialect             string
 	MaintenanceDatabase string
+	// Locale is the collation and the character classes of a PostgreSQL
+	// database that the operation creates, or empty for those of the server.
+	Locale string
 }
 
 // Commands returns the commands of the operation on the database of
@@ -122,34 +127,21 @@ func (request Lifecycle) Command(connection Connection) (process.Command, error)
 
 	switch request.Dialect {
 	case "postgres":
-		if !validIdentifier(name) || len(name) > 63 {
-			return process.Command{}, fmt.Errorf("invalid PostgreSQL database name %q", name)
+		admin, err := lifecycleMaintenance(request.MaintenanceDatabase, name, request.Operation)
+
+		if err != nil {
+			return process.Command{}, err
 		}
 
-		admin := request.MaintenanceDatabase
+		create, err := createPostgresDatabase(name, request.Locale)
 
-		if admin == "" {
-			admin = "postgres"
-		}
-
-		if !validIdentifier(admin) || strings.Contains(admin, "=") ||
-			strings.HasPrefix(admin, "postgresql://") || strings.HasPrefix(admin, "postgres://") {
-			return process.Command{}, fmt.Errorf(
-				"invalid PostgreSQL maintenance database %q",
-				admin,
-			)
-		}
-
-		if admin == name && request.Operation != "kill" {
-			return process.Command{}, fmt.Errorf(
-				"choose a maintenance database other than %q",
-				name,
-			)
+		if err != nil {
+			return process.Command{}, err
 		}
 
 		connection.Name = admin
 		command := postgresScript(connection)
-		create := "CREATE DATABASE " + postgresIdentifier(name)
+		check := checkPostgresLocale(request.Locale)
 		drop := "DROP DATABASE IF EXISTS " + postgresIdentifier(name)
 		kill := terminateSessions(name)
 
@@ -160,11 +152,11 @@ func (request Lifecycle) Command(connection Connection) (process.Command, error)
 				"-c", "SELECT 1 FROM pg_database WHERE datname = "+postgresLiteral(name),
 			), nil
 		case "create":
-			return command.With("-c", create), nil
+			return command.With(check...).With("-c", create), nil
 		case "drop":
 			return command.With("-c", kill, "-c", drop), nil
 		case "recreate":
-			return command.With("-c", kill, "-c", drop, "-c", create), nil
+			return command.With(check...).With("-c", kill, "-c", drop, "-c", create), nil
 		case "kill":
 			return command.With("-c", kill), nil
 		}
@@ -230,6 +222,81 @@ func (request Lifecycle) Command(connection Connection) (process.Command, error)
 		request.Operation,
 		request.Dialect,
 	)
+}
+
+// lifecycleMaintenance returns the maintenance database that an operation
+// on the PostgreSQL database name connects to: configured, or postgres by
+// default.
+func lifecycleMaintenance(configured, name, operation string) (string, error) {
+	if !validIdentifier(name) || len(name) > 63 {
+		return "", fmt.Errorf("invalid PostgreSQL database name %q", name)
+	}
+
+	admin := cmp.Or(configured, "postgres")
+
+	if !validIdentifier(admin) || connectionString(admin) {
+		return "", fmt.Errorf("invalid PostgreSQL maintenance database %q", admin)
+	}
+
+	if admin == name && operation != "kill" {
+		return "", fmt.Errorf("choose a maintenance database other than %q", name)
+	}
+
+	return admin, nil
+}
+
+// connectionString tells whether the PostgreSQL clients read a database
+// name as connection settings.
+func connectionString(name string) bool {
+	return strings.Contains(name, "=") ||
+		strings.HasPrefix(name, "postgresql://") || strings.HasPrefix(name, "postgres://")
+}
+
+// LocalePattern matches the locale of a PostgreSQL database, such as
+// fi_FI.UTF-8 or de_DE@euro.
+var LocalePattern = regexp.MustCompile(`^[A-Za-z0-9_.@-]+$`)
+
+// checkPostgresLocale returns the arguments that make psql fail when the
+// server does not have locale, so that recreate keeps a database that it
+// could not create again. A temporary collation asks the operating system
+// for the locale, as CREATE DATABASE does and in any spelling that it
+// accepts, where pg_collation has only the names that initdb found. The
+// encoding of a collation is that of the maintenance database, so another
+// one than that of the new database tells nothing.
+func checkPostgresLocale(locale string) []string {
+	if locale == "" {
+		return nil
+	}
+
+	name := postgresLiteral(locale)
+
+	return []string{"-c", "DO " + dollarQuoted("BEGIN "+
+		"IF current_setting('server_encoding') <> 'UTF8' OR "+
+		"NOT has_database_privilege(current_database(), 'TEMPORARY') THEN "+
+		"RAISE NOTICE 'the locale % is not checked: this needs a UTF8 maintenance database "+
+		"and the right to create temporary objects in it', "+name+"; RETURN; END IF; "+
+		"CREATE COLLATION pg_temp.taito_locale (LOCALE = "+name+"); "+
+		"DROP COLLATION pg_temp.taito_locale; "+
+		"EXCEPTION WHEN invalid_parameter_value THEN "+
+		"RAISE EXCEPTION 'the server cannot create a database with the locale %: %', "+
+		name+", SQLERRM; END")}
+}
+
+// createPostgresDatabase returns the statement that creates the database
+// name. Only template0 may be copied with another locale than its own.
+func createPostgresDatabase(name, locale string) (string, error) {
+	create := "CREATE DATABASE " + postgresIdentifier(name)
+
+	if locale == "" {
+		return create, nil
+	}
+
+	if !LocalePattern.MatchString(locale) {
+		return "", fmt.Errorf("invalid PostgreSQL locale %q", locale)
+	}
+
+	return create + " ENCODING 'UTF8' LC_COLLATE '" + locale + "' LC_CTYPE '" + locale +
+		"' TEMPLATE template0", nil
 }
 
 func validIdentifier(name string) bool {

@@ -28,7 +28,25 @@ In host mode, Taito looks the tools up on `PATH`. Install the missing tool
 with the command that doctor suggests: a Homebrew command on macOS where a
 formula has the tool, and the download page of the tool otherwise.
 
-Or let Taito run the tools in the tools image, so that you need only Docker:
+### Homebrew installed it, but it is not on PATH
+
+Homebrew does not link the tools of `libpq` (`psql`, `pg_dump`,
+`pg_restore`) and `mysql-client` (`mysql`, `mysqldump`) into its `bin`
+directory. On macOS, doctor finds them there and prints the line that adds
+them to `PATH`:
+
+```text
+psql  not found on PATH; installed in /opt/homebrew/opt/libpq/bin, add it: export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+```
+
+A command that fails because of such a tool prints the same line. Add it to
+`~/.zshrc`, or to the startup file of your shell, and open a new terminal.
+Taito does not use the directory by itself: `PATH` decides which tools run.
+
+### Use the tools image instead
+
+You can also let Taito run the tools in the tools image, so that you need
+only Docker:
 
 ```sh
 TAITO_TOOLS=container taito-go doctor --env dev

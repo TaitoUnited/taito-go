@@ -403,6 +403,8 @@ func legacyGenerate(method string) map[string]any {
 // lifecycle commands, which run as the manager. A connect password only
 // connects: passwordSecret on a role would make Taito create the user and
 // set its password, while the users of a migrated project exist already.
+// They get the privileges of their roles in a database that Taito creates
+// either way, as with the Bash version.
 func (m *migrator) passwordSecrets(
 	environment string,
 	databases map[string]Database,
@@ -463,7 +465,8 @@ func (m *migrator) passwordSecrets(
 					NoteMapped,
 					"databases."+alias+".roles."+role.name+".connectPasswordSecret",
 					fmt.Sprintf("secret %s, "+
-						"which holds the password of %s; Taito connects as the user with it, and does not create the user", secret, role.role.User),
+						"which holds the password of %s; Taito connects as the user with it, and grants the user the "+
+						"privileges of its role when it creates the database, but does not create the user", secret, role.role.User),
 					environment,
 				)
 			}
@@ -486,7 +489,8 @@ func (m *migrator) passwordSecrets(
 				Kind:  ItemDecide,
 				Title: "Decide who creates the users of the database " + alias + " in a new environment",
 				Why: "the migration writes the users as users that exist, with passwordSecret of the " +
-					"database and connectPasswordSecret of a role, so that no command changes them. " +
+					"database and connectPasswordSecret of a role. Taito grants such users their privileges " +
+					"on a database that it creates, and does not create them. " +
 					"In an environment that does not exist yet, '" + cliname.Command +
 					" environment apply' then creates the database as a user that is not there, and " +
 					"fails; the Bash version created the users as the master user, whose password it " +

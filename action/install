@@ -17,7 +17,11 @@
 #                      and the default release-url the release comes through
 #                      the GitHub API with gh, which a private repository
 #                      needs. The token is never printed.
-#   TAITO_ACTION_REF   the ref of the action (github.action_ref)
+#   GITHUB_ACTION_PATH the checkout of the action, whose path has its ref:
+#                      _actions/OWNER/REPO/REF
+#   TAITO_ACTION_REF   the ref of the action (github.action_ref), which can be
+#                      empty, or that of the outer action, when the action
+#                      runs inside a composite action
 #   RUNNER_OS, RUNNER_ARCH, RUNNER_TEMP: set by the runner; without them the
 #   platform comes from uname and the installation goes to TAITO_INSTALL_DIR
 #   GITHUB_PATH, GITHUB_ENV, GITHUB_OUTPUT: files that the runner reads
@@ -126,7 +130,7 @@ latest() {
   fi
 
   if [[ ${tag} == "${effective}" || ! ${tag} =~ ^v[0-9] ]]; then
-    fail "${repository} has no published release that is not a pre-release; set the version input, such as version: 1.0.0-preview.1"
+    fail "${repository} has no published release that is not a pre-release; set the version input, such as version: 1.0.0-preview.1, or use the action at the tag of a release"
   fi
 
   # The tag becomes part of URLs, file names and the step outputs.
@@ -137,11 +141,34 @@ latest() {
   printf '%s\n' "${tag#v}"
 }
 
+# action_ref prints the ref that the action was used at. The runner checks an
+# action out to _actions/OWNER/REPO/REF, and this action is at the root of its
+# repository, so the rest of the path is the ref, also of a branch with a
+# slash. github.action_ref counts only when the path does not tell: inside a
+# composite action it is empty or the ref of that action, whose version tag
+# says nothing about Taito Go (https://github.com/actions/runner/issues/2473).
+action_ref() {
+  local path=${GITHUB_ACTION_PATH:-}
+
+  path=${path%/}
+
+  if [[ ${path} == */_actions/* && ${path##*/_actions/} =~ ^[^/]+/[^/]+/(.+)$ ]]; then
+    printf '%s\n' "${BASH_REMATCH[1]}"
+  else
+    printf '%s\n' "${TAITO_ACTION_REF:-}"
+  fi
+}
+
 # resolve_version chooses the version: the input, then a release tag that
 # the action was used at, such as @v1.0.0, and otherwise the latest release.
 # At a major or minor tag, such as @v1, the latest release must belong to it.
+#
+# It runs in a command substitution, where bash turns "set -e" off: a
+# substitution in it needs an "|| exit" of its own to stop the script.
 resolve_version() {
-  local requested=${INPUT_VERSION:-} ref=${TAITO_ACTION_REF:-} found
+  local requested=${INPUT_VERSION:-} ref found
+
+  ref=$(action_ref) || exit 1
 
   case ${requested} in
     latest) latest; return ;;
@@ -162,7 +189,7 @@ resolve_version() {
     return
   fi
 
-  found=$(latest)
+  found=$(latest) || exit 1
 
   if [[ ${ref} =~ ^v[0-9]+(\.[0-9]+)?$ && ${found} != "${ref#v}."* ]]; then
     fail "the latest release ${found} is not a ${ref} release; set the version input"
@@ -217,6 +244,7 @@ fi
 
 target=$(platform)
 version=$(resolve_version)
+[[ -n ${version} ]] || fail "could not choose a version; set the version input"
 name="taito-go_${version}_${target}"
 asset="${name}.tar.gz"
 sums="taito-go_${version}_SHA256SUMS"

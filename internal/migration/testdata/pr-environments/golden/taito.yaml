@@ -17,6 +17,7 @@ databases:
     create: true
     dialect: postgres
     host: 127.0.0.1
+    locale: fi_FI.UTF-8
     migrate:
       deploy: db-deploy
     name: billing_dev
@@ -146,6 +147,7 @@ environments:
     databases:
       database:
         host: billing-database
+        locale: null
         name: billing_local
         port: 5432
         proxy: null

@@ -49,7 +49,11 @@ Run a project or plugin task.
 taito-go task run NAME [ARG ...]
 ```
 
-Run runs a task with the command or the steps, the working directory and the container image that `taito.yaml` or the plugin manifest configures. Arguments after `NAME` are appended to the command, or to the last step; `NAME`=VALUE arguments before them set the values that the task lists under requires. The tasks of deps run first, each once, and a task with confirm asks its question unless `--yes` is given. With `--plan` every step is printed. Before a command starts, Taito checks that the variables of `secretEnv` are set and reads the secrets of `secretRefs` from their stores. Without `--env`, a task that needs a secret in Google Secret Manager or Kubernetes fails, also with `--plan`; pass `--env` to read it. The exit status is that of the task.
+Run runs a task with the command or the steps, the working directory and the container image that `taito.yaml` or the plugin manifest configures. Arguments after `NAME` are added to the end of the command, unless the command says where they go, with "$@" or $1. A command whose end takes none, such as one of several lines, and a task of several steps need such a reference: without one, a task that is given arguments fails before anything runs. In a task of several steps only the steps with a reference get them. `NAME`=VALUE arguments before the others set the values that the task lists under requires.
+
+With `-h` or `--help` as the only argument after `NAME`, run prints the help of the task: what it runs, whether it takes arguments, and the ways to run it. To give `-h` to the task itself, put -- before `NAME`.
+
+The tasks of deps run first, each once, and a task with confirm asks its question unless `--yes` is given. With `--plan` every step is printed. Before a command starts, Taito checks that the variables of `secretEnv` are set and reads the secrets of `secretRefs` from their stores. Without `--env`, a task that needs a secret in Google Secret Manager or Kubernetes fails, also with `--plan`; pass `--env` to read it. The exit status is that of the task.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -64,7 +68,7 @@ Put taito-go options, such as `--env`, before `NAME`: Taito stops reading option
 | Argument | Required | Description |
 | --- | --- | --- |
 | `NAME` | yes | A task of `tasks` in taito.yaml, or `PLUGIN.TASK` of a plugin. `taito-go task list` lists them. |
-| `[ARG ...]` | no | Arguments that are appended to the command of the task. |
+| `[ARG ...]` | no | Arguments for the command of the task. `-h` or `--help` alone shows the help of the task. |
 
 **Options**
 
@@ -79,6 +83,9 @@ taito-go task run greet World
 taito-go task run --env dev greet World
 # Show what would run, with its directory and image
 taito-go task run --plan greet World
+# Show the help of the task, and give -h to the task itself
+taito-go task run greet -h
+taito-go task run -- greet -h
 ```
 
 ## Related

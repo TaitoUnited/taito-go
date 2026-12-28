@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/TaitoUnited/taito-go/internal/compose"
+	"github.com/TaitoUnited/taito-go/internal/database"
 )
 
 // The functions below describe taito.yaml for the documentation and the
@@ -50,5 +51,6 @@ func Patterns() map[string]*regexp.Regexp {
 		"zone":            zoneName,
 		"sshDestination":  sshDestination,
 		"pluginStore":     pluginStorePattern,
+		"locale":          database.LocalePattern,
 	}
 }

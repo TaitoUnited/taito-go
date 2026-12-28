@@ -246,11 +246,17 @@ const applyWorkflowHelp = "Before the workflow, apply prepares what the workflow
 	"goes on without asking. --plan lists the secrets with their methods and prints the database\n" +
 	"commands, and --dry-run tells what it would generate and create, and changes nothing."
 
+// imageTagPlaceholderHelp describes a Terraform destroy without a tag.
+const imageTagPlaceholderHelp = "Without it, the files that a Terraform destroy step renders read " +
+	project.TaitoImageTag + "\n" +
+	"as '" + project.DestroyImageTag + "', since a destroy deploys no image."
+
 // downWorkflowHelp describes the options of environment down.
 const downWorkflowHelp = "It always asks for confirmation first, whatever steps the workflow has, unless --yes is given;\n" +
 	"without a terminal, --yes is required. With --yes Terraform does not ask either; without it, Terraform asks before it\n" +
 	"destroys resources unless the destroyOptions of the module include -auto-approve. --image-tag passes an image tag to the\n" +
-	"Terraform steps whose module sets imageTagVariable, which a module may need to plan its destroy.\n\n" +
+	"Terraform steps whose module sets imageTagVariable, which a module may need to plan its destroy.\n" +
+	imageTagPlaceholderHelp + "\n\n" +
 	"--dry-run cannot preview a destroy or uninstall step and refuses a workflow that has one; --plan\n" +
 	"prints the commands instead."
 
@@ -258,7 +264,8 @@ const downWorkflowHelp = "It always asks for confirmation first, whatever steps 
 const destroyWorkflowHelp = "It always asks for confirmation first, whatever steps the workflow has, unless --yes is given;\n" +
 	"without a terminal, --yes is required. With --yes Terraform does not ask either; without it, Terraform asks before it\n" +
 	"destroys resources unless the destroyOptions of the module include -auto-approve. --image-tag passes an image tag to the\n" +
-	"Terraform steps whose module sets imageTagVariable.\n\n" +
+	"Terraform steps whose module sets imageTagVariable.\n" +
+	imageTagPlaceholderHelp + "\n\n" +
 	"--dry-run cannot preview a destroy or uninstall step and refuses a workflow that has one; --plan\n" +
 	"prints the commands instead.\n\n" +
 	"Destroy leaves the secrets of the environment in their stores, so that applying the environment\n" +

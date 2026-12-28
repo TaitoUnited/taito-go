@@ -181,14 +181,18 @@ func (app *App) databaseCommand() *cobra.Command {
 				"the maintenanceDatabase of the target, and with mysql for MySQL. For PostgreSQL it connects as the\n"+
 				"user setting of the target, and without one as roles.manager.user, the owner of the database, like\n"+
 				"drop, recreate and kill; the client asks for the password of a manager without a password setting.\n"+
-				"For MySQL it connects as the user of the target. It creates no users or grants.\n\n"+
+				"For MySQL it connects as the user of the target.\n\n"+
+				"The manager, app and viewer of roles that name a user get the privileges of their role: for\n"+
+				"PostgreSQL the app may read and write, and the viewer read, what the user that creates the\n"+
+				"database creates later, so run the migrations as that user. A user that is not on the server is\n"+
+				"skipped with a note. --plan shows the SQL.\n\n"+
 				"When roles.manager of the database has a passwordEnv or passwordSecret, create also manages the\n"+
 				"users. It first creates the manager and the app and viewer that have a password setting, or gives\n"+
 				"existing ones their passwords, as masterUser, or as the user of the target without one. For\n"+
-				"PostgreSQL the manager then creates the database, which only the users may connect to, and what\n"+
-				"it creates later the app may read and write and the viewer read. For MySQL the same user as\n"+
-				"before creates the database and grants the privileges. Drop, recreate and kill then connect as\n"+
-				"the manager for PostgreSQL, and as masterUser for MySQL. "+confirmHelp,
+				"PostgreSQL the manager then creates the database, which only the users may connect to. For MySQL\n"+
+				"the same user as before creates the database and grants the privileges. Drop, recreate and kill\n"+
+				"then connect as the manager for PostgreSQL, and as masterUser for MySQL, and read only the\n"+
+				"password of that user. "+confirmHelp,
 			app.databaseLifecycleCommand("create TARGET", "Create a database", examples(
 				rootName+" database create --env dev database",
 				"# Show the command without running it",
@@ -207,8 +211,8 @@ func (app *App) databaseCommand() *cobra.Command {
 		),
 		described(
 			"Recreate drops a database and creates it again empty: for PostgreSQL it first ends the sessions\n"+
-				"of the database. The data is lost. Run the migrations again afterwards with\n"+
-				"'"+rootName+" database migrate deploy'. "+confirmHelp,
+				"of the database. The users of roles get their privileges as with create. The data is lost. Run\n"+
+				"the migrations again afterwards with '"+rootName+" database migrate deploy'. "+confirmHelp,
 			app.databaseLifecycleCommand(
 				"recreate TARGET",
 				"Replace a database with an empty one",
@@ -229,18 +233,17 @@ func (app *App) databaseCommand() *cobra.Command {
 			)),
 		),
 		described(
-			"Users creates the users of a database that has managed users, those of roles with a passwordEnv\n"+
-				"or passwordSecret, or gives existing ones their passwords, and grants them their privileges on the\n"+
-				"database again, as create does, without creating the database. Run it after rotating a password,\n"+
-				"or after adding a role to a database that exists. The privileges reach the tables, sequences and\n"+
-				"functions that exist, and those that the manager creates later.\n\n"+
-				"--drop drops the users instead, as masterUser, or as the user of the target without one: run it\n"+
-				"after '"+rootName+" database drop', when no other database uses the users. PostgreSQL refuses to drop\n"+
-				"a user that still owns objects or has privileges in another database. Users that a role no longer\n"+
-				"names are not Taito's to find: drop them with the SQL client. "+confirmHelp,
+			"Users grants the users of roles their privileges on a database that exists, as create does, and on\n"+
+				"its tables, sequences and functions. For a database with managed users, whose roles.manager has a\n"+
+				"passwordEnv or passwordSecret, it first creates the users with a password setting, or gives\n"+
+				"existing ones their passwords. Run it after rotating a password, or after adding a role.\n\n"+
+				"--drop drops the managed users instead, as masterUser, or as the user of the target without\n"+
+				"one: run it after '"+rootName+" database drop', when no other database uses the users. PostgreSQL\n"+
+				"refuses to drop a user that still owns objects or has privileges in another database. Users that\n"+
+				"a role no longer names are not Taito's to find: drop them with the SQL client. "+confirmHelp,
 			app.databaseLifecycleCommand(
 				"users TARGET",
-				"Create or update the users of a database",
+				"Create or update the users of a database and their privileges",
 				examples(
 					"# Give the users the passwords of their secrets after a rotation",
 					rootName+" database users --env dev database",
@@ -598,7 +601,7 @@ func (app *App) migrateCommand() *cobra.Command {
 		name, _, _ := strings.Cut(use, " ")
 		removes := name == "revert" || name == "rebase"
 
-		return app.command(spec{
+		migrate := app.command(spec{
 			use:         use,
 			short:       short,
 			example:     example,
@@ -625,6 +628,17 @@ func (app *App) migrateCommand() *cobra.Command {
 				return app.runMigration(cmd, config, args[0], args[1:], !removes || yes, yes)
 			},
 		})
+		execute := migrate.RunE
+
+		migrate.RunE = func(cmd *cobra.Command, args []string) error {
+			if asksMigrateHelp(cmd, args) {
+				return cmd.Help()
+			}
+
+			return execute(cmd, args)
+		}
+
+		return migrate
 	}
 
 	return described(
@@ -632,8 +646,11 @@ func (app *App) migrateCommand() *cobra.Command {
 			"or with the migration tool of the project. For a project that migrates with another tool, such\n"+
 			"as Drizzle, Prisma, Flyway or golang-migrate, the migrate setting of the database names a task for\n"+
 			"each command that the tool has, as in 'migrate: {deploy: db-migrate, status: db-status}'. A command\n"+
-			"with a task runs the task instead of Sqitch, with the arguments after TARGET appended to its\n"+
-			"command.\n\n"+
+			"with a task runs the task instead of Sqitch, and gives it the arguments after TARGET as\n"+
+			"'"+rootName+" task run' does: at the end of its command, or where the command says with \"$@\". A\n"+
+			"task that has no place for them fails before anything runs.\n\n"+
+			"With -h or --help as the only argument after TARGET, the command prints its help and runs\n"+
+			"nothing. To give -h to the task or to Sqitch, put -- before TARGET.\n\n"+
 			"Migrations connect as the manager, the owner of the database, when roles.manager names a user\n"+
 			"with a password setting, and otherwise as the user of the other database commands.\n\n"+
 			"The task gets the connection settings of the database in its environment:\n"+

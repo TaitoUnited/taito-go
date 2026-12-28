@@ -63,7 +63,9 @@ type taskCompiler struct {
 // required value that is not set.
 func compileTask(plan taskPlan) (taskNode, []string, error) {
 	compiler := &taskCompiler{config: plan.config, base: plan, asked: map[string]bool{}}
-	node, err := compiler.task(plan.name, plan.arguments, nil, plan.given, nil)
+	node, err := compiler.task(
+		plan.name, taskArguments{values: plan.arguments}, nil, plan.given, nil,
+	)
 
 	return node, compiler.questions, err
 }
@@ -74,7 +76,8 @@ func (compiler *taskCompiler) leaf(
 	task project.ResolvedTask,
 	command project.Command,
 	directory string,
-	env, args []string,
+	env []string,
+	args taskArguments,
 ) (taskNode, error) {
 	plan, err := commandPlan(compiler.config, name, task, command, args)
 
@@ -108,7 +111,8 @@ func (compiler *taskCompiler) leaf(
 // NAME=value arguments. stack holds the tasks that are being read.
 func (compiler *taskCompiler) task(
 	name string,
-	args, inherited, given, stack []string,
+	args taskArguments,
+	inherited, given, stack []string,
 ) (taskNode, error) {
 	task, name, err := findTask(compiler.config, name)
 
@@ -120,6 +124,12 @@ func (compiler *taskCompiler) task(
 		return taskNode{}, fmt.Errorf(
 			"task %q runs itself: %s", name, strings.Join(append(stack, name), " → "),
 		)
+	}
+
+	if len(args.values) > 0 {
+		if _, err := argumentPlace(compiler.config, name); err != nil {
+			return taskNode{}, err
+		}
 	}
 
 	stack = append(slices.Clone(stack), name)
@@ -137,7 +147,9 @@ func (compiler *taskCompiler) task(
 	node := taskNode{label: name, kind: "task"}
 
 	for _, precondition := range task.Preconditions {
-		check, err := compiler.leaf(name, task, precondition.Command, "", env, nil)
+		check, err := compiler.leaf(
+			name, task, precondition.Command, "", env, args.whenReferenced(),
+		)
 
 		if err != nil {
 			return taskNode{}, err
@@ -152,7 +164,9 @@ func (compiler *taskCompiler) task(
 	for _, dependency := range task.Deps {
 		// A dependency does not depend on what runs it, as it runs once:
 		// it gets the values that were given to the command.
-		child, err := compiler.task(dependency, nil, nil, compiler.base.given, stack)
+		child, err := compiler.task(
+			dependency, taskArguments{}, nil, compiler.base.given, stack,
+		)
 
 		if err != nil {
 			return taskNode{}, err
@@ -163,34 +177,28 @@ func (compiler *taskCompiler) task(
 		node.children = append(node.children, child)
 	}
 
-	steps := task.Steps()
+	steps, own := taskSteps(task.Task), args
 
-	// A task of a Compose service may run the command of the service.
-	if len(steps) == 0 && task.Compose != nil && len(task.Deps) == 0 {
-		steps = []project.Step{{}}
+	// No step of several is the one that the arguments are added to.
+	if severalSteps(steps) {
+		own = args.whenReferenced()
 	}
 
 	for index, step := range steps {
-		last := []string(nil)
-
-		if index == len(steps)-1 {
-			last = args
-		}
-
-		child, err := compiler.step(name, task, step, env, last, stack)
+		child, err := compiler.step(name, task, step, env, own, stack)
 
 		if err != nil {
-			return taskNode{}, fmt.Errorf("task %q, step %d: %w", name, index+1, err)
+			return taskNode{}, inStep(err, name, "step", index+1)
 		}
 
 		node.children = append(node.children, child...)
 	}
 
 	for index, action := range task.Finally {
-		children, err := compiler.action(name, task, action, env, nil, stack)
+		children, err := compiler.action(name, task, action, env, args.whenReferenced(), stack)
 
 		if err != nil {
-			return taskNode{}, fmt.Errorf("task %q, finally %d: %w", name, index+1, err)
+			return taskNode{}, inStep(err, name, "finally", index+1)
 		}
 
 		node.finally = append(node.finally, children...)
@@ -204,23 +212,18 @@ func (compiler *taskCompiler) step(
 	name string,
 	task project.ResolvedTask,
 	step project.Step,
-	env, args, stack []string,
+	env []string,
+	args taskArguments,
+	stack []string,
 ) ([]taskNode, error) {
 	if len(step.Parallel) == 0 {
 		return compiler.action(name, task, step.Action(), env, args, stack)
 	}
 
-	if len(args) > 0 {
-		return nil, errors.New(
-			"the arguments would go to a step with parallel, which takes none; " +
-				"give the task a last step that takes them",
-		)
-	}
-
 	group := taskNode{label: "parallel", kind: "parallel", parallel: true, failFast: step.FailFast}
 
 	for _, action := range step.Parallel {
-		children, err := compiler.action(name, task, action, env, nil, stack)
+		children, err := compiler.action(name, task, action, env, args, stack)
 
 		if err != nil {
 			return nil, err
@@ -257,7 +260,9 @@ func (compiler *taskCompiler) action(
 	name string,
 	task project.ResolvedTask,
 	action project.Action,
-	env, args, stack []string,
+	env []string,
+	args taskArguments,
+	stack []string,
 ) ([]taskNode, error) {
 	items := action.For
 
@@ -302,7 +307,13 @@ func (compiler *taskCompiler) action(
 		)
 
 		if action.Task != "" {
-			node, err = compiler.task(expand(action.Task), args, env, given, stack)
+			passed := args
+
+			if args.referenced {
+				passed = taskArguments{}
+			}
+
+			node, err = compiler.task(expand(action.Task), passed, env, given, stack)
 		} else {
 			command := action.Command
 
@@ -327,7 +338,7 @@ func (compiler *taskCompiler) action(
 
 		if action.If != "" {
 			condition, err := compiler.leaf(
-				name, task, project.ShellCommand(action.If), directory, own, nil,
+				name, task, project.ShellCommand(action.If), directory, own, args.whenReferenced(),
 			)
 
 			if err != nil {

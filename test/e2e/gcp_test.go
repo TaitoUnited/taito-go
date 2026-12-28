@@ -22,6 +22,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -40,6 +41,15 @@ const (
 
 // ansi matches the escape sequences that Terraform colours its output with.
 var ansi = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+// logTime is the time that a line of cloud-run logs starts with, logLine
+// matches such a line, and emptyLogLine one without a message.
+const logTime = "2006-01-02T15:04:05.000Z"
+
+var (
+	logLine      = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z`)
+	emptyLogLine = regexp.MustCompile(`^\S+( [A-Z]+)?\s*$`)
+)
 
 type sandbox struct {
 	t         *testing.T
@@ -614,29 +624,140 @@ func TestPullRequestEnvironment(t *testing.T) {
 		}
 	})
 
-	t.Run("logs follows the service until it is stopped", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	// ask makes one request to the path of the server, which logs it.
+	ask := func(t *testing.T, path string) {
+		t.Helper()
 
-		defer cancel()
+		response, err := http.Get(url + "/" + path)
 
-		var out bytes.Buffer
-
-		cmd := exec.CommandContext(ctx, box.binary, "logs:server:"+env)
-		cmd.Dir, cmd.Env = box.directory, box.env
-		cmd.Stdout, cmd.Stderr = &out, &out
-		cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
-		cmd.WaitDelay = 10 * time.Second
-
-		// The command follows the logs, so the test ends it: it must
-		// still be running then, and have reached the service.
-		err := cmd.Run()
-
-		if ctx.Err() == nil {
-			t.Fatalf("logs ended by itself: %v\n%s", err, tail(out.String(), 20))
+		if err != nil {
+			t.Fatal(err)
 		}
 
-		if !strings.Contains(out.String(), "SERVICE: "+prefix+"-server") {
-			t.Errorf("logs did not reach the service:\n%s", tail(out.String(), 20))
+		_ = response.Body.Close()
+	}
+
+	t.Run("logs shows structured and plain entries, oldest first", func(t *testing.T) {
+		ask(t, "marker-past")
+
+		var (
+			out   string
+			lines []string
+		)
+
+		// An entry takes a moment to reach Cloud Logging.
+		for deadline := time.Now().Add(2 * time.Minute); time.Now().Before(deadline); {
+			out = box.taito(
+				"cloud-run", "logs", "--env", env, "--since", "10m", "--no-follow", "server",
+			)
+
+			if strings.Contains(out, " INFO answered /marker-past\n") {
+				break
+			}
+
+			time.Sleep(5 * time.Second)
+		}
+
+		for _, line := range strings.Split(out, "\n") {
+			if logLine.MatchString(line) {
+				lines = append(lines, line)
+			}
+		}
+
+		// The server writes the first as plain text and the second as JSON.
+		plain := strings.Index(out, " listening on port 8080\n")
+		structured := strings.Index(out, " INFO answered /marker-past\n")
+
+		if plain < 0 || structured < 0 || plain > structured {
+			t.Errorf("the plain entry is at %d and the structured one at %d:\n%s",
+				plain, structured, tail(out, 40))
+		}
+
+		// The lines start with their time.
+		if !slices.IsSortedFunc(lines, func(a, b string) int {
+			return strings.Compare(a[:len(logTime)], b[:len(logTime)])
+		}) {
+			t.Errorf("the entries are not in order:\n%s", tail(out, 40))
+		}
+
+		for _, line := range lines {
+			if emptyLogLine.MatchString(line) {
+				t.Errorf("an entry without a message: %q", line)
+			}
+		}
+	})
+
+	t.Run("logs follows the service until it is stopped", func(t *testing.T) {
+		var out syncBuffer
+
+		cmd := exec.Command(box.binary, "logs:server:"+env)
+		cmd.Dir, cmd.Env = box.directory, box.env
+		cmd.Stdout, cmd.Stderr = &out, &out
+
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+
+		done := make(chan struct{})
+
+		go func() {
+			_ = cmd.Wait()
+
+			close(done)
+		}()
+
+		t.Cleanup(func() {
+			_ = cmd.Process.Kill()
+
+			<-done
+		})
+
+		waitFor := func(text string) {
+			t.Helper()
+
+			for deadline := time.Now().Add(2 * time.Minute); !strings.Contains(out.String(), text); {
+				select {
+				case <-done:
+					t.Fatalf("logs ended by itself:\n%s", tail(out.String(), 20))
+				case <-time.After(time.Second):
+				}
+
+				if time.Now().After(deadline) {
+					t.Fatalf("logs did not print %q:\n%s", text, tail(out.String(), 20))
+				}
+			}
+		}
+
+		waitFor("SERVICE: " + prefix + "-server\n")
+		waitFor(" INFO answered /marker-past\n")
+		ask(t, "marker-followed")
+		waitFor(" INFO answered /marker-followed\n")
+
+		// The next reads get the entry again, and do not print it.
+		time.Sleep(15 * time.Second)
+
+		if err := cmd.Process.Signal(os.Interrupt); err != nil {
+			t.Fatal(err)
+		}
+
+		select {
+		case <-done:
+		case <-time.After(30 * time.Second):
+			t.Fatal("logs did not end on an interrupt")
+		}
+
+		if code := cmd.ProcessState.ExitCode(); code != 130 {
+			t.Errorf("exit status %d:\n%s", code, tail(out.String(), 10))
+		}
+
+		for _, marker := range []string{"marker-past", "marker-followed"} {
+			if count := strings.Count(out.String(), " answered /"+marker+"\n"); count != 1 {
+				t.Errorf("%s is there %d times:\n%s", marker, count, tail(out.String(), 40))
+			}
+		}
+
+		if text := out.String(); strings.Contains(text, "rror") {
+			t.Errorf("logs ended with an error:\n%s", tail(text, 10))
 		}
 	})
 

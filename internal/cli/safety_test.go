@@ -418,6 +418,46 @@ func TestMigrationRevertTaskAsksInARemoteEnvironment(t *testing.T) {
 	}
 }
 
+// -h alone after the target shows the help of the command, where the task
+// or Sqitch would otherwise run with it.
+func TestMigrationHelpRunsNothing(t *testing.T) {
+	config := "version: 1\n" +
+		"databases:\n  app: {dialect: postgres, host: localhost, name: demo, migrationsDirectory: database, migrate: {deploy: migrate}}\n" +
+		"tasks:\n  migrate: {command: [echo, migrate]}\n" +
+		"environments:\n  dev: {}\n"
+
+	for line, action := range map[string]string{
+		"database migrate deploy app -h":               "deploy",
+		"database migrate deploy --env dev app --help": "deploy",
+		"database migrate revert --env dev app -h":     "revert",
+		"db deploy -h":             "deploy",
+		"db deploy app -h":         "deploy",
+		"db deploy:dev -h":         "deploy",
+		"db deploy:dev:app --help": "deploy",
+	} {
+		out := invoke(t, config, strings.Fields(line)...)
+
+		if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(
+			out.stdout, "Usage: taito-go database migrate "+action+" TARGET [ARG ...]",
+		) {
+			t.Errorf("%s: %v, ran %q\n%s", line, out.err, out.runner.Lines(), out.stdout)
+		}
+	}
+
+	// With other arguments, and after --, the task gets it.
+	for line, want := range map[string]string{
+		"database migrate deploy app -h db":     "echo migrate -h db",
+		"database migrate deploy app --to -h":   "echo migrate --to -h",
+		"database migrate deploy -- app --help": "echo migrate --help",
+	} {
+		out := invoke(t, config, strings.Fields(line)...)
+
+		if lines := out.runner.Lines(); out.err != nil || len(lines) != 1 || lines[0] != want {
+			t.Errorf("%s: %v, ran %q", line, out.err, lines)
+		}
+	}
+}
+
 // A local compose command that removes containers asks first when the
 // shell has selected the Docker engine of another computer.
 func TestLocalComposeAsksOnARemoteDockerEngine(t *testing.T) {

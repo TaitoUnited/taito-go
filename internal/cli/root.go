@@ -188,6 +188,11 @@ func (app *App) prepare(cmd *cobra.Command, args []string) error {
 		return app.needsEnvironment(cmd, args)
 	}
 
+	// The help of a task or a migration runs nothing.
+	if !app.checkOnly && app.asksHelp(cmd, args) {
+		return nil
+	}
+
 	app.records = !app.plan && cmd.Annotations[annotationEffect] != effectRead
 	app.rawRunner = app.Runner
 

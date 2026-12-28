@@ -6,8 +6,8 @@ description: You see these errors when taito-go database create or taito-go data
 `taito-go database create` and `taito-go database users` create the users of
 `roles` that have a password setting, when `roles.manager` has `passwordEnv`
 or `passwordSecret`. They fail when a password is too weak for a remote
-environment, when no role is managed, or when the user that they connect as
-may not create users.
+environment, when `roles` names no users, or when the user that they connect
+as may not create users.
 
 ## A password is too short
 
@@ -37,15 +37,26 @@ passwords of `secret generate` are ASCII.
 ## The database has no users to create
 
 ```text
-database target "app" has no users for taito-go to create
+database target "app" has no users to create or to grant privileges to
 ```
 
-`taito-go database users` needs a managed manager. Give `roles.manager` a
-`passwordEnv` or `passwordSecret`.
+`roles` names no user besides the one that the command connects as. Give
+`roles.app` or `roles.viewer` a `user`. For Taito to create the users, give
+`roles.manager` a `passwordEnv` or `passwordSecret` too.
 
-In a project migrated from the Bash version the users exist already, so the
-migration gives no role a `passwordSecret`; see
-[Databases](/legacy/migrate/#databases) in the migration guide.
+`taito-go database users --drop` drops only users that Taito manages, so it
+always needs a manager with a password setting.
+
+## A note says that a user is not on the server
+
+```text
+NOTICE:  user example_app is not on the server: skipped its privileges
+```
+
+`roles.app` names a user without a password setting, and the server does not
+have the user. In `local` that is common, and you can ignore it when the
+application connects as another user. Elsewhere, create the user and run
+`taito-go database users`, which grants the privileges.
 
 ## The connection user may not create users
 
@@ -58,8 +69,23 @@ it must exist already and be allowed to create users.
 
 ## The application gets 'permission denied' on a table
 
-The table was created by another user than the manager, so the `app` got no
-privileges on it. Run migrations as the manager.
+PostgreSQL reports `permission denied for table …`. The `app` has no
+privileges on the table, for one of these reasons:
+
+- `roles.app.user` was not set, or the user was not on the server, when the
+  database was created.
+- Another user than the one that created the database, usually the manager,
+  created the table. The default privileges do not reach it.
+
+Set `roles.app.user`, and grant the privileges on the tables that exist:
+
+```sh
+taito-go database users --env dev app
+```
+
+The command can grant only on tables that the manager owns, or the user that
+it connects as. From then on, run migrations as that user; see
+[The privileges that `create` grants](/guides/databases/create-drop-recreate/#the-privileges-that-create-grants).
 
 ## Next steps
 

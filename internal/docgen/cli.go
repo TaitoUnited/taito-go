@@ -1106,7 +1106,7 @@ var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not 
 	"ext secret NAME":                         "The name of a secret of the step context.",
 	"ext database env [TARGET]":               "A database of the context. Defaults to the command target when it is a database, then the database called database, then the only one.",
 	"task run NAME":                           "A task of `tasks` in taito.yaml, or `PLUGIN.TASK` of a plugin. `" + rootName + " task list` lists them.",
-	"task run [ARG ...]":                      "Arguments that are appended to the command of the task.",
+	"task run [ARG ...]":                      "Arguments for the command of the task. `-h` or `--help` alone shows the help of the task.",
 	"open LINK":                               "A link of `links` in taito.yaml. `" + rootName + " links` lists them.",
 	"compose [SERVICE]":                       "A target of `compose.targets` or a Compose service. Without it, the command applies to every service.",
 	"compose SERVICE":                         "A target of `compose.targets` or a Compose service.",

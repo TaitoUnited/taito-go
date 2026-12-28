@@ -263,6 +263,17 @@ func TestTaskComposeForms(t *testing.T) {
 		t.Errorf("run without a command: %v\n%q", out.err, out.runner.Calls)
 	}
 
+	// Arguments replace the command of the service, each as it is: an image
+	// with an entrypoint takes them.
+	out = runIn(t, directory, "", nil, "task", "run", "suite", "--grep", "a b;date")
+
+	if out.err != nil || !slices.Equal(out.runner.Calls[0].Arguments[6:], []string{
+		"run", "--rm", "-T", "-e", "TAITO_ENV", "-e", "TAITO_PROJECT", "--", "suite",
+		"--grep", "a b;date",
+	}) {
+		t.Errorf("run with arguments only: %v\n%q", out.err, out.runner.Calls)
+	}
+
 	// A container task gets the files on a read-only mount.
 	out = runIn(t, directory, "", nil, "task", "run", "boxed", "/run/secrets/taito/token.txt")
 

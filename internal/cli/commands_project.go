@@ -19,7 +19,8 @@ func (app *App) doctorCommand() *cobra.Command {
 			"tools image, which it never pulls, and if so starts short-lived containers of it to check which\n" +
 			"tools the image has and how they reach the ports of this computer. With --env it checks the tools\n" +
 			"of that environment.\n\n" +
-			"For a missing tool it tells how to install it. It also lists the tools of tools.versions in\n" +
+			"For a missing tool it tells how to install it, or how to add it to PATH when Homebrew installed it\n" +
+			"outside PATH, as it does with psql of libpq. It also lists the tools of tools.versions in\n" +
 			"taito.yaml, with the version that the project requires.\n\n" +
 			"Doctor exits with status 0 even when tools are missing. With --strict it also checks tool versions\n" +
 			"and exits with status 1 when a tool is missing, too old or not the version that the project\n" +
@@ -268,6 +269,68 @@ func (app *App) configCommands() []*cobra.Command {
 func (app *App) taskCommand() *cobra.Command {
 	var yes bool
 
+	run := app.command(spec{
+		use:   "run NAME [ARG ...]",
+		short: "Run a project or plugin task",
+		long: "Run runs a task with the command or the steps, the working directory and the container image\n" +
+			"that taito.yaml or the plugin manifest configures. Arguments after NAME are added to the end of\n" +
+			"the command, unless the command says where they go, with \"$@\" or $1. A command whose end takes\n" +
+			"none, such as one of several lines, and a task of several steps need such a reference: without\n" +
+			"one, a task that is given arguments fails before anything runs. In a task of several steps only\n" +
+			"the steps with a reference get them. NAME=VALUE arguments before the others set the values that\n" +
+			"the task lists under requires.\n\n" +
+			"With -h or --help as the only argument after NAME, run prints the help of the task: what it\n" +
+			"runs, whether it takes arguments, and the ways to run it. To give -h to the task itself, put --\n" +
+			"before NAME.\n\n" +
+			"The tasks of deps run first, each once, and a task with confirm asks its question unless --yes\n" +
+			"is given. With --plan every step is printed. Before a command starts, Taito checks that the\n" +
+			"variables of secretEnv are set and reads the secrets of secretRefs from their stores. Without\n" +
+			"--env, a task that needs a secret in Google Secret Manager or Kubernetes fails, also with\n" +
+			"--plan; pass --env to read it. The exit status is that of the task.",
+		example: examples(
+			rootName+" task run greet World",
+			rootName+" task run --env dev greet World",
+			"# Show what would run, with its directory and image",
+			rootName+" task run --plan greet World",
+			"# Show the help of the task, and give -h to the task itself",
+			rootName+" task run greet -h",
+			rootName+" task run -- greet -h",
+		),
+		args:        cobra.MinimumNArgs(1),
+		passthrough: true,
+		plan:        true,
+		targets:     taskTargets,
+		flags: func(flags *pflag.FlagSet) {
+			flags.BoolVar(&yes, "yes", false, "answer yes to the confirm question of the task")
+		},
+		runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
+			plan, err := app.taskFor(config, args)
+
+			if err != nil {
+				return err
+			}
+
+			plan.confirm = app.taskConfirmation(cmd, yes)
+
+			if app.plan {
+				return app.writeTaskPlan(plan)
+			}
+
+			return app.execTask(cmd.Context(), plan)
+		},
+	})
+	execute := run.RunE
+
+	// The help of a task comes before the hooks of plugins and everything
+	// else that a run starts.
+	run.RunE = func(cmd *cobra.Command, args []string) error {
+		if app.asksTaskHelp(cmd, args) {
+			return app.writeTaskHelp(cmd.Root(), args[0])
+		}
+
+		return execute(cmd, args)
+	}
+
 	return app.group("task", "List and run project and plugin tasks",
 		app.command(spec{
 			use:   "list",
@@ -287,45 +350,6 @@ func (app *App) taskCommand() *cobra.Command {
 				return app.listTasks(config)
 			},
 		}),
-		app.command(spec{
-			use:   "run NAME [ARG ...]",
-			short: "Run a project or plugin task",
-			long: "Run runs a task with the command or the steps, the working directory and the container image\n" +
-				"that taito.yaml or the plugin manifest configures. Arguments after NAME are appended to the\n" +
-				"command, or to the last step; NAME=VALUE arguments before them set the values that the task\n" +
-				"lists under requires. The tasks of deps run first, each once, and a task with confirm asks\n" +
-				"its question unless --yes is given. With --plan every step is printed. Before a command\n" +
-				"starts, Taito checks that the variables of secretEnv are set and reads the secrets of secretRefs\n" +
-				"from their stores. Without --env, a task that needs a secret in Google Secret Manager or\n" +
-				"Kubernetes fails, also with --plan; pass --env to read it. The exit status is that of the task.",
-			example: examples(
-				rootName+" task run greet World",
-				rootName+" task run --env dev greet World",
-				"# Show what would run, with its directory and image",
-				rootName+" task run --plan greet World",
-			),
-			args:        cobra.MinimumNArgs(1),
-			passthrough: true,
-			plan:        true,
-			targets:     taskTargets,
-			flags: func(flags *pflag.FlagSet) {
-				flags.BoolVar(&yes, "yes", false, "answer yes to the confirm question of the task")
-			},
-			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
-				plan, err := app.taskFor(config, args)
-
-				if err != nil {
-					return err
-				}
-
-				plan.confirm = app.taskConfirmation(cmd, yes)
-
-				if app.plan {
-					return app.writeTaskPlan(plan)
-				}
-
-				return app.execTask(cmd.Context(), plan)
-			},
-		}),
+		run,
 	)
 }

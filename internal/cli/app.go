@@ -52,6 +52,8 @@ type App struct {
 	// the command that it stands for and that runs.
 	shortFor string
 	longForm []string
+	// taskHelp tells that a short form asks for the help of a task.
+	taskHelp bool
 
 	// targets lists completion candidates for each command that takes a
 	// configured target.

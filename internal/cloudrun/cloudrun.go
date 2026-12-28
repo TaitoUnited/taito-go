@@ -17,7 +17,7 @@ import (
 
 // Client runs Cloud Run operations with gcloud in one project and region.
 // The streams of its gcloud client connect the commands that stream, such
-// as logs and ssh; reports go to Streams.Stdout.
+// as ssh; reports go to Streams.Stdout.
 type Client struct {
 	gcloud.Client
 	Project string
@@ -38,13 +38,9 @@ func (client Client) Run(ctx context.Context, operation string, services []strin
 		return client.status(ctx, services)
 	case "restart":
 		return client.restart(ctx, services)
-	case "logs", "shell":
+	case "shell":
 		if len(services) != 1 {
-			return fmt.Errorf("select one Cloud Run service for %s", operation)
-		}
-
-		if operation == "logs" {
-			return client.logs(ctx, services[0])
+			return errors.New("select one Cloud Run service for shell")
 		}
 
 		return client.shell(ctx, services[0])
@@ -229,27 +225,4 @@ func (client Client) requireComponents(ctx context.Context, command string, name
 		strings.Join(missing, " and "),
 		strings.Join(missing, " "),
 	)
-}
-
-// logs follows the logs of service. Log tailing is a beta command of gcloud;
-// the GA "run services logs" only reads past entries.
-func (client Client) logs(ctx context.Context, service string) error {
-	if err := client.requireComponents(ctx, "logs", "beta", "log-streaming"); err != nil {
-		return err
-	}
-
-	if err := client.describe(ctx, service); err != nil {
-		return err
-	}
-
-	fmt.Fprintf(
-		client.Streams.Stdout,
-		"PROJECT: %s REGION: %s SERVICE: %s\n",
-		client.Project,
-		client.Region,
-		service,
-	)
-
-	return client.Tool().
-		RunCommand(ctx, client.command("beta", "run", "services", "logs", "tail", service))
 }

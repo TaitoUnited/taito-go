@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -31,8 +32,12 @@ type toolCheck struct {
 	// unchecked tells that the tools image could not be looked into.
 	unchecked bool
 	// Install tells how to install a tool that is missing.
-	Install  string `json:"install,omitempty"`
-	Optional bool   `json:"optional,omitempty"`
+	Install string `json:"install,omitempty"`
+	// OffPath is the directory of a tool that Homebrew has installed and
+	// PATH lacks, and AddToPath the line that adds the directory to PATH.
+	OffPath   string `json:"offPath,omitempty"`
+	AddToPath string `json:"addToPath,omitempty"`
+	Optional  bool   `json:"optional,omitempty"`
 	// Note tells what some commands lack, and does not fail the check.
 	Note string `json:"note,omitempty"`
 }
@@ -156,6 +161,69 @@ func installHint(name, platform string) string {
 	}
 
 	return hint.page
+}
+
+// kegOnly names the Homebrew formulas of installHints that Homebrew does
+// not link into its bin directory, by their tools: installed, the tools are
+// still not on PATH.
+var kegOnly = map[string]string{
+	"mysql":      "mysql-client",
+	"mysqldump":  "mysql-client",
+	"pg_dump":    "libpq",
+	"pg_restore": "libpq",
+	"psql":       "libpq",
+}
+
+// homebrewPrefixes are where Homebrew is on Apple silicon and on Intel.
+var homebrewPrefixes = []string{"/opt/homebrew", "/usr/local"}
+
+// offPath returns the directory of a tool that is not on PATH, when one of
+// the Homebrew prefixes has it in a formula of kegOnly, or "". Taito tells
+// about the directory and does not use it: PATH decides which tools run.
+func offPath(name, platform string, prefixes []string) string {
+	formula, known := kegOnly[name]
+
+	if !known || platform != "darwin" {
+		return ""
+	}
+
+	for _, prefix := range prefixes {
+		directory := filepath.Join(prefix, "opt", formula, "bin")
+
+		if _, err := exec.LookPath(filepath.Join(directory, name)); err == nil {
+			return directory
+		}
+	}
+
+	return ""
+}
+
+// addToPath returns the line of a shell that puts directory on PATH.
+func addToPath(directory string) string {
+	return `export PATH="` + directory + `:$PATH"`
+}
+
+// missingToolHint tells how to put the tool on PATH that err could not
+// start, when Homebrew has it in a directory that PATH lacks, or "".
+func missingToolHint(err error, platform string, prefixes []string) string {
+	var missing *exec.Error
+
+	if !errors.As(err, &missing) || !errors.Is(missing, exec.ErrNotFound) {
+		return ""
+	}
+
+	directory := offPath(missing.Name, platform, prefixes)
+
+	if directory == "" {
+		return ""
+	}
+
+	return fmt.Sprintf(
+		"%s is in %s, which is not on PATH. Add it, such as in ~/.zshrc:\n  %s",
+		missing.Name,
+		directory,
+		addToPath(directory),
+	)
 }
 
 func (app *App) doctor(ctx context.Context, strict bool) error {
@@ -501,7 +569,11 @@ func (app *App) checkTool(
 	}
 
 	if tool.Path == "" {
-		tool.Install = installHint(name, runtime.GOOS)
+		if tool.OffPath = offPath(name, runtime.GOOS, homebrewPrefixes); tool.OffPath != "" {
+			tool.AddToPath = addToPath(tool.OffPath)
+		} else {
+			tool.Install = installHint(name, runtime.GOOS)
+		}
 	}
 
 	if tool.Path == "" || !version || !known {
@@ -535,8 +607,8 @@ func (app *App) checkTool(
 	return tool
 }
 
-// gcloudComponentsNote names the gcloud components that cloud-run logs and
-// shell need and this computer lacks. An installation of gcloud from
+// gcloudComponentsNote names the gcloud component that cloud-run shell
+// needs when this computer lacks it. An installation of gcloud from
 // packages lists no components, and gets no note.
 func (app *App) gcloudComponentsNote(ctx context.Context) string {
 	output, err := process.Use(app.Runner).Output(ctx, process.New(
@@ -544,23 +616,11 @@ func (app *App) gcloudComponentsNote(ctx context.Context) string {
 	), nil)
 	installed := strings.Fields(string(output))
 
-	if err != nil || len(installed) == 0 {
+	if err != nil || len(installed) == 0 || slices.Contains(installed, "beta") {
 		return ""
 	}
 
-	var missing []string
-
-	for _, name := range []string{"beta", "log-streaming"} {
-		if !slices.Contains(installed, name) {
-			missing = append(missing, name)
-		}
-	}
-
-	if len(missing) == 0 {
-		return ""
-	}
-
-	return "cloud-run logs and shell need: gcloud components install " + strings.Join(missing, " ")
+	return "cloud-run shell needs: gcloud components install beta"
 }
 
 // problems counts what makes the checkout unusable: a broken configuration,
@@ -738,11 +798,35 @@ func (report doctorReport) writeText(out io.Writer) error {
 		}
 
 		blocks = append(blocks, ui.Text(""), toolsStatus(wrong))
+
+		// The line to copy is outside the table, which would wrap it.
+		if lines := report.pathLines(); len(lines) > 0 {
+			blocks = append(blocks, ui.Text(""),
+				ui.Text("Put the installed tools on PATH, such as in ~/.zshrc:"))
+
+			for _, line := range lines {
+				blocks = append(blocks, ui.Text("  "+line))
+			}
+		}
 	} else if report.extensions(extensions); !extensions.Empty() {
 		blocks = append(blocks, ui.Text(""), extensions)
 	}
 
 	return ui.Write(out, blocks...)
+}
+
+// pathLines returns the lines that put the tools that were found outside
+// PATH on it, each once.
+func (report doctorReport) pathLines() []string {
+	var lines []string
+
+	for _, tool := range report.Tools {
+		if tool.AddToPath != "" && !slices.Contains(lines, tool.AddToPath) {
+			lines = append(lines, tool.AddToPath)
+		}
+	}
+
+	return lines
 }
 
 // toolsStatus sums the tools up: wrong of them are missing or not the
@@ -877,6 +961,10 @@ func (tool toolCheck) notes() string {
 		notes = append(notes, "install: "+tool.Install)
 	}
 
+	if tool.OffPath != "" {
+		notes = append(notes, "installed in "+tool.OffPath)
+	}
+
 	if requirement := tool.requirement(); requirement != "" {
 		notes = append(notes, requirement)
 	}
@@ -902,6 +990,10 @@ func (tool toolCheck) summary() string {
 
 	if tool.Install != "" {
 		value += "; install: " + tool.Install
+	}
+
+	if tool.OffPath != "" {
+		value += "; installed in " + tool.OffPath + ", add it: " + tool.AddToPath
 	}
 
 	if tool.Version != "" {

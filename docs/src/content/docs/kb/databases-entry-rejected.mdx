@@ -1,6 +1,6 @@
 ---
 title: Fix a 'databases entry "NAME" …' error
-description: You see these errors when the password, role, proxy, TLS or maintenance database settings of a database in taito.yaml do not fit together.
+description: You see these errors when the password, role, proxy, TLS, locale or maintenance database settings of a database in taito.yaml do not fit together.
 ---
 
 Taito prints an error that starts with `databases entry "app"` when the
@@ -72,6 +72,14 @@ example `local: null`.
 - **`databases entry "app" has an invalid PostgreSQL TLS mode`**
   Use one of `disable`, `allow`, `prefer`, `require`, `verify-ca` and
   `verify-full`.
+
+## The locale
+
+- **`has an invalid locale "…"`**
+  `locale` is one name, such as `fi_FI.UTF-8`: letters, digits, `_`, `.`, `@`
+  and `-`.
+- **`can only set locale for PostgreSQL`**
+  Remove `locale` from the MySQL database.
 
 ## The maintenance database
 

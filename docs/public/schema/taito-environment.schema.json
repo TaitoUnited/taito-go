@@ -646,6 +646,18 @@
           ],
           "description": "An SQL file, relative to the project root, that `taito-go database create` and `recreate` run in the new database, such as one that creates extensions."
         },
+        "locale": {
+          "anyOf": [
+            {
+              "pattern": "(?:^[A-Za-z0-9_.@-]+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The locale of a PostgreSQL database that `taito-go database create` and `recreate` create, such as `fi_FI.UTF-8`: its collation, which sorts text, and its character classes, with the encoding UTF8. The server must have the locale: `SELECT collname FROM pg_collation` lists them. Without it the database gets the locale of the server. A database keeps the locale it was created with, so the setting changes nothing in one that exists."
+        },
         "maintenanceDatabase": {
           "anyOf": [
             {
@@ -825,7 +837,7 @@
               "type": "null"
             }
           ],
-          "description": "The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one."
+          "description": "The users of the database. `taito-go database create`, `recreate` and `users` grant the manager, the app and the viewer that name a user the privileges of their role, and skip one that is not on the server with a note. `create` and `users` also create the users that have a password setting, when the manager has one."
         },
         "user": {
           "anyOf": [
@@ -907,7 +919,7 @@
               "type": "null"
             }
           ],
-          "description": "Names the environment variable that holds the password of a user that exists already and that Taito does not create, such as a manager that an administrator created. The database commands connect as the user with it, and `taito-go database connect --user` too; `taito-go database create` leaves the user alone. It cannot be combined with `passwordEnv` or `passwordSecret`."
+          "description": "Names the environment variable that holds the password of a user that exists already and that Taito does not create, such as a manager that an administrator created. The database commands connect as the user with it, and `taito-go database connect --user` too; `taito-go database create` grants the user the privileges of its role, and leaves its password alone. It cannot be combined with `passwordEnv` or `passwordSecret`."
         },
         "connectPasswordSecret": {
           "anyOf": [
@@ -2714,7 +2726,7 @@
               "type": "null"
             }
           ],
-          "description": "What the task runs: a string, which runs in a shell with `sh -c`, or a list of an executable and its arguments, which runs without a shell. Arguments given to `taito-go task run` are appended. A task has `command` or `commands`; a task with `compose` may leave both out, to run the command of the service."
+          "description": "What the task runs: a string, which runs in a shell with `sh -c`, or a list of an executable and its arguments, which runs without a shell. Arguments given to `taito-go task run` are added to the end, unless a string says where they go, with `\"$@\"` or `$1`. A string whose end takes none, such as one of several lines, needs that to take arguments. A task has `command` or `commands`; a task with `compose` may leave both out, to run the command of the service."
         },
         "commands": {
           "anyOf": [
@@ -2744,7 +2756,7 @@
               "type": "null"
             }
           ],
-          "description": "The steps of the task, which run one after another: each is a command, as a string or a list, or a mapping with `task`, to run another task, or `parallel`, to run several at the same time. The task stops at the first step that fails. Arguments given to `taito-go task run` go to the last step."
+          "description": "The steps of the task, which run one after another: each is a command, as a string or a list, or a mapping with `task`, to run another task, or `parallel`, to run several at the same time. The task stops at the first step that fails. Arguments given to `taito-go task run` go to the steps whose string references them, with `\"$@\"` or `$1`. A task of several steps without a reference takes none."
         },
         "compose": {
           "anyOf": [

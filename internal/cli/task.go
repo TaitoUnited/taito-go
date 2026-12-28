@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -451,36 +450,25 @@ func findTask(config project.Effective, name string) (project.ResolvedTask, stri
 	return task, name, nil
 }
 
-// positional finds a reference to the arguments in a shell command, such
-// as "$@" or $1.
-var positional = regexp.MustCompile(`\$(?:[@*1-9]|\{[@*1-9][^}]*\})`)
-
 // taskCommand returns the words that run a command of task name with
 // args: a list as it is, with the arguments after it, and a string in a
-// shell, which gets the arguments as "$@" at the end of the string unless
-// the string says where they go.
+// shell; see taskShell.
 func taskCommand(
 	config project.Effective,
 	name string,
 	task project.ResolvedTask,
 	command project.Command,
-	args []string,
+	args taskArguments,
 ) ([]string, error) {
 	if command.Shell != "" {
-		script := command.Shell
-
-		if len(args) > 0 && !positional.MatchString(script) {
-			script += ` "$@"`
-		}
-
-		if len(args) == 0 {
-			return []string{"sh", "-c", script}, nil
-		}
-
-		return append([]string{"sh", "-c", script, name}, args...), nil
+		return taskShell(name, command.Shell, args)
 	}
 
-	words := append(slices.Clone(command.Args), args...)
+	words := slices.Clone(command.Args)
+
+	if !args.referenced {
+		words = append(words, args.values...)
+	}
 
 	if len(words) == 0 || task.Manifest == "" || !extension.PluginRelative(words[0]) {
 		return words, nil
@@ -521,7 +509,7 @@ func commandPlan(
 	name string,
 	task project.ResolvedTask,
 	command project.Command,
-	args []string,
+	args taskArguments,
 ) (taskPlan, error) {
 	words, err := taskCommand(config, name, task, command, args)
 
@@ -638,6 +626,13 @@ func envEntries(env map[string]string) []string {
 	return entries
 }
 
+// internalTask is the error of an internal task that is run by name.
+func internalTask(name string) error {
+	return fmt.Errorf(
+		"task %q is internal: other tasks run it, and it does not run by name", name,
+	)
+}
+
 // planTask plans the task that args names, with the arguments after its
 // name. The plan of a task with one command holds the command; that of a
 // compound task holds what its steps share, and compileTask reads them.
@@ -649,9 +644,7 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 	}
 
 	if task.Internal {
-		return taskPlan{}, fmt.Errorf(
-			"task %q is internal: other tasks run it, and it does not run by name", name,
-		)
+		return taskPlan{}, internalTask(name)
 	}
 
 	given, rest := assignments(task.Task, args[1:])
@@ -660,13 +653,19 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 		return taskPlan{}, err
 	}
 
-	command := task.Command
-
-	if task.Compound() {
-		command = project.Command{}
+	if len(rest) > 0 {
+		if _, err := argumentPlace(config, name); err != nil {
+			return taskPlan{}, err
+		}
 	}
 
-	plan, err := commandPlan(config, name, task, command, rest)
+	command, arguments := task.Command, taskArguments{values: rest}
+
+	if task.Compound() {
+		command, arguments = project.Command{}, taskArguments{}
+	}
+
+	plan, err := commandPlan(config, name, task, command, arguments)
 
 	if err != nil {
 		return taskPlan{}, err

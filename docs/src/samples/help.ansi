@@ -11,7 +11,7 @@ $ taito-go database --help
 [36m  drop[m        Drop a database
 [36m  recreate[m    Replace a database with an empty one
 [36m  kill[m        End the sessions of a database
-[36m  users[m       Create or update the users of a database
+[36m  users[m       Create or update the users of a database and their privileges
 [36m  migrate[m     Run the migrations of a configured database
 [36m  proxy[m       Make a remote database reachable on a local port
 

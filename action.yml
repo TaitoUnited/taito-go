@@ -25,10 +25,14 @@ inputs:
     description: >-
       The Taito Go release to install, such as 1.0.0-preview.9 or v1.0.0-preview.9, or latest.
       By default, the release of the tag that the action is used at
-      (uses: TaitoUnited/taito-go@v1.0.0-preview.9 installs 1.0.0-preview.9); at any other ref,
+      (uses: TaitoUnited/taito-go@v1.0.0-preview.9 installs 1.0.0-preview.9), which the
+      action reads from the path of its checkout and otherwise from
+      github.action_ref; at any other ref,
       such as a commit SHA, a branch or a major tag such as v1, the latest
       release that is not a pre-release, which at a major tag must have that
-      major version. Pre-releases are installed only when named here.
+      major version. A pre-release is installed only when it is named here or
+      by the tag. Inside a composite action, set the version here: it does
+      not depend on what the runner tells the action about its ref.
     required: false
     default: ""
   args:

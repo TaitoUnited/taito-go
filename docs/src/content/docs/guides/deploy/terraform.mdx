@@ -219,6 +219,14 @@ variable "api_token" {
   `var.taito_database_<database>_host` and its siblings. A module declares
   the ones that it reads.
 
+A `destroy` step deploys no image, so without `--image-tag` it gets the
+placeholder `none` as `TAITO_IMAGE_TAG`, in the files of `render` and as
+`var.taito_image_tag`; `--plan` prints it. A step that plans or applies a
+module whose `render` files read `TAITO_IMAGE_TAG` fails without
+`--image-tag`, so that a placeholder is never deployed. The variable of
+`imageTagVariable` never gets the placeholder: when it has no default, pass
+`--image-tag` to `environment down` and `environment destroy` too.
+
 On a name clash `variables` wins, then `secretVariables`, then
 `projectVariables`, then the values of Taito. The steps of a workflow get the
 same variables, except `output`, which only reads the state.

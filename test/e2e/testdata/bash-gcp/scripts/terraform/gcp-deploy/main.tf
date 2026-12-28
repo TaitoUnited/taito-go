@@ -100,6 +100,11 @@ resource "google_cloud_run_v2_service" "server" {
         value = var.taito_env
       }
       env {
+        # TestMigratedProject adds the setting to the migrated project.
+        name  = "RELEASE"
+        value = lookup(local.settings, "release", "")
+      }
+      env {
         name  = "GREETING"
         value = local.settings["greeting"]
       }

@@ -85,3 +85,25 @@ func TestConnectPasswordSettings(t *testing.T) {
 		t.Errorf("role: %+v %t", role, found)
 	}
 }
+
+func TestDatabaseLocale(t *testing.T) {
+	for _, test := range []struct {
+		dialect, locale, want string
+	}{
+		{"postgres", "", ""},
+		{"postgres", "fi_FI.UTF-8", ""},
+		{"postgres", "de_DE@euro", ""},
+		{"postgres", "C' TEMPLATE template1", `invalid locale "C' TEMPLATE template1"`},
+		{"postgres", "fi_FI UTF-8", "invalid locale"},
+		{"mysql", "fi_FI.UTF-8", "can only set locale for PostgreSQL"},
+	} {
+		err := Database{
+			Dialect: test.dialect, Host: "db", Name: "n", Locale: test.locale,
+		}.validate("app", nil)
+
+		if test.want == "" && err != nil ||
+			test.want != "" && (err == nil || !strings.Contains(err.Error(), test.want)) {
+			t.Errorf("%s %q: %v", test.dialect, test.locale, err)
+		}
+	}
+}

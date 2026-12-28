@@ -308,7 +308,8 @@ func (m *migrator) planDirectTasks() {
 				"command of the Bash version or scripts run in parallel, which the migration does not " +
 				"turn into the command of a task",
 			Do: "For each script, write what it runs under its task in taito.yaml, with command and " +
-				"workingDirectory, or as commands with task and parallel steps; check it with '" + cliname.Command +
+				"workingDirectory, or as commands with task and parallel steps, and \"$@\" where the arguments " +
+				"of the task belong; check it with '" + cliname.Command +
 				" NAME --plan'; then delete the script. A script that the project keeps for itself is " +
 				"renamed without the taito- prefix, and the task runs it under the new name.",
 			Guide: guideTasks,

@@ -1,0 +1,90 @@
+# The databases of TestCloudSQLDatabase, on the shared Cloud SQL instance of
+# examples/gcp-cloud-run: several targets for one database, which differ in
+# what Taito knows of its users.
+version: 1
+name: taito-e2e
+
+environments:
+  "pr-*": {}
+
+databases:
+  # Taito creates the users, and only the roles may connect.
+  managed: &managed
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5434
+    name: taito_e2e_${env.name}
+    masterUser: postgres
+    masterPasswordSecret: pg-master
+    proxy:
+      cloudSQL:
+        project: taito-teemu-sandbox
+        region: europe-north1
+        instance: taito-e2e-pg
+    roles:
+      manager:
+        user: taito_e2e_${env.name}_mgr
+        passwordSecret: db-manager-password
+      app:
+        user: taito_e2e_${env.name}_app
+        passwordSecret: db-app-password
+      viewer:
+        user: taito_e2e_${env.name}_viewer
+        passwordSecret: db-viewer-password
+
+  # The administrator password is a secret that does not exist.
+  managed-without-master:
+    <<: *managed
+    masterPasswordSecret: absent
+
+  # As config migrate writes a database: the users exist, and Taito connects
+  # as them.
+  migrated: &migrated
+    <<: *managed
+    masterUser: null
+    masterPasswordSecret: null
+    passwordSecret: db-manager-password
+    roles: &roles
+      manager:
+        user: taito_e2e_${env.name}_mgr
+      app:
+        user: taito_e2e_${env.name}_app
+        connectPasswordSecret: db-app-password
+      viewer:
+        user: taito_e2e_${env.name}_viewer
+        connectPasswordSecret: db-viewer-password
+
+  # The viewer is not on the server.
+  migrated-without-viewer:
+    <<: *migrated
+    roles:
+      <<: *roles
+      viewer:
+        user: taito_e2e_${env.name}_nobody
+
+  finnish:
+    <<: *migrated
+    locale: fi_FI.UTF-8
+
+  unknown-locale:
+    <<: *migrated
+    locale: xx_XX.UTF-8
+
+secretDefaults:
+  store: google
+  google:
+    project: taito-teemu-sandbox
+    name: taito-e2e-${env.name}-${secret.name}
+
+secrets:
+  db-manager-password:
+    generate: {type: string, length: 32}
+  db-app-password:
+    generate: {type: string, length: 32}
+  db-viewer-password:
+    generate: {type: string, length: 32}
+  # No test creates it.
+  absent: {}
+  pg-master:
+    google:
+      name: taito-e2e-pg-master

@@ -113,10 +113,23 @@ func Terraform(
 		return append(commands, command), nil
 	}
 
-	environment, err := terraformVariables(config, alias, module, imageTag)
+	// A destroy deploys no image, so what reads the tag gets a placeholder,
+	// which the plan prints. imageTagVariable gets only a tag that was given:
+	// the module may have a default that its destroy needs.
+	projectTag, placeholder := imageTag, operation == "destroy" && imageTag == ""
+
+	if placeholder {
+		projectTag = project.DestroyImageTag
+	}
+
+	environment, err := terraformVariables(config, alias, module, projectTag)
 
 	if err != nil {
 		return nil, err
+	}
+
+	if placeholder {
+		environment.show(project.TaitoImageTag)
 	}
 
 	var rendered []process.File
@@ -132,7 +145,7 @@ func Terraform(
 			options = append(options, "-var-file="+path)
 		}
 
-		file, err := renderedFile(config, imageTag, settings.Files, path, parents, render.JSON)
+		file, err := renderedFile(config, projectTag, settings.Files, path, parents, render.JSON)
 
 		if err != nil {
 			return nil, fmt.Errorf("deployments.terraform.%s.render: %w", alias, err)

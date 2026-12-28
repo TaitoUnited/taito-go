@@ -23,7 +23,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
   - `package.json:6` `"taito-host-db-deploy": if [ ${taito_env} = 'local' ]; then npm run db-deploy:local; else bash scripts/migrate-job.sh...`
   - `package.json:9` `"taito-host-pr-cleanup": taito down:pr-${PR_NUMBER} && taito db drop:pr-${PR_NUMBER}`
   - Why: their tasks still run them with npm run: each has a condition, a pipe, a setting, a command of the Bash version or scripts run in parallel, which the migration does not turn into the command of a task
-  - Do: For each script, write what it runs under its task in taito.yaml, with command and workingDirectory, or as commands with task and parallel steps; check it with 'taito-go NAME --plan'; then delete the script. A script that the project keeps for itself is renamed without the taito- prefix, and the task runs it under the new name.
+  - Do: For each script, write what it runs under its task in taito.yaml, with command and workingDirectory, or as commands with task and parallel steps, and "$@" where the arguments of the task belong; check it with 'taito-go NAME --plan'; then delete the script. A script that the project keeps for itself is renamed without the taito- prefix, and the task runs it under the new name.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#tasks-from-packagejson
 - [ ] `source-calls` Change the source files that run the taito command of the Bash version <!-- source-calls -->
   - `scripts/release.mts:4` `const usage = "Usage: release.mts VERSION, or taito release:prod";`
@@ -35,11 +35,11 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 ## Decide
 
 - [ ] `config-parts` Decide whether to keep taito.yaml as one file or split it into parts <!-- config-parts -->
-  - Why: the migration writes one taito.yaml, which has 247 lines here; a section or an environment can also be in a file of its own in .taito, such as .taito/databases.yaml, and which way reads better is up to the people of the project
+  - Why: the migration writes one taito.yaml, which has 249 lines here; a section or an environment can also be in a file of its own in .taito, such as .taito/databases.yaml, and which way reads better is up to the people of the project
   - Do: Ask the owner of the project; do not choose for them. To split, wait until 'taito-go config migrate --check' passes, move each chosen section with its key to .taito/SECTION.yaml, and run 'taito-go config validate'. Mark this as done either way.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#one-file-or-parts
 - [ ] `database-users:database` Decide who creates the users of the database database in a new environment <!-- database-users:database -->
-  - Why: the migration writes the users as users that exist, with passwordSecret of the database and connectPasswordSecret of a role, so that no command changes them. In an environment that does not exist yet, 'taito-go environment apply' then creates the database as a user that is not there, and fails; the Bash version created the users as the master user, whose password it asked for
+  - Why: the migration writes the users as users that exist, with passwordSecret of the database and connectPasswordSecret of a role. Taito grants such users their privileges on a database that it creates, and does not create them. In an environment that does not exist yet, 'taito-go environment apply' then creates the database as a user that is not there, and fails; the Bash version created the users as the master user, whose password it asked for
   - Do: To let Taito create them, as 'taito-go database users' does: give roles.manager and roles.app a passwordSecret in place of passwordSecret of the database and connectPasswordSecret, and keep the password of masterUser in a secret that masterPasswordSecret names. If something else creates the users, such as Terraform, mark this as done.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#databases
 - [ ] `remote-containers` Add the section of the platform that runs the containers of the remote environments <!-- remote-containers -->

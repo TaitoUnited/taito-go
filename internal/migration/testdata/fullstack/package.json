@@ -10,6 +10,7 @@
     "lint:server": "cd server && echo lint",
     "unit:server": "docker exec ${taito_project}-server npm run unit",
     "test:server": "taito ${taito_options} util test:server:${taito_target_env}",
+    "taito-host-release": "cd server && npm-run-all build publish",
     "taito-host-release:prod": "echo release",
     "clean:all": "taito clean && echo cleaned"
   }

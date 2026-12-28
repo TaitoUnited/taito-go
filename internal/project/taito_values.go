@@ -35,6 +35,11 @@ const (
 	taitoDatabasePrefix = "TAITO_DATABASE_"
 )
 
+// DestroyImageTag is the TAITO_IMAGE_TAG of a Terraform destroy without
+// --image-tag. A destroy deploys no image, but the files of its module may
+// read the tag. Nothing that creates or updates gets it.
+const DestroyImageTag = "none"
+
 // TaitoValues is the fixed set of values that Taito provides, in the
 // order that the documentation lists them. Everything else that a project
 // file reads is a variable of the variables section.
@@ -49,8 +54,10 @@ var TaitoValues = []TaitoValue{
 			"`local` without `--env`.",
 	},
 	{
-		TaitoImageTag, "`--image-tag`",
-		"The image tag given to `deploy` or an `environment` command. Set only with `--image-tag`.",
+		TaitoImageTag,
+		"`--image-tag`",
+		"The image tag given to `deploy` or an `environment` command. Set only with `--image-tag`; " +
+			"without it, a Terraform destroy gets `" + DestroyImageTag + "`.",
 	},
 	{
 		TaitoComposeProject,

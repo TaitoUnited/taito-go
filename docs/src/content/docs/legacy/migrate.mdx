@@ -430,7 +430,7 @@ names that the project sets or that Taito provides, and `$$` as `$`.
   | `taito_host_user_uid`, `taito_host_user_gid`               | A variable of your own with a default, such as `${HOST_UID:-1000}`. Export `HOST_UID=$(id -u)` in your shell profile where the id matters, which is on Linux. |
   | `taito_options`                                            | Nothing. Remove it: a command that a task runs does not repeat the options of its caller.                                                                     |
   | `taito_mode`                                               | `CI`, which CI services set to `true`: `[ "${CI:-}" = true ]`.                                                                                                |
-  | `taito_command`, `taito_target`                            | Nothing. A task knows its name and gets its target as its first argument.                                                                                     |
+  | `taito_command`, `taito_target`                            | Nothing. A task knows its name and gets its target as its first argument, `$1`.                                                                               |
   | `taito_verbose`, `taito_debug`, `taito_vout`, `taito_dout` | A variable of your own; print to stderr.                                                                                                                      |
   | `taito_host_os`, `taito_host_uname`                        | `uname` in the script.                                                                                                                                        |
 
@@ -662,6 +662,17 @@ A script of your own, such as `lint`, stays in `package.json`, and its task
 runs it: `command: npm run lint --`. The `--` at the end passes the arguments
 of the task on to the script.
 
+A task gets the arguments of `taito-go NAME ARG …` at the end of its command, as
+the script did. Three kinds of tasks differ:
+
+- **A `parallel` step** passes no arguments on, so such a task refuses them.
+- **`install` with a script `install-ci`** ends in a condition and refuses
+  arguments. The options `--clean`, `--lock` and `--all` of `taito install`
+  have no counterpart: run `npm ci` or remove `node_modules` yourself.
+- **A script that you move into a task by hand** needs `"$@"` where the
+  arguments belong, when it ends in a condition or has several steps. See
+  [Pass arguments to a task](/extend/tasks/#pass-arguments-to-a-task).
+
 Which script becomes which task:
 
 | Script in `package.json`                                       | Task                                                           |
@@ -677,7 +688,8 @@ Run a task as `taito-go NAME`, `taito-go NAME:TARGET:ENV` or
 A script whose name ends in the name of an environment, such as
 `release:prod`, is the task `release-prod`: run it as `taito-go release-prod`.
 `taito-go release:prod` reads `prod` as the environment, and names both
-readings when the project also has a task `release`.
+readings when the project also has a task `release`. The review notes of the
+migration name such pairs.
 
 - **"Delete the package.json scripts that tasks replaced"**: the tasks no
   longer need these scripts, and the migration does not delete lines of
@@ -694,14 +706,16 @@ readings when the project also has a task `release`.
   tasks:
     db-deploy:
       commands:
-        - command: npm run db-deploy:local
+        - command: npm run db-deploy:local -- "$@"
           if: test "$TAITO_ENV" = local
-        - command: npm run db-deploy:job
+        - command: npm run db-deploy:job -- "$@"
           if: test "$TAITO_ENV" != local
       description: Migrates the database
   ```
 
-  `TAITO_ENV` is the name of the environment, such as `pr-123`. In the Bash
+  `"$@"` gives the step the arguments of the task; without it a task of
+  several steps refuses arguments. `TAITO_ENV` is the name of the environment,
+  such as `pr-123`. In the Bash
   version `taito_env` was the environment whose settings a pull request
   environment used, such as `dev`, and `taito_target_env` was `pr-123`. A
   condition of a script that tested `taito_env` for `dev` tests the variable
@@ -733,7 +747,7 @@ same, so `taito-go test:server:dev` keeps working:
 ```yaml title="taito.yaml"
 tasks:
   test-server:
-    command: [sh, -c, '…runs each suite of server/test-suites…', test]
+    command: '…runs each suite of server/test-suites…'
     compose:
       files: [docker-compose-cicd.yaml]
       service: orders-server-cicd
@@ -779,6 +793,21 @@ password secrets, the Cloud SQL or Kubernetes proxy and the TLS settings.
 - **Creation.** `create: true` and `initFile` (`database/db.sql`) are written
   when the project had them, so `taito-go env apply:dev` creates the database
   as the Bash version did.
+- **Privileges.** Like the Bash version, `taito-go db create:dev` and
+  `db recreate:dev` grant the users of `roles` their privileges, with what the
+  migration writes: the application may read and write what the manager
+  creates later, and the viewer read it. A user that is not on the server is
+  skipped with a note. If an earlier preview recreated a database without the
+  grants, run `taito-go db users:dev`. See
+  [The privileges that `create` grants](/guides/databases/create-drop-recreate/#the-privileges-that-create-grants).
+- **Locale.** The Bash version created a PostgreSQL database with the locale
+  `db_NAME_collate`, or `fi_FI.UTF-8` without the setting. The migration
+  writes it as `locale` for the remote environments. Cloud SQL for PostgreSQL
+  has `fi_FI.UTF-8`. On a server without the locale, `create` and `recreate`
+  fail before they change anything. A database that exists keeps its own. `local` gets no `locale`, because the `postgres` image does
+  not have `fi_FI.UTF-8`, so a local database may sort text in another order.
+  To get the same order there, see
+  [Set the locale of a new database](/guides/databases/create-drop-recreate/#set-the-locale-of-a-new-database).
 - **Addresses.** `TAITO_DATABASE_<NAME>_HOST` and `_PORT` are the host and
   port that a container of the environment connects to. The check compares
   them with `db_NAME_host` and `db_NAME_port` of the Bash version.
@@ -820,10 +849,11 @@ and name it in `passwordSecret` of the database, or in
 commands and the check fail on the missing password.
 
 **"Decide who creates the users of the database NAME in a new environment"**:
-the migration writes the users as users that exist, so that no command
-changes them: `passwordSecret` of the database and `connectPasswordSecret` of
-a role. A new environment, such as the next pull request environment, has no
-users yet, and the Bash version created them as the master user. To let
+the migration writes the users as users that exist: `passwordSecret` of the
+database and `connectPasswordSecret` of a role. Taito grants them their
+privileges, but does not create them. A new environment, such as the next
+pull request environment, has no users yet, and the Bash version created them
+as the master user. To let
 `taito-go env apply` do the same, make the users managed and name the secret
 of the master password:
 

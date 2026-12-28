@@ -50,6 +50,11 @@ tasks:
     image: busybox:1.37
     workingDirectory: data
     command: [sh, -c, 'echo "in $(pwd) as $(id -u)"; cat note.txt']
+  boxed-words:
+    image: busybox:1.37
+    command: true && printf '<%s>'
+  steps:
+    commands: [echo one, 'printf "<%s>" "$@"', echo]
   show-key:
     command: [printenv, LOCAL_KEY]
     secretRefs: {LOCAL_KEY: local-key}
@@ -285,6 +290,25 @@ secrets:
 
 		if got := p.ok("", "task", "run", "boxed"); got != want {
 			t.Fatalf("container task: %q, want %q", got, want)
+		}
+
+		if got := p.ok("", "task", "run", "boxed-words", "a;id", "$(id)"); got != "<a;id><$(id)>" {
+			t.Fatalf("arguments of a container task: %q", got)
+		}
+
+		if got := p.ok("", "task", "run", "steps", "a b", "c"); got != "one\n<a b><c>\n" {
+			t.Fatalf("arguments of steps: %q", got)
+		}
+
+		if got := p.ok(
+			"",
+			"boxed-words",
+			"-h",
+		); !strings.Contains(
+			got,
+			"Usage: taito-go boxed-words",
+		) {
+			t.Fatalf("help of a task: %q", got)
 		}
 
 		if out := p.taito("", "task", "run", "greet", "--", "x"); out.code != 0 {

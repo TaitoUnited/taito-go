@@ -21,8 +21,8 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `description` | string | - | - | Shown by `taito-go task list`. |
 | `workingDirectory` | string | - | the project root | Where the task runs, relative to the project root. |
 | `compose` | object | - | - | Runs the task in a service of a Compose file, with `docker compose run` or exec on the Docker engine of this computer, instead of on the host. It cannot be combined with `image`. |
-| `command` | string or list of strings | - | - | What the task runs: a string, which runs in a shell with `sh -c`, or a list of an executable and its arguments, which runs without a shell. Arguments given to `taito-go task run` are appended. A task has `command` or `commands`; a task with `compose` may leave both out, to run the command of the service. |
-| `commands` | list of string, lists of strings or object | - | - | The steps of the task, which run one after another: each is a command, as a string or a list, or a mapping with `task`, to run another task, or `parallel`, to run several at the same time. The task stops at the first step that fails. Arguments given to `taito-go task run` go to the last step. At least 1 item. |
+| `command` | string or list of strings | - | - | What the task runs: a string, which runs in a shell with `sh -c`, or a list of an executable and its arguments, which runs without a shell. Arguments given to `taito-go task run` are added to the end, unless a string says where they go, with `"$@"` or `$1`. A string whose end takes none, such as one of several lines, needs that to take arguments. A task has `command` or `commands`; a task with `compose` may leave both out, to run the command of the service. |
+| `commands` | list of string, lists of strings or object | - | - | The steps of the task, which run one after another: each is a command, as a string or a list, or a mapping with `task`, to run another task, or `parallel`, to run several at the same time. The task stops at the first step that fails. Arguments given to `taito-go task run` go to the steps whose string references them, with `"$@"` or `$1`. A task of several steps without a reference takes none. At least 1 item. |
 | `deps` | list of strings | - | - | Tasks that run before this one, in the order written. A task runs once as a dependency, however many tasks of the run name it. Items: the name of a task, which may hold `${ITEM}` in a step with `for`. No duplicates. |
 | `env` | map of strings | - | - | Sets environment variables for the steps of the task, over the variables of the project. Keep secrets in `secretRefs`. Names: an environment variable name: letters, digits and `_`, not starting with a digit. |
 | `requires` | list of strings or objects | - | - | Lists environment variables that must be set when the task runs, each as a name or as a mapping with the values that it may have. A value is given as `NAME=value` before the other arguments of `taito-go task run`, or in the environment. |
@@ -53,7 +53,7 @@ Runs the task in a service of a Compose file, with `docker compose run` or exec 
 
 ## tasks.NAME.commands[]
 
-The steps of the task, which run one after another: each is a command, as a string or a list, or a mapping with `task`, to run another task, or `parallel`, to run several at the same time. The task stops at the first step that fails. Arguments given to `taito-go task run` go to the last step.
+The steps of the task, which run one after another: each is a command, as a string or a list, or a mapping with `task`, to run another task, or `parallel`, to run several at the same time. The task stops at the first step that fails. Arguments given to `taito-go task run` go to the steps whose string references them, with `"$@"` or `$1`. A task of several steps without a reference takes none.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |

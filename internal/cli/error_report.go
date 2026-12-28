@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"strings"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
@@ -112,6 +113,11 @@ func reportError(err error) errorReport {
 		details.Kind = errorTool
 	case errors.As(err, &config):
 		details.Kind = errorConfiguration
+	}
+
+	if hint := toolHint(err); hint != "" && details.Hint == "" {
+		details.Message = strings.TrimSuffix(details.Message, "\n"+hint)
+		details.Hint = hint
 	}
 
 	if details.Kind == errorConfiguration {

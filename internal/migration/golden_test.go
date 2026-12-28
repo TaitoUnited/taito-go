@@ -14,6 +14,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/shellargs"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files of the migrations")
@@ -255,6 +256,63 @@ func TestGoldenMigrations(t *testing.T) {
 				t.Errorf("the second migration writes another taito.yaml:\n%s", again.YAML)
 			}
 		})
+	}
+}
+
+// Every task that the migration writes has a place for the arguments that
+// the Bash version passed to its script, and install, which took none,
+// refuses them.
+func TestMigratedTasksTakeArguments(t *testing.T) {
+	refused := map[string]string{"install": "ends in 'fi'"}
+
+	for _, name := range []string{"fullstack", "pr-environments"} {
+		root := fixture(t, name)
+		migrated := migrate(t, root)
+
+		if err := os.WriteFile(
+			filepath.Join(root, project.ConfigName), migrated.YAML, 0o600,
+		); err != nil {
+			t.Fatal(err)
+		}
+
+		file, err := project.LoadFile(filepath.Join(root, project.ConfigName))
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for _, sample := range file.Samples("") {
+			config, err := file.Resolve(sample.Name)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			for task, settings := range config.Tasks {
+				place := shellargs.Read(settings.Command.Shell)
+				takes := place.References || place.Appended != ""
+
+				if takes != (refused[task] == "") || place.Reason != refused[task] {
+					t.Errorf("%s, %s, task %s: %+v", name, sample.Name, task, place)
+				}
+			}
+		}
+	}
+}
+
+// A task and the task of its environment share an address, which the
+// migration tells.
+func TestMigrationNotesAmbiguousTasks(t *testing.T) {
+	var notes []string
+
+	for _, note := range migrate(t, fixture(t, "fullstack")).Notes {
+		if note.Kind == project.NoteReview && note.Subject == "tasks" {
+			notes = append(notes, note.Message)
+		}
+	}
+
+	if len(notes) != 1 || !strings.Contains(notes[0], "'taito-go release:prod' is refused") {
+		t.Errorf("notes: %q", notes)
 	}
 }
 

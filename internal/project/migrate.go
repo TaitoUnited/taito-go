@@ -1345,6 +1345,7 @@ func (m *migrator) databases(
 
 		m.kubernetesProxy(environment, alias, &database, settings, plugins)
 		m.databaseTLS(environment, alias, &database, settings, secrets)
+		m.databaseLocale(environment, alias, &database, settings)
 
 		// The sqitch-db plugin ran Sqitch in the directory named like the
 		// database, when it had a sqitch.conf.

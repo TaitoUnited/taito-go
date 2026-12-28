@@ -103,7 +103,7 @@ func TestDatabaseUsersCreatesTheUsersAndGrants(t *testing.T) {
 	if out := invoke(t, usersConfig, "database", "users", "--yes", "plain"); out.err == nil ||
 		!strings.Contains(
 			out.err.Error(),
-			`database target "plain" has no users for Taito to create`,
+			`database target "plain" has no users to create or to grant privileges to`,
 		) {
 		t.Errorf("unmanaged: %v", out.err)
 	}

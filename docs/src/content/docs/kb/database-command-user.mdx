@@ -33,9 +33,9 @@ A manager with `passwordEnv` or `passwordSecret` is managed: Taito creates
 it; see
 [Create the users with the database](/guides/databases/users-and-roles/#create-the-users-with-the-database).
 With a managed manager, `taito-go database drop`, `recreate` and `kill` connect
-as the manager for PostgreSQL, and `recreate` grants the privileges again. For
-MySQL they connect as `masterUser`, and the privileges of the users stay when
-the database is dropped.
+as the manager for PostgreSQL, and as `masterUser` for MySQL. They read only
+the password of that user, so whoever runs them needs no access to the
+passwords of the other users. `recreate` grants the privileges again.
 
 On PostgreSQL, an unmanaged manager, one with `roles.manager.user` but neither
 `passwordEnv` nor `passwordSecret`, still runs `taito-go database create`, `drop`,

@@ -75,15 +75,27 @@ The `plugins` entry of the plugin limits it to some environments. Run the
 task with `--env` set to an environment of the plugin entry. See
 [Limit a plugin to some environments](/extend/plugin-settings/#limit-a-plugin-to-some-environments).
 
-## The arguments would go to a step with `parallel`
+## The task cannot take arguments
 
 ```text
-the arguments would go to a step with parallel, which takes none
+task "NAME" cannot take arguments: its command has several lines
+task "NAME" cannot take arguments: its command ends in 'fi'
+task "NAME" cannot take arguments: it has several steps, and none of them says where the arguments go
 ```
 
-Arguments go to the last step of a task, and the last step of this task is
-`parallel`. Run the task without arguments, or give it a last step that takes
-them.
+Taito adds the arguments of a task to the end of its command. The end of this
+command takes none: what follows it would be lost, or would run as a command.
+Write `"$@"` in the command where the arguments belong, also in each step that
+gets them, or run the task without arguments:
+
+```yaml title="taito.yaml" {3}
+tasks:
+  check:
+    command: if [ -d client ]; then npm run lint -- "$@"; fi
+```
+
+See [Pass arguments to a task](/extend/tasks/#pass-arguments-to-a-task) for
+the commands that take arguments at their end.
 
 ## A workflow step runs a task with steps
 

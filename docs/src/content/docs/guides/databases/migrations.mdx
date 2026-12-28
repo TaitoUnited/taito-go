@@ -240,8 +240,14 @@ export default defineConfig({
   proxy.
 - **The proxy** of a remote database runs for the time the task runs, as it
   does for Sqitch.
-- **Arguments** after the target are appended to the command of the task,
-  and the exit status is that of the task.
+- **Arguments** after the target go to the task: to the end of its command,
+  or where the command says, with `"$@"` or `$1`. A task that has no place for
+  them fails before anything runs; see
+  [Pass arguments to a task](/extend/tasks/#pass-arguments-to-a-task).
+- **The exit status** is that of the task.
+- **A lone `-h` or `--help`** after the target shows the help of the command
+  and runs nothing. To give it to the task, put `--` before the target:
+  `taito-go database migrate deploy -- app --help`.
 - **`add`** connects to no database, so its task gets no connection.
 
 When a task of `migrate` runs `revert` or `rebase`, Taito asks before it runs

@@ -503,6 +503,19 @@ tasks:
   in-app:
     compose: {service: app, exec: true}
     command: [sh, -c, 'echo "exec in $(hostname) for $TAITO_ENV"']
+  words-in-app:
+    compose: {service: app, exec: true}
+    command: printf '<%s>'
+  words-in-new-app:
+    compose: {service: app}
+    command: for word in "$@"; do printf '<%s>' "$word"; done
+  block-in-app:
+    compose: {service: app, exec: true}
+    command: |
+      echo one
+      echo two
+  service-command:
+    compose: {service: app}
 environments:
   dev: {}
 `)
@@ -568,6 +581,35 @@ environments:
 			"exec in app-container for local",
 		) {
 			t.Fatalf("exec: %q", out)
+		}
+	})
+
+	// The shell in the container gets each argument as it was typed, and
+	// a command without a place for them refuses them.
+	t.Run("arguments", func(t *testing.T) {
+		const hostile = "a b;hostname $(hostname) 'q' \"d\" |"
+
+		for _, task := range []string{"words-in-app", "words-in-new-app"} {
+			got := p.ok("", "task", "run", task, hostile, "", "date")
+
+			if want := "<" + hostile + "><><date>"; got != want {
+				t.Errorf("%s: %q, want %q", task, got, want)
+			}
+		}
+
+		// A task without a command gives the service the arguments in place
+		// of its command, without a shell.
+		if got := p.ok("", "task", "run", "service-command", "echo", hostile); got != hostile+"\n" {
+			t.Errorf("service-command: %q", got)
+		}
+
+		if out := p.taito("", "task", "run", "block-in-app", "hostname"); out.code != 1 ||
+			out.stdout != "" || !strings.Contains(out.stderr, "cannot take arguments") {
+			t.Errorf("block-in-app: %d %q\n%s", out.code, out.stdout, out.stderr)
+		}
+
+		if got := p.ok("", "task", "run", "block-in-app"); got != "one\ntwo\n" {
+			t.Errorf("block-in-app: %q", got)
 		}
 	})
 }

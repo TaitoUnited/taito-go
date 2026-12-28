@@ -130,6 +130,33 @@ grep -Fxq "version=${version}" "${fixture}/prefixed/output"
 install ref TAITO_ACTION_REF="v${version}" INPUT_RELEASE_URL="file://${archives}"
 grep -Fxq "version=${version}" "${fixture}/ref/output"
 
+# The path of the action's own checkout has the tag, inside a composite
+# action too, where github.action_ref is empty or the ref of that action.
+actions="/home/runner/work/_actions"
+install path GITHUB_ACTION_PATH="${actions}/TaitoUnited/taito-go/v${version}" TAITO_ACTION_REF="" \
+  INPUT_RELEASE_URL="file://${archives}"
+grep -Fxq "version=${version}" "${fixture}/path/output"
+install path-first GITHUB_ACTION_PATH="${actions}/fork/renamed/v${version}/" TAITO_ACTION_REF=v9.9.9 \
+  INPUT_RELEASE_URL="file://${archives}"
+grep -Fxq "version=${version}" "${fixture}/path-first/output"
+install input-first GITHUB_ACTION_PATH="${actions}/TaitoUnited/taito-go/v9.9.9" TAITO_ACTION_REF=v9.9.9 \
+  INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}"
+grep -Fxq "version=${version}" "${fixture}/input-first/output"
+# A path that is no checkout of the runner, as of uses: ./, tells nothing.
+install local-path GITHUB_ACTION_PATH="/home/runner/work/v9.9.9/v9.9.9" TAITO_ACTION_REF="v${version}" \
+  INPUT_RELEASE_URL="file://${archives}"
+grep -Fxq "version=${version}" "${fixture}/local-path/output"
+# A branch or a commit names no version, and neither does the ref of the
+# outer action then. Without a latest release the action stops at the error.
+number=0
+for ref in main "v${version}/fix" "release/v${version}" 0123456789abcdef0123456789abcdef01234567; do
+  number=$((number + 1))
+  install "path-ref-${number}" GITHUB_ACTION_PATH="${actions}/TaitoUnited/taito-go/${ref}" \
+    TAITO_ACTION_REF="v${version}" INPUT_RELEASE_URL="file://${archives}" && exit 1
+  refused "path-ref-${number}" "set the version input: a file:// release-url has no latest release"
+  [[ $(grep -c '^::error' "${fixture}/path-ref-${number}/log") == 1 ]] || failed "${LINENO}"
+done
+
 # A taito_mode of the job stays.
 install mode taito_mode=normal INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}"
 grep -Fq taito_mode "${fixture}/mode/env" && exit 1
@@ -178,6 +205,8 @@ install image-on-host INPUT_TOOLS_IMAGE=example/tools INPUT_VERSION="${version}"
 refused image-on-host "tools-image needs tools: container"
 install file-latest INPUT_RELEASE_URL="file://${archives}" && exit 1
 refused file-latest "a file:// release-url has no latest release"
+# The first error is the last: nothing goes on with an empty version.
+[[ $(wc -l < "${fixture}/file-latest/log") -eq 1 ]] || failed "${LINENO}"
 
 # With a token, the release comes from GitHub through gh, as a private
 # repository needs. The fake gh serves the archives when it gets the token,
@@ -273,9 +302,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/releases/latest":
             self.send_response(302)
-            self.send_header("Location", "/releases/tag/" + tag)
+            # GitHub redirects to the list when there is no such release.
+            self.send_header("Location", "/releases/tag/" + tag if tag else "/releases")
             self.end_headers()
-        elif self.path == "/releases/tag/" + tag:
+        elif self.path in ("/releases/tag/" + tag, "/releases"):
             self.send_response(200)
             self.end_headers()
         else:
@@ -340,6 +370,10 @@ install major TAITO_ACTION_REF="v${major}" INPUT_RELEASE_URL="${url}"
 grep -Fxq "version=${version}" "${fixture}/major/output"
 install other-major TAITO_ACTION_REF="v$((major + 1))" INPUT_RELEASE_URL="${url}" && exit 1
 refused other-major "the latest release ${version} is not a v$((major + 1)) release"
+# The major tag comes from the path too.
+install path-major GITHUB_ACTION_PATH="${actions}/TaitoUnited/taito-go/v$((major + 1))" \
+  INPUT_RELEASE_URL="${url}" && exit 1
+refused path-major "the latest release ${version} is not a v$((major + 1)) release"
 
 # A latest tag that is not a version never reaches a URL or an output.
 kill "${server}"
@@ -347,4 +381,13 @@ wait "${server}" 2> /dev/null || :
 serve "v${version};id"
 install bad-tag INPUT_VERSION=latest INPUT_RELEASE_URL="${url}" && exit 1
 refused bad-tag "which is not a version"
+
+# Without a release that is not a pre-release the action stops and names the
+# input, instead of going on with an empty version.
+kill "${server}"
+wait "${server}" 2> /dev/null || :
+serve ""
+install no-latest INPUT_RELEASE_URL="${url}" && exit 1
+refused no-latest "set the version input, such as version: "
+[[ $(wc -l < "${fixture}/no-latest/log") -eq 1 ]] || failed "${LINENO}"
 echo "GitHub Action installation tests passed."

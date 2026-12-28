@@ -1045,10 +1045,10 @@ databases:
 	// The manager drops the database and creates it with its privileges.
 	out = invoke(t, config, "database", "recreate", "--yes", "app")
 
-	if out.err != nil || len(out.runner.Calls) != 2 ||
+	if out.err != nil || len(out.runner.Calls) != 1 ||
 		!strings.Contains(out.runner.Lines()[0], "-U demo ") ||
 		!strings.Contains(out.runner.Lines()[0], "DROP DATABASE") ||
-		!strings.Contains(out.runner.Lines()[1], "CREATE DATABASE") {
+		!strings.Contains(out.runner.Lines()[0], "CREATE DATABASE") {
 		t.Fatalf("recreate: %v: %v", out.err, out.runner.Lines())
 	}
 }
@@ -1674,10 +1674,9 @@ func TestDoctorNamesMissingGcloudComponents(t *testing.T) {
 	config := fixtureConfig + "cloudRun:\n  project: p\n  region: r\n  targets: {web: web}\n"
 
 	for installed, want := range map[string]string{
-		"core\nbeta\n":                "gcloud components install log-streaming",
-		"core\n":                      "gcloud components install beta log-streaming",
-		"core\nbeta\nlog-streaming\n": "",
-		"":                            "",
+		"core\n":       "gcloud components install beta",
+		"core\nbeta\n": "",
+		"":             "",
 	} {
 		directory := t.TempDir()
 

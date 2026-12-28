@@ -99,7 +99,8 @@ func TestTaskCommandForms(t *testing.T) {
     commands:
       - echo one
       - [echo, two]
-      - command: echo three
+      - command: echo three "$@"
+      - echo four
 `
 
 	for _, test := range []struct {
@@ -112,8 +113,9 @@ func TestTaskCommandForms(t *testing.T) {
 		{[]string{"task", "run", "list", "c"}, "a && b c\n"},
 		// A string that says where they go gets them there only.
 		{[]string{"task", "run", "first", "x"}, "first=x\nrest\n"},
-		// They go to the last step.
-		{[]string{"task", "run", "steps", "more"}, "one\ntwo\nthree more\n"},
+		// They go to the steps that say so only.
+		{[]string{"task", "run", "steps", "more"}, "one\ntwo\nthree more\nfour\n"},
+		{[]string{"task", "run", "steps"}, "one\ntwo\nthree\nfour\n"},
 	} {
 		if out := runTasks(t, tasks, test.args...); out.err != nil || out.stdout != test.want {
 			t.Errorf(
@@ -231,7 +233,7 @@ func TestTaskParallelPrefixesOutputAndRunsAll(t *testing.T) {
 	}
 
 	if out := runTasks(t, tasks, "task", "run", "fast", "more"); out.err == nil ||
-		!strings.Contains(out.err.Error(), "a step with parallel, which takes none") {
+		!strings.Contains(out.err.Error(), "it has several steps, and none of them says where") {
 		t.Errorf("arguments: error %v", out.err)
 	}
 }
@@ -361,7 +363,7 @@ func TestCompoundTaskPlan(t *testing.T) {
           - for: [client, server]
             command: npm run lint
             workingDirectory: ${ITEM}
-      - command: echo done
+      - command: echo done "$@"
         if: test -f report
         timeout: 10s
     finally:

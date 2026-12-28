@@ -170,7 +170,10 @@ def answer(command, directory, env, answers):
             output += data
         elif process.poll() is not None:
             break
-        if output.count(b"[y/N]") > asked and answers:
+        elif output.count(b"[y/N]") > asked and answers:
+            # The question is complete once the command is quiet: the terminal
+            # echoes the answer at once, also into the middle of a line that
+            # is still being written.
             asked += 1
             os.write(master, (answers.pop(0) + "\n").encode())
     process.wait()

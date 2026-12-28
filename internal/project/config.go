@@ -125,15 +125,20 @@ type Task struct {
 	Compose *TaskCompose `yaml:"compose,omitempty"`
 	// Command is what the task runs: a string, which runs in a shell with
 	// `sh -c`, or a list of an executable and its arguments, which runs
-	// without a shell. Arguments given to `taito-go task run` are
-	// appended. A task has `command` or `commands`; a task with `compose`
-	// may leave both out, to run the command of the service.
+	// without a shell. Arguments given to `taito-go task run` are added to
+	// the end, unless a string says where they go, with `"$@"` or `$1`. A
+	// string whose end takes none, such as one of several lines, needs
+	// that to take arguments. A task has `command` or `commands`; a task
+	// with `compose` may leave both out, to run the command of the
+	// service.
 	Command Command `yaml:"command,omitempty"`
 	// Commands are the steps of the task, which run one after another:
 	// each is a command, as a string or a list, or a mapping with `task`,
 	// to run another task, or `parallel`, to run several at the same time.
 	// The task stops at the first step that fails. Arguments given to
-	// `taito-go task run` go to the last step.
+	// `taito-go task run` go to the steps whose string references them,
+	// with `"$@"` or `$1`. A task of several steps without a reference
+	// takes none.
 	Commands []Step `yaml:"commands,omitempty" schema:"minItems=1"`
 	// Deps are tasks that run before this one, in the order written. A
 	// task runs once as a dependency, however many tasks of the run name

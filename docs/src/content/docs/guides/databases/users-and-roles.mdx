@@ -8,7 +8,7 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 Every `taito-go database` command connects as one user of the database target.
 Use this page to set that user and its password, to connect as another user,
 and to let `taito-go database create` and `taito-go database users` create the
-users of the `roles` settings.
+users of the `roles` settings and grant their privileges.
 
 ## Before you start
 
@@ -165,10 +165,11 @@ taito-go database migrate deploy app-admin
 
 ## Create the users with the database
 
-`taito-go database create` can create the users of a database and grant them
-their privileges, and `taito-go database users` does the same for a database
-that exists. Give the manager `passwordEnv` or `passwordSecret` to turn this
-on:
+`taito-go database create` can create the users of a database, and
+`taito-go database users` does the same for a database that exists. Give the
+manager `passwordEnv` or `passwordSecret` to turn this on. Users that exist
+already need neither: both commands
+[grant them their privileges](#grant-privileges-to-users-that-exist) too.
 
 ```yaml title="taito.yaml" {8-19}
 databases:
@@ -225,10 +226,11 @@ the way.
 
 ### Create or update the users of an existing database
 
-`taito-go database users` creates the users of the roles and grants their
-privileges on the database, and on the tables, sequences and functions that
-it holds already. It leaves the data alone. Run it after you add a role, or
-after you rotate a password, to set the new password on the server:
+`taito-go database users` creates the users of the roles that have a password
+setting, and grants the users of all roles their privileges on the database,
+and on the tables, sequences and functions that it holds already. It leaves
+the data alone. Run it after you add a role, or after you rotate a password,
+to set the new password on the server:
 
 <Steps>
 
@@ -282,8 +284,9 @@ databases of an environment and then their users.
 | `viewer`  | Read-only access                                | Reads tables                                               | Reads tables        |
 | `default` | The user of connections that name no other user | None; Taito does not create it                             | None                |
 
-Only the `manager` is required. Leave out `app` or `viewer`, or their password
-settings, to manage them yourself. Each role needs a user of its own.
+Only the `manager` is required. Leave out the password settings of `app` or
+`viewer` to create the user yourself: it gets the privileges of its role
+either way. Each role needs a user of its own.
 
 ### What the command does
 
@@ -291,7 +294,7 @@ settings, to manage them yourself. Each role needs a user of its own.
    have a password setting. A user that exists already gets the password of
    its setting.
 2. For PostgreSQL, the manager creates the database. Only the users of the
-   roles and `masterUser` may connect to it. The `app` and the `viewer` get
+   roles, `user` and `masterUser` may connect to it. The `app` and the `viewer` get
    their privileges on the tables, sequences and functions that the manager
    creates later in the `public` schema, such as in migrations. They cannot
    create tables themselves.
@@ -317,13 +320,43 @@ The command also tries to grant `pg_signal_backend` to the manager, which
 the other users. A server that does not let `masterUser` grant it prints an
 error, and the command goes on.
 
-The command does not set the collation of the
-database. It runs the SQL file that `initFile` names; see
+For the SQL, see
+[The privileges that `create` grants](/guides/databases/create-drop-recreate/#the-privileges-that-create-grants).
+The command also runs the SQL file that `initFile` names; see
 [Start a new database from an SQL file](/guides/databases/create-drop-recreate/#start-a-new-database-from-an-sql-file).
 
 With managed users, `drop`, `recreate` and `kill` connect as the manager or
 `masterUser`; see
 [Find out which user a database command connects as](/kb/database-command-user/#with-managed-users).
+
+### Grant privileges to users that exist
+
+When something else creates the users, such as Terraform, name them in
+`roles` without `passwordEnv` and `passwordSecret`. `taito-go database
+create`, `recreate` and `users` then grant each user the privileges of its
+role, and change neither the user nor its password:
+
+```yaml title="taito.yaml" {8-14}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    passwordSecret: manager-db-password
+    roles:
+      manager:
+        user: example
+      app:
+        user: example_app
+        connectPasswordSecret: app-db-password
+      viewer:
+        user: example_viewer
+```
+
+A connect password is only for connecting, and the grants do not need it. A
+user that is not on the server is skipped with a note. In PostgreSQL, other
+users of the server keep their right to connect to the database: Taito takes
+it away only when it manages the manager.
 
 ### Connect as a manager that exists
 
@@ -360,9 +393,9 @@ with `user` and the `passwordEnv` or `passwordSecret` of the manager.
 The users of a project of the Bash version exist already, so
 `taito-go config migrate` writes them as users that Taito does not create:
 `passwordSecret` of the database for the user that the commands connect as,
-and `connectPasswordSecret` for another role with a user.
-`taito-go database users` has nothing to create until you give
-`roles.manager` a `passwordSecret`. A new environment needs that; see
+and `connectPasswordSecret` for another role with a user. `database create`,
+`recreate` and `users` grant them their privileges, and create no users until
+you give `roles.manager` a `passwordSecret`. A new environment needs that; see
 [Databases](/legacy/migrate/#databases) in the migration guide.
 
 The migration leaves out the settings that only the database plugins of the

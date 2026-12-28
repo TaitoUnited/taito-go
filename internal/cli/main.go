@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -177,7 +178,16 @@ func exitStatus(err error) (int, string) {
 		return status.ExitCode(), message
 	}
 
+	if hint := toolHint(err); hint != "" {
+		message += "\n" + hint
+	}
+
 	return 1, message
+}
+
+// toolHint is missingToolHint for this computer.
+func toolHint(err error) string {
+	return missingToolHint(err, runtime.GOOS, homebrewPrefixes)
 }
 
 func run(ctx context.Context, app *App, args []string) error {

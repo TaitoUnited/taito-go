@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/TaitoUnited/taito-go/internal/database"
 	"github.com/TaitoUnited/taito-go/internal/workload"
 )
 
@@ -71,6 +72,14 @@ type Database struct {
 	// create`, `drop`, `recreate` and `kill` connect to, because a database
 	// cannot be created or dropped while connected to it.
 	MaintenanceDatabase string `yaml:"maintenanceDatabase,omitempty" default:"postgres"`
+	// Locale is the locale of a PostgreSQL database that `taito-go database
+	// create` and `recreate` create, such as `fi_FI.UTF-8`: its collation,
+	// which sorts text, and its character classes, with the encoding UTF8.
+	// The server must have the locale: `SELECT collname FROM pg_collation`
+	// lists them. Without it the database gets the locale of the server. A
+	// database keeps the locale it was created with, so the setting changes
+	// nothing in one that exists.
+	Locale string `yaml:"locale,omitempty" schema:"pattern=locale"`
 	// PostgresTLS configures TLS for the PostgreSQL clients of the `taito-go
 	// database` commands.
 	PostgresTLS *PostgresTLS `yaml:"postgresTLS,omitempty"`
@@ -105,9 +114,11 @@ type Database struct {
 	// password of `masterUser`. It cannot be combined with
 	// `masterPasswordEnv`.
 	MasterPasswordSecret string `yaml:"masterPasswordSecret,omitempty"`
-	// Roles are the users of the database. `taito-go database create` creates
-	// the ones that have a password setting, with the privileges of their
-	// role, when the manager has one.
+	// Roles are the users of the database. `taito-go database create`,
+	// `recreate` and `users` grant the manager, the app and the viewer that
+	// name a user the privileges of their role, and skip one that is not on
+	// the server with a note. `create` and `users` also create the users that
+	// have a password setting, when the manager has one.
 	Roles DatabaseRoles `yaml:"roles,omitempty"`
 
 	// Inherited tells that the environment takes the database from the
@@ -159,8 +170,9 @@ type DatabaseRole struct {
 	// password of a user that exists already and that Taito does not
 	// create, such as a manager that an administrator created. The database
 	// commands connect as the user with it, and `taito-go database connect
-	// --user` too; `taito-go database create` leaves the user alone. It cannot
-	// be combined with `passwordEnv` or `passwordSecret`.
+	// --user` too; `taito-go database create` grants the user the privileges
+	// of its role, and leaves its password alone. It cannot be combined with
+	// `passwordEnv` or `passwordSecret`.
 	ConnectPasswordEnv string `yaml:"connectPasswordEnv,omitempty" schema:"pattern=variable"`
 	// ConnectPasswordSecret names a secret of `secrets` that holds the
 	// password of a user that exists already, like `connectPasswordEnv`. It
@@ -912,6 +924,18 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 		return fmt.Errorf(
 			"databases entry %q can only set maintenanceDatabase for PostgreSQL",
 			alias,
+		)
+	}
+
+	if db.Locale != "" && db.Dialect != "postgres" {
+		return fmt.Errorf("databases entry %q can only set locale for PostgreSQL", alias)
+	}
+
+	if db.Locale != "" && !database.LocalePattern.MatchString(db.Locale) {
+		return fmt.Errorf(
+			"databases entry %q has an invalid locale %q: use letters, digits, _, ., @ and -, such as fi_FI.UTF-8",
+			alias,
+			db.Locale,
 		)
 	}
 

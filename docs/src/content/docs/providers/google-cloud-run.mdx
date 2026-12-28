@@ -33,11 +33,10 @@ see [Google Cloud](/providers/google-cloud/).
 
 ## Before you start
 
-Install the Google Cloud CLI with the `beta` and `log-streaming` components,
-which `logs` and `shell` use:
+Install the Google Cloud CLI with the `beta` component, which `shell` uses:
 
 ```sh
-gcloud components install beta log-streaming
+gcloud components install beta
 ```
 
 Sign in with `taito-go auth --env dev`, which runs `gcloud auth login`, or
@@ -48,7 +47,7 @@ needs these roles:
 | --------- | ------------------------------------------------------------------------------------------------------------- |
 | `status`  | Cloud Run Viewer                                                                                              |
 | `restart` | Cloud Run Developer, read access to the image, and permission to act as the service's runtime service account |
-| `logs`    | Logs Viewer                                                                                                   |
+| `logs`    | Logs Viewer and Cloud Run Viewer                                                                              |
 | `shell`   | The API and IAM access of [Cloud Run SSH](https://cloud.google.com/run/docs/troubleshooting/ssh)              |
 
 ## Configure taito.yaml

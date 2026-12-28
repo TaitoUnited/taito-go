@@ -369,6 +369,8 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 	reasons := map[string]string{}
 	left := m.leftOut()
 
+	m.noteUnlisted()
+
 	if len(left) > 0 {
 		m.noteWith(
 			noteDetail{
@@ -511,6 +513,44 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 					", which the migration did not convert to patterns (see environments.PATTERN). "+lostEnvironments,
 				"",
 			)
+		}
+	}
+}
+
+// noteUnlisted reports the environments that the configuration tests by
+// name and taito_environments does not list, such as canary, which the
+// migration leaves out: a person decides whether the project deploys them.
+func (m *migrator) noteUnlisted() {
+	for _, name := range slices.Sorted(maps.Keys(m.unlisted)) {
+		other := m.unlisted[name]
+		selection := strings.Join(append(slices.Clone(m.listed), name), ",")
+		why := "taito-config.sh runs " + name + " with the settings of " + other +
+			", and taito_environments does not list it; many projects never deploy it"
+
+		m.noteWith(
+			noteDetail{
+				summary: "Left out " + name + ", which taito_environments does not list. " +
+					"Add --env " + selection + " if the project deploys it.",
+				guide: guideUnlisted,
+			},
+			NoteReview,
+			"environments."+name,
+			"left out: "+why+"; add it with --env "+selection+
+				" or --include-template-patterns",
+			"",
+		)
+
+		if m.cleanMode {
+			m.checklist.add(ChecklistItem{
+				ID:    "unlisted-environment:" + name,
+				Kind:  ItemDecide,
+				Title: "Decide whether the project has the environment " + name,
+				Why:   why + ", so the migration left it out",
+				Do: "If the project deploys " + name + ", migrate again with --env " + selection +
+					", which writes it as an environment that extends " + other +
+					". Otherwise mark this as done.",
+				Guide: guideUnlisted,
+			})
 		}
 	}
 }

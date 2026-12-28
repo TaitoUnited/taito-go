@@ -3,7 +3,7 @@ title: Migrate from the Bash version
 description: Move a project from Taito CLI (Bash) to the Go version with taito-go config migrate, from taito-config.sh to a taito.yaml that needs nothing of the Bash version.
 ---
 
-import { Aside, Steps } from "@astrojs/starlight/components";
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 Move a project from Taito CLI (Bash), the version that reads
 `taito-config.sh`, to the Go version, which reads `taito.yaml`. This page is
@@ -747,7 +747,7 @@ same, so `taito-go test:server:dev` keeps working:
 ```yaml title="taito.yaml"
 tasks:
   test-server:
-    command: "…runs each suite of server/test-suites…"
+    command: '…runs each suite of server/test-suites…'
     compose:
       files: [docker-compose-cicd.yaml]
       service: orders-server-cicd
@@ -1691,7 +1691,7 @@ variables:
   company: acme
   default_password: secret1234
   domain: orders-dev.example.com
-  kubernetes_replicas: "1"
+  kubernetes_replicas: '1'
 
 databases:
   database:
@@ -1767,7 +1767,7 @@ environments:
   prod:
     variables:
       domain: orders.example.com
-      kubernetes_replicas: "2"
+      kubernetes_replicas: '2'
     databases:
       database:
         name: orders_prod
@@ -1909,7 +1909,7 @@ environment, with `${env.name}` and `${env.suffix}` in place of the name:
 
 ```yaml title="taito.yaml"
 environments:
-  "pr-*":
+  'pr-*':
     extends: dev
     databases:
       database:
@@ -1923,20 +1923,6 @@ is the base configuration. Where the Bash version ran such an environment
 with the settings of another, as full-stack-template sets `taito_env` to
 `dev` for `pr-*` environments, the files that read `taito_env` read the
 variable `env`, which is `dev` there, and `TAITO_ENV` is `pr-123`.
-
-An environment that the configuration tests by its full name and that is
-not in `taito_environments`, such as `canary` in full-stack-template, which
-runs with the settings of `prod`, becomes an environment of its own that
-extends that one. The migration evaluates it as the Bash version did and
-writes what differs, unless `--env` selects the environments:
-
-```yaml title="taito.yaml"
-environments:
-  canary:
-    extends: prod
-    variables:
-      env: prod
-```
 
 A pattern environment that keeps the secrets of the environment it extends,
 as these `pr-*` environments keep those of `dev`, shares them:
@@ -1979,6 +1965,33 @@ environments, so `--write` needs no `--accept-lost-environments` for them. If
 the project uses such environments, add `--include-template-patterns` to
 convert them like the others.
 
+#### Environments that are not listed
+
+The configuration can test an environment by its full name without listing
+it in `taito_environments`, as full-stack-template does for `canary`, which
+runs with the settings of `prod`. Many projects never deploy such an
+environment, so the migration leaves it out. A review note names it, and the
+checklist has an item under "Decide". It does not count as a lost
+environment.
+
+If the project deploys it, name it with `--env` next to the listed
+environments, or add `--include-template-patterns`:
+
+```bash
+taito-go config migrate --env dev,prod,canary --write
+```
+
+The migration then evaluates it as the Bash version did and writes what
+differs, as an environment that extends the one it runs as:
+
+```yaml title="taito.yaml"
+environments:
+  canary:
+    extends: prod
+    variables:
+      env: prod
+```
+
 ### The compose section
 
 With the `docker-compose` plugin enabled in `local`, the migration writes a
@@ -2006,21 +2019,21 @@ neither does the migration.
 
 ### Options of config migrate
 
-| Option                        | What it does                                                                                           |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `--write`                     | Writes `taito.yaml`, edits the project files and writes the checklist                                  |
-| `--force`                     | With `--write`, writes `taito.yaml` again instead of keeping the one that exists                       |
-| `--allow-dirty`               | With `--write`, edits files although the work tree has uncommitted changes or is not in Git            |
-| `--check`                     | Compares the migrated project with `taito-config.sh`; see [step 4](#4-check-the-result)                |
-| `--accept 'ENV/AREA/NAME'`    | With `--check`, accepts a difference; `*` matches any text; repeat it for several                      |
-| `--checklist FILE`            | Writes the checklist to FILE instead of `.taito/tmp/migration-checklist.md`                            |
-| `--env dev,prod`              | Migrates only the named environments, and `local`                                                      |
-| `--file PATH`                 | Names another `taito-config.sh`                                                                        |
-| `--no-user-config`            | Skips `~/.taito/taito-config.sh`                                                                       |
-| `--include-template-patterns` | Also converts the [patterns that only the project template sets up](#patterns-of-the-project-template) |
-| `--accept-lost-environments`  | Writes `taito.yaml` although [environments set up by name](#environments-set-up-by-name) stop working  |
-| `--user-defaults`             | Drafts `~/.taito/defaults.yaml` from `~/.taito/taito-config.sh` instead                                |
-| `--verbose`                   | Shows each note in full and names the settings behind each count                                       |
+| Option                        | What it does                                                                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--write`                     | Writes `taito.yaml`, edits the project files and writes the checklist                                                                                                                |
+| `--force`                     | With `--write`, writes `taito.yaml` again instead of keeping the one that exists                                                                                                     |
+| `--allow-dirty`               | With `--write`, edits files although the work tree has uncommitted changes or is not in Git                                                                                          |
+| `--check`                     | Compares the migrated project with `taito-config.sh`; see [step 4](#4-check-the-result)                                                                                              |
+| `--accept 'ENV/AREA/NAME'`    | With `--check`, accepts a difference; `*` matches any text; repeat it for several                                                                                                    |
+| `--checklist FILE`            | Writes the checklist to FILE instead of `.taito/tmp/migration-checklist.md`                                                                                                          |
+| `--env dev,prod`              | Migrates only the named environments, and `local`                                                                                                                                    |
+| `--file PATH`                 | Names another `taito-config.sh`                                                                                                                                                      |
+| `--no-user-config`            | Skips `~/.taito/taito-config.sh`                                                                                                                                                     |
+| `--include-template-patterns` | Also converts the [patterns that only the project template sets up](#patterns-of-the-project-template) and the [environments that are not listed](#environments-that-are-not-listed) |
+| `--accept-lost-environments`  | Writes `taito.yaml` although [environments set up by name](#environments-set-up-by-name) stop working                                                                                |
+| `--user-defaults`             | Drafts `~/.taito/defaults.yaml` from `~/.taito/taito-config.sh` instead                                                                                                              |
+| `--verbose`                   | Shows each note in full and names the settings behind each count                                                                                                                     |
 
 See [`taito-go config migrate`](/reference/cli/config/#taito-go-config-migrate).
 

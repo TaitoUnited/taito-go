@@ -76,19 +76,22 @@ func evaluator(t *testing.T, root string) project.LegacyEvaluator {
 func migrate(t *testing.T, root string) project.Migration {
 	t.Helper()
 
-	migrated, err := project.MigrateLegacy(
-		context.Background(),
-		evaluator(t, root),
-		project.MigrateOptions{
-			ToolsVersion: "1.0.0",
-			KnownCommand: func(words []string) bool {
-				return slices.Contains(
-					[]string{"database import", "secret export", "config validate"},
-					strings.Join(words, " "),
-				)
-			},
-		},
-	)
+	return migrateWith(t, root, project.MigrateOptions{})
+}
+
+// migrateWith migrates the project at root with the selection of options.
+func migrateWith(t *testing.T, root string, options project.MigrateOptions) project.Migration {
+	t.Helper()
+
+	options.ToolsVersion = "1.0.0"
+	options.KnownCommand = func(words []string) bool {
+		return slices.Contains(
+			[]string{"database import", "secret export", "config validate"},
+			strings.Join(words, " "),
+		)
+	}
+
+	migrated, err := project.MigrateLegacy(context.Background(), evaluator(t, root), options)
 
 	if err != nil || migrated.Problem != nil {
 		t.Fatalf("migrate: %v, %v\n%s", err, migrated.Problem, migrated.YAML)
@@ -228,12 +231,13 @@ func TestGoldenMigrations(t *testing.T) {
 
 			// The settings that scripts/helm.yaml of the Kubernetes project
 			// reads and nothing sets are on its checklist, and make the
-			// values of dev, prod, canary and the pull requests differ. The migration writes the
-			// Kubernetes secrets of the kubectl plugin, so they do not.
+			// values of dev, prod and the pull requests differ. The
+			// migration writes the Kubernetes secrets of the kubectl plugin,
+			// so they do not.
 			if name == "fullstack" {
-				if open := len(result.Open()); open != 4 {
+				if open := len(result.Open()); open != 3 {
 					t.Errorf(
-						"the check found %d differences, not the values of 4 environments: %+v",
+						"the check found %d differences, not the values of 3 environments: %+v",
 						open,
 						result.Open(),
 					)
@@ -416,5 +420,41 @@ cloudRun:
 			func(name string) bool { return strings.HasPrefix(name, "local/") },
 		) {
 		t.Errorf("additions %v, want the service of the remote environments", names)
+	}
+}
+
+// TestUnlistedEnvironment leaves out an environment that the configuration
+// tests by name and taito_environments does not list, such as canary, with
+// an item to decide, and writes it when --env names it or the patterns of
+// the template are included.
+func TestUnlistedEnvironment(t *testing.T) {
+	root := fixture(t, "fullstack")
+	extends := "  canary:\n    extends: prod\n"
+
+	migrated := migrateWith(t, root, project.MigrateOptions{})
+
+	if strings.Contains(string(migrated.YAML), "canary") ||
+		!slices.Contains(migrated.LeftOut, "canary") || len(migrated.Lost) > 0 {
+		t.Errorf("left out %v, lost %v\n%s", migrated.LeftOut, migrated.Lost, migrated.YAML)
+	}
+
+	if !slices.ContainsFunc(migrated.Checklist, func(item project.ChecklistItem) bool {
+		return item.ID == "unlisted-environment:canary" && item.Kind == project.ItemDecide &&
+			strings.Contains(item.Do, "--env dev,prod,canary")
+	}) {
+		t.Errorf("checklist %+v", migrated.Checklist)
+	}
+
+	for name, options := range map[string]project.MigrateOptions{
+		"named":    {Environments: []string{"dev", "prod", "canary"}},
+		"template": {TemplatePatterns: true},
+	} {
+		migrated := migrateWith(t, root, options)
+		document := string(migrated.YAML)
+
+		if !strings.Contains(document, extends) || !strings.Contains(document, "  pr-*:\n") ||
+			slices.Contains(migrated.LeftOut, "canary") {
+			t.Errorf("%s: left out %v\n%s", name, migrated.LeftOut, document)
+		}
 	}
 }

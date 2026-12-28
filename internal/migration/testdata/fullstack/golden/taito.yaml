@@ -132,14 +132,6 @@ links:
     url: https://github.com/acme/orders
 
 environments:
-  canary:
-    extends: prod
-    variables:
-      env: prod
-    secretDefaults:
-      kubernetes:
-        name: orders-prod-${secret.group}
-
   dev: {}
 
   local:

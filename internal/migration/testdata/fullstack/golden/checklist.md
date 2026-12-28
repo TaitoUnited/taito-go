@@ -1,7 +1,7 @@
 <!-- taito-go config migrate: generated checklist, replaced by the next run -->
 # Migration checklist
 
-What is left of the migration to Taito Go: 26 of 26 items are open.
+What is left of the migration to Taito Go: 27 of 27 items are open.
 `taito-go config migrate --check` writes this file again. An item about a file leaves the list when the
 file is fixed. An item under "Decide" leaves it when you mark it as done here: replace `[ ]` with `[x]`.
 Refer to an item by its ID, in backticks after the box, which stays the same between runs.
@@ -67,7 +67,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 ## Decide
 
 - [ ] `config-parts` Decide whether to keep taito.yaml as one file or split it into parts <!-- config-parts -->
-  - Why: the migration writes one taito.yaml, which has 251 lines here; a section or an environment can also be in a file of its own in .taito, such as .taito/databases.yaml, and which way reads better is up to the people of the project
+  - Why: the migration writes one taito.yaml, which has 243 lines here; a section or an environment can also be in a file of its own in .taito, such as .taito/databases.yaml, and which way reads better is up to the people of the project
   - Do: Ask the owner of the project; do not choose for them. To split, wait until 'taito-go config migrate --check' passes, move each chosen section with its key to .taito/SECTION.yaml, and run 'taito-go config validate'. Mark this as done either way.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#one-file-or-parts
 - [ ] `helm-values` Check the values of the Helm release with a plan <!-- helm-values -->
@@ -75,8 +75,8 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
   - Do: Run 'taito-go deploy --env ENV --image-tag TAG --plan' and compare the values with a release of the Bash version ('helm get values RELEASE').
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#kubernetes-and-helm
 - [ ] `kubernetes-credentials` Get the credentials of the clusters once on each computer <!-- kubernetes-credentials -->
-  - Why: kubernetes.context is the context that gcloud names (gke_acme-prod_europe-west1_common-kube for canary and prod; gke_acme-zone_europe-west1_common-kube for dev and pr-*); the Bash version fetched the credentials in its container on every run
-  - Do: Run 'gcloud container clusters get-credentials common-kube --project acme-prod --region europe-west1' (canary and prod) and 'gcloud container clusters get-credentials common-kube --project acme-zone --region europe-west1' (dev and pr-*) once on each computer, and in the CI workflow before the commands of the environment, such as with the get-gke-credentials action. Then mark this as done.
+  - Why: kubernetes.context is the context that gcloud names (gke_acme-prod_europe-west1_common-kube for prod; gke_acme-zone_europe-west1_common-kube for dev and pr-*); the Bash version fetched the credentials in its container on every run
+  - Do: Run 'gcloud container clusters get-credentials common-kube --project acme-prod --region europe-west1' (prod) and 'gcloud container clusters get-credentials common-kube --project acme-zone --region europe-west1' (dev and pr-*) once on each computer, and in the CI workflow before the commands of the environment, such as with the get-gke-credentials action. Then mark this as done.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#kubernetes-and-helm
 - [ ] `kubernetes-proxy-targets` Check the label selector of the database proxy targets <!-- kubernetes-proxy-targets -->
   - Why: the kubectl plugin of the Bash version forwarded the first pod of the namespace db-proxy whose name contained db_ALIAS_instance; the Go version selects the pod by labels, which taito-config.sh does not have, so the migration wrote kubernetes.targets.proxy-database with the guess app=INSTANCE
@@ -84,12 +84,16 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#databases
 - [ ] `kubernetes-targets` Add kubernetes.targets with the label selector of each target <!-- kubernetes-targets -->
   - Why: the Bash version found the pods of a target by their names; the Go version selects them by labels, which taito-config.sh does not have
-  - Do: Run 'kubectl get pods --show-labels -n orders-prod' and write, for each of client and server, kubernetes.targets.NAME.selector, such as app=orders-prod-server.
+  - Do: Run 'kubectl get pods --show-labels -n orders-dev' and write, for each of client and server, kubernetes.targets.NAME.selector, such as app=orders-dev-server.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#kubernetes-and-helm
 - [ ] `test-tasks` Run the test tasks once against a remote environment <!-- test-tasks -->
   - Why: the tasks test-server stand for 'util test' of the Bash version, which also tagged the image PROJECT-TARGET-tester:latest for the Compose service, passed the test_all_* and test_TARGET_* settings to the container, and exported the secrets of CI/CD to tmp/secrets/ENV. The tasks mount the secrets from ${TAITO_SECRET_FILES} instead, and leave the image and the settings to the Compose file
   - Do: Run 'taito-go test:TARGET:ENV --plan', then without --plan where the images exist. Docker must see the directory of TAITO_SECRET_FILES: run taito-go on the CI runner itself, not in a container that uses the Docker engine of the runner.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#test-suites
+- [ ] `unlisted-environment:canary` Decide whether the project has the environment canary <!-- unlisted-environment:canary -->
+  - Why: taito-config.sh runs canary with the settings of prod, and taito_environments does not list it; many projects never deploy it, so the migration left it out
+  - Do: If the project deploys canary, migrate again with --env dev,prod,canary, which writes it as an environment that extends prod. Otherwise mark this as done.
+  - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#environments-that-are-not-listed
 - [ ] `ci-workflow` Run the CI/CD workflow once and check it <!-- ci-workflow -->
   - `.github/workflows/pipeline.yaml:14` `uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp`
   - `.github/workflows/pipeline.yaml:22` `uses: docker://ghcr.io/taitounited/taito-cli:ci-gcp`
@@ -107,7 +111,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#images
 - [ ] `ci-gate:ci_exec_test` Run the test suites and deployment verify in CI/CD only where ci_exec_test ran them <!-- ci-gate:ci_exec_test -->
   - `.github/workflows/pipeline.yaml:39` `args: test:server:${{ env.ENV }}`
-  - Why: in CI/CD the Bash version read ci_exec_test for the test suites and deployment verify, which ran in dev and pr-* and not in canary and prod. The Go version has no such setting and the migration drops it: a step of the workflow runs in every environment whose branch runs the workflow
+  - Why: in CI/CD the Bash version read ci_exec_test for the test suites and deployment verify, which ran in dev and pr-* and not in prod. The Go version has no such setting and the migration drops it: a step of the workflow runs in every environment whose branch runs the workflow
   - Do: Give each step a condition that runs it only in those environments, such as 'if: env.ENV == 'dev' || startsWith(env.ENV, 'pr-')' with the variable that holds the environment. Then mark this as done.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#switch-the-ci-workflow
 - [ ] `docs` Update the documentation that shows commands of the Bash version <!-- docs -->

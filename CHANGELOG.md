@@ -4,6 +4,12 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### Migration
+
+- **`config migrate` leaves out an environment that `taito_environments` does not list.** The configuration of full-stack-template tests `canary` by name and runs it with the settings of `prod`, so every project of that template got a `canary` environment, also when it never deployed one. Such an environment is now left out, with a review note and an item under "Decide" in the checklist. Name it with `--env`, as in `--env dev,prod,canary`, or add `--include-template-patterns`, to write it as before.
+
 ## 1.0.0-preview.10
 
 ### Commands

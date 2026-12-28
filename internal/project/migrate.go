@@ -65,8 +65,9 @@ type Migration struct {
 	// environments stop working with taito.yaml.
 	Lost []string
 	// LeftOut are the patterns that only the Bash project template sets up,
-	// such as f-*, which the migration leaves out on purpose: they are not
-	// lost.
+	// such as f-*, and the environments that taito_environments does not
+	// list, such as canary, which the migration leaves out on purpose: they
+	// are not lost.
 	LeftOut []string
 	// Edits are the mechanical edits of project files that go with the
 	// taito.yaml, which ApplyEdits makes.
@@ -84,7 +85,9 @@ type MigrateOptions struct {
 	Environments []string
 	// TemplatePatterns also writes the environment patterns that only the
 	// generic files of the Bash project template set up, such as f-* and
-	// h-*, which are left out by default.
+	// h-*, and the environments that the configuration tests by name and
+	// taito_environments does not list, such as canary, which are left out
+	// by default.
 	TemplatePatterns bool
 	// KnownCommand tells whether the Go version has the command of the
 	// words, such as database import, for the commands that scripts run.
@@ -136,17 +139,25 @@ func MigrateLegacy(
 
 	// An environment that the configuration tests by its name and runs with
 	// the settings of a listed one, such as canary with those of prod, is
-	// an environment of its own, unless --env selects the environments.
+	// an environment that taito_environments does not list. Many projects
+	// never use the ones of the project template, so it is left out unless
+	// TemplatePatterns asks for it or --env names it.
 	var named []string
+
+	unlisted := map[string]string{}
 
 	if len(environments) == 0 {
 		for _, name := range testedNames(sources, listed) {
 			run, err := evaluator.Evaluate(ctx, name)
 
-			if err == nil && runsAs(name, run, listed) != "" {
+			switch {
+			case err != nil || runsAs(name, run, listed) == "":
+			case options.TemplatePatterns:
 				runs[name] = run
 				named = append(named, name)
 				selected = append(selected, name)
+			default:
+				unlisted[name] = runsAs(name, run, listed)
 			}
 		}
 	}
@@ -183,6 +194,7 @@ func MigrateLegacy(
 		listed:           listed,
 		templatePatterns: options.TemplatePatterns,
 		defined:          options.Defined,
+		unlisted:         unlisted,
 	}
 	m.knownCommand = options.KnownCommand
 	m.toolsVersion = cmp.Or(options.ToolsVersion, "1.0.0")
@@ -286,6 +298,11 @@ type migrator struct {
 	// rejected tells why the patterns of logic that are not written were
 	// rejected, by pattern.
 	rejected map[string]string
+	// unlisted are the environments that the configuration tests by name,
+	// runs with the settings of a listed one and does not list, such as
+	// canary, which the migration leaves out: each with the environment it
+	// runs as, such as prod.
+	unlisted map[string]string
 	// templatePatterns writes the patterns that only the Bash project
 	// template sets up too, see templateOnly.
 	templatePatterns bool
@@ -711,7 +728,7 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 		Lost: m.logic.unconverted(
 			slices.Concat(written, m.leftOut(), m.defined),
 		),
-		LeftOut: m.leftOut(),
+		LeftOut: slices.Concat(m.leftOut(), slices.Sorted(maps.Keys(m.unlisted))),
 	}
 
 	if m.cleanMode {
@@ -1996,6 +2013,7 @@ const (
 	guideEnvironments    = MigrationGuide + "#the-environments-note"
 	guideNamedEnvs       = MigrationGuide + "#environments-set-up-by-name"
 	guideTemplate        = MigrationGuide + "#patterns-of-the-project-template"
+	guideUnlisted        = MigrationGuide + "#environments-that-are-not-listed"
 	guideSections        = MigrationGuide + "#add-the-other-sections-by-hand"
 	guideSecrets         = MigrationGuide + "#the-secrets-section"
 	guideCompose         = MigrationGuide + "#the-compose-section"

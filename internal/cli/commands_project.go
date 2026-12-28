@@ -228,7 +228,7 @@ func (app *App) configCommands() []*cobra.Command {
 					&migrate.templatePatterns,
 					"include-template-patterns",
 					false,
-					"also convert the environment patterns that only the project template of the Bash version sets up, such as f-* and h-*",
+					"also convert the environments that only the project template of the Bash version sets up: patterns such as f-* and h-*, and environments that taito_environments does not list, such as canary",
 				)
 				flags.BoolVar(&migrate.check, "check", false,
 					"compare the migrated project with taito-config.sh instead of migrating")

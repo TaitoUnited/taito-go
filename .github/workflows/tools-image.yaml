@@ -9,15 +9,19 @@ name: "tools image"
 # image, on manual runs and on v* tags. It pushes nothing and cannot: it has
 # no packages permission.
 #
-# The publish job pushes the variants for amd64 and arm64 to the registry,
-# also in one build, so that the variants share the blobs of base and of
-# each provider there. The layers are compressed with zstd, which Docker
-# Engine 23.0 and containerd 1.5 or later can pull. It runs only when a v*
-# tag is pushed (a manual run on a tag does not publish), only for a tag
-# that release/check-tag allows, which for now is a preview version, and
-# only after the checks of ci.yaml and the build job have passed. The tags are VARIANT-VERSION, such
-# as base-1.0.0, and for a version without a pre-release part also the
-# moving tag VARIANT.
+# The push job builds the variants again for amd64 and arm64, each platform
+# on a runner of its own architecture, so that nothing is emulated. Each
+# platform is one build, so that the variants share the blobs of base and of
+# each provider in the registry. It pushes the images by digest, without a
+# tag, and the publish job then joins the two platforms of each variant under
+# its tags. The layers are compressed with zstd, which Docker Engine 23.0 and
+# containerd 1.5 or later can pull.
+#
+# Both run only when a v* tag is pushed (a manual run on a tag does not
+# publish), only for a tag that release/check-tag allows, which for now is a
+# preview version, and only after the checks of ci.yaml and the build job
+# have passed. The tags are VARIANT-VERSION, such as base-1.0.0, and for a
+# version without a pre-release part also the moving tag VARIANT.
 
 on:
   pull_request:
@@ -96,8 +100,8 @@ jobs:
             echo "::endgroup::"
           done
 
-  # Stops a tag that may not be released, before the checks and the publish
-  # job run.
+  # Stops a tag that may not be released, before the checks and the jobs
+  # that push run.
   tag:
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
@@ -117,17 +121,29 @@ jobs:
     needs: tag
     uses: ./.github/workflows/ci.yaml
 
-  publish:
+  push:
     # The same condition as checks. Without a condition of its own a job
     # needs every job in needs to succeed, so a failed or skipped checks or
     # build job also skips this one.
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     needs: [tag, checks, build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
+    name: push (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          # Reads the cache that the build job wrote, so it publishes the
+          # layers that the build job checked.
+          - arch: amd64
+            runner: ubuntu-latest
+            cache: tools
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            cache: ""
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     permissions:
       contents: read
-      packages: write # pushes the image to ghcr.io
+      packages: write # pushes the images to ghcr.io
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -150,25 +166,13 @@ jobs:
               ;;
           esac
 
-      - name: Choose the version and the tags
+      - name: Choose the version
         id: settings
         run: |
-          version=${GITHUB_REF_NAME#v}
-          moving=true
-
-          # A pre-release, such as 1.0.0-preview.1, leaves the moving tags.
-          if [[ ${version} == *-* ]]; then
-            moving=false
-          fi
-
           {
-            echo "version=${version}"
-            echo "moving=${moving}"
+            echo "version=${GITHUB_REF_NAME#v}"
             echo "go=$(sed 's/^go//' release/go-version)"
           } >> "${GITHUB_OUTPUT}"
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
@@ -182,27 +186,88 @@ jobs:
 
       # zstd at level 19, the best that BuildKit has: 30 % smaller than
       # gzip and faster to unpack. force-compression recompresses the layers
-      # of the Debian image too, which come gzipped. The labels of the
-      # Dockerfile are in the image of each platform; GitHub reads the source,
-      # description and licence of a multi-platform image from the
-      # annotations of its index, which link the package to this repository.
-      - name: Build and push
+      # of the Debian image too, which come gzipped. A push by digest takes
+      # the repository without a tag. It writes no cache: only another run of
+      # the same tag could read it, and writing it took over a minute.
+      - name: Build and push by digest
+        id: push
         uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4 # v6.10.0
         env:
           REPOSITORY: ${{ env.IMAGE }}
           VERSION: ${{ steps.settings.outputs.version }}
-          MOVING_TAGS: ${{ steps.settings.outputs.moving }}
           GO_VERSION: ${{ steps.settings.outputs.go }}
           TAITO_VERSION: ${{ steps.settings.outputs.version }}
           TAITO_REVISION: ${{ github.sha }}
-          GHA_CACHE: tools-publish
+          GHA_CACHE: ${{ matrix.cache }}
+          GHA_CACHE_WRITE: false
+          # Leaves the digests in the metadata, without the provenance.
+          BUILDX_METADATA_PROVENANCE: disabled
         with:
           source: .
           files: docker/tools/docker-bake.hcl
           set: |
-            *.platform=linux/amd64,linux/arm64
-            *.output=type=registry,compression=zstd,compression-level=19,force-compression=true,oci-mediatypes=true
-            *.annotations=index,manifest:org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            *.annotations=index,manifest:org.opencontainers.image.description=Taito Go and the tools that its commands run
-            *.annotations=index,manifest:org.opencontainers.image.licenses=MIT
-            *.annotations=index,manifest:org.opencontainers.image.version=${{ steps.settings.outputs.version }}
+            *.platform=linux/${{ matrix.arch }}
+            *.tags=${{ env.IMAGE }}
+            *.output=type=image,push=true,push-by-digest=true,name-canonical=true,compression=zstd,compression-level=19,force-compression=true,oci-mediatypes=true
+
+      - name: Write the digests
+        env:
+          METADATA: ${{ steps.push.outputs.metadata }}
+          ARCH: ${{ matrix.arch }}
+        run: printf '%s\n' "${METADATA}" > "${RUNNER_TEMP}/tools-image-${ARCH}.json"
+
+      # overwrite, for a job that is run again.
+      - name: Upload the digests
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tools-image-${{ matrix.arch }}
+          path: ${{ runner.temp }}/tools-image-${{ matrix.arch }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  # Tags the images only when both platforms are pushed, so a tag never
+  # lacks a platform.
+  publish:
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: push
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # pushes the tags to ghcr.io
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Download the digests
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: tools-image-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Log in to the registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the tags
+        env:
+          REPOSITORY: ${{ env.IMAGE }}
+        run: |
+          export VERSION=${GITHUB_REF_NAME#v} MOVING_TAGS=true
+
+          # A pre-release, such as 1.0.0-preview.1, leaves the moving tags.
+          if [[ ${VERSION} == *-* ]]; then
+            MOVING_TAGS=false
+          fi
+
+          docker/tools/push-tags "${RUNNER_TEMP}"/digests/tools-image-{amd64,arm64}.json

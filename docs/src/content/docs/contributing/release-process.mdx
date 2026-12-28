@@ -225,9 +225,9 @@ gh run list --repo TaitoUnited/taito-go --branch v1.0.0-preview.1
 gh run watch --repo TaitoUnited/taito-go RUN_ID
 ```
 
-The checks take about as long as on `main`. The publish job of the image
-builds the `arm64` variants under emulation, which can take much longer than
-the `amd64` build; its time limit is 3 hours.
+The checks take about as long as on `main`. The image is then built for each
+platform on a runner of its own, `arm64` on an `arm64` runner, and tagged when
+both are pushed. When one of those jobs fails, run the failed jobs again.
 
 ### Check the results
 
@@ -328,7 +328,7 @@ and tag again:
 ## Make the image public
 
 The repository is public, so its releases and its action need no access of
-their own. The image does: the publish job creates the package with the
+their own. The image does: the push job creates the package with the
 `GITHUB_TOKEN` of the workflow, and a new package is private. After the first
 publish, change its visibility to public in Package settings, Danger zone, of
 `taito-tools`. Until then only members who can read the repository pull it,
@@ -458,8 +458,18 @@ When a `v*` tag is pushed, the workflow also runs the checks of `ci.yaml`.
 When they and the build have passed, it publishes the variants for
 `linux/amd64` and `linux/arm64` to `ghcr.io/taitounited/taito-tools`, tagged
 `VARIANT-VERSION` (such as `base-1.0.0`), and for a version without a
-pre-release part also as the moving tag `VARIANT`. The variants come from one
-build there too, so the registry stores each shared layer once.
+pre-release part also as the moving tag `VARIANT`. It does so in two steps:
+
+- **`push`** runs once for each platform, on a runner of that architecture,
+  and pushes the images by digest, without a tag. The variants of a platform
+  come from one build there too, so the registry stores each shared layer once.
+  The `amd64` build reads the cache of the build that was checked before it.
+- **`publish`** joins the two platforms of each variant under its tags with
+  `docker/tools/push-tags`, which pushes no tag unless every variant is there
+  for both.
+
+The tags and the annotations of the image are in
+`docker/tools/docker-bake.hcl`.
 
 The layers are compressed with zstd at level 19, the best that BuildKit has,
 also those of the Debian image (`force-compression`). Measured with a local
@@ -468,7 +478,7 @@ in about 6 seconds instead of 9: a higher zstd level makes the download
 smaller without making the unpacking slower. Pulling zstd layers needs Docker
 Engine 23.0 or containerd 1.5 or later.
 
-Only that publish job can write packages. A manual run on a tag never
+Only those two jobs can write packages. A manual run on a tag never
 publishes.
 
 <Aside type="caution" title="Only preview versions for now">

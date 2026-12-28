@@ -36,9 +36,14 @@ variable "TAITO_REVISION" {
 }
 
 # GHA_CACHE, when set, is the prefix of the GitHub Actions cache scopes:
-# each variant reads every scope and writes its own.
+# each variant reads every scope and, unless GHA_CACHE_WRITE is false, writes
+# its own.
 variable "GHA_CACHE" {
   default = ""
+}
+
+variable "GHA_CACHE_WRITE" {
+  default = true
 }
 
 variable "VARIANTS" {
@@ -64,6 +69,14 @@ target "tools" {
     ["${REPOSITORY}:${variant}-${VERSION}"],
     MOVING_TAGS ? ["${REPOSITORY}:${variant}"] : [],
   )
+  # GitHub reads the source, description and licence of the package from
+  # these. docker/tools/push-tags sets them on the multi-platform index too.
+  annotations = VERSION == "" ? [] : [
+    "manifest:org.opencontainers.image.source=https://github.com/TaitoUnited/taito-go",
+    "manifest:org.opencontainers.image.description=Taito Go and the tools that its commands run",
+    "manifest:org.opencontainers.image.licenses=MIT",
+    "manifest:org.opencontainers.image.version=${VERSION}",
+  ]
   cache-from = GHA_CACHE == "" ? [] : [for scope in VARIANTS : "type=gha,scope=${GHA_CACHE}-${scope}"]
-  cache-to   = GHA_CACHE == "" ? [] : ["type=gha,mode=max,scope=${GHA_CACHE}-${variant}"]
+  cache-to   = GHA_CACHE == "" || !GHA_CACHE_WRITE ? [] : ["type=gha,mode=max,scope=${GHA_CACHE}-${variant}"]
 }

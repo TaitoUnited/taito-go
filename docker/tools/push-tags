@@ -1,0 +1,68 @@
+#!/bin/bash
+# Pushes the tags of the taito-tools image: one multi-platform index for
+# each variant, made from the images that were pushed by digest for each
+# platform on a runner of its own (.github/workflows/tools-image.yaml).
+#
+#   docker/tools/push-tags AMD64_METADATA ARM64_METADATA
+#
+# Each argument is the file that "docker buildx bake --metadata-file" wrote
+# for the build of one platform. The tags and annotations come from
+# docker/tools/docker-bake.hcl, with REPOSITORY, VERSION and MOVING_TAGS
+# from the environment. It pushes no tag unless every variant is there for
+# both platforms.
+set -euo pipefail
+
+if [[ $# -ne 2 || -z ${REPOSITORY:-} || -z ${VERSION:-} ]]; then
+  echo "Usage: REPOSITORY=... VERSION=... docker/tools/push-tags AMD64_METADATA ARM64_METADATA" >&2
+  exit 2
+fi
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
+definition=$(docker buildx bake --file "${repo}/docker/tools/docker-bake.hcl" --print)
+
+# create VARIANT AMD64_METADATA ARM64_METADATA [OPTION...] makes the index of
+# a variant. The annotations of the images are in their manifests already;
+# those of the index are set here, with the same values.
+create() {
+  local variant=$1 options=() sources=() file digest value
+  shift
+
+  for file in "$1" "$2"; do
+    digest=$(jq -r --arg variant "${variant}" '.[$variant]["containerimage.digest"] // ""' "${file}")
+
+    if [[ ! ${digest} =~ ^sha256:[0-9a-f]{64}$ ]]; then
+      echo "No digest of ${variant} in ${file}" >&2
+      return 1
+    fi
+
+    sources+=("${REPOSITORY}@${digest}")
+  done
+
+  shift 2
+
+  while IFS= read -r value; do
+    options+=(--tag "${value}")
+  done < <(jq -r --arg variant "${variant}" '.target[$variant].tags[]' <<< "${definition}")
+
+  while IFS= read -r value; do
+    options+=(--annotation "index:${value#manifest:}")
+  done < <(jq -r --arg variant "${variant}" '.target[$variant].annotations[]' <<< "${definition}")
+
+  docker buildx imagetools create "$@" "${options[@]}" "${sources[@]}"
+}
+
+variants=$(jq -r '.group.default.targets[]' <<< "${definition}")
+
+for variant in ${variants}; do
+  platforms=$(create "${variant}" "$1" "$2" --dry-run |
+    jq -r '[.manifests[].platform | select(.os != "unknown") | "\(.os)/\(.architecture)"] | sort | join(" ")')
+
+  if [[ ${platforms} != "linux/amd64 linux/arm64" ]]; then
+    echo "${variant} is for \"${platforms}\", not for linux/amd64 and linux/arm64" >&2
+    exit 1
+  fi
+done
+
+for variant in ${variants}; do
+  create "${variant}" "$1" "$2"
+done

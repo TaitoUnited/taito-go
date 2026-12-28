@@ -175,12 +175,14 @@ func (request *shortRequest) expand(rest []string) ([]string, error) {
 		_, task := base.Tasks[name]
 
 		// The name of a group of commands, such as config, is a form only
-		// with an address: without one its actions follow.
+		// with an address: without one its actions follow. The words of
+		// secret show name no command: show is no action of secret.
 		form, found := shortform.Find(parsed.Key())
-		group, _, _ := request.root.Find(parsed.Words)
+		group, unknown, _ := request.root.Find(parsed.Words)
+		command := group != request.root && len(unknown) == 0
 
 		// A form that needs a target is no form without an address.
-		if found && (len(parsed.Address) > 0 || group == request.root && !form.NeedsTarget) {
+		if found && (len(parsed.Address) > 0 || !command && !form.NeedsTarget) {
 			words, err := request.resolve(
 				parsed.Address,
 				kindLabel(form.Target),

@@ -516,8 +516,9 @@ type Secret struct {
 	Plugin *PluginSecret `yaml:"plugin,omitempty"`
 	// Generate tells how `taito-go secret generate` makes a value: a random
 	// string, words or UUID, or a value that you type. Without it the
-	// command makes a random string of 40 characters, and `--all` leaves
-	// the secret out.
+	// command makes a random string of 40 characters for a secret that has
+	// no value, asks for the new value with `--replace`, and leaves the
+	// secret out with `--all`.
 	Generate *SecretGenerate `yaml:"generate,omitempty"`
 
 	// Inherited tells that the environment takes the secret from the base

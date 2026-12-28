@@ -4,6 +4,20 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### Commands
+
+- **`secret update[:ENV] SECRET` is an alias of `secret generate --replace`**, like `secret rotate` and as in Taito CLI (Bash). It was an alias of `secret write`, which reads the value from stdin and looked like a hang in a terminal. A script that pipes a value into `secret update` must use `secret write`.
+- **`secret generate --replace` of a secret without a `generate` setting**, also as `secret rotate` and `secret update`, asks for the new value in a terminal, and fails without one. Before, it replaced the value, which may be a token that a person stored, with a random string. Pass `--type string` for a random one, or give the secret a `generate` setting. Without `--replace`, such a secret still gets a random string when it has no value.
+- **Secret names without the suffix.** `secret read`, `write`, `generate`, `remove` and `export` and their aliases take `api-key` for `api-key.secret` when one secret matches. When several match, the command fails and lists them, and for an unknown name it lists the secrets that have the text in their names.
+- **`secret write` in a terminal** asks for the value, twice and without echo, instead of waiting for stdin without a word. A value from a pipe or `--file` is stored as before. The name, the environment and the store settings are checked before the value is read.
+- Fixed: `secret show`, `secret update` and `secret rotate` without an environment, such as `secret show api-key`, failed with "unknown secret action".
+
+### Migration from Taito CLI (Bash)
+
+- **`secret update:ENV`** in a CI/CD workflow gets `--yes`, like `secret rotate:ENV`, and is on the checklist elsewhere, because it asks before it replaces a value.
+
 ## 1.0.0-preview.8
 
 ### Commands

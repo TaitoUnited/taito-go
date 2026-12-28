@@ -2479,7 +2479,7 @@
               "type": "null"
             }
           ],
-          "description": "Tells how `taito-go secret generate` makes a value: a random string, words or UUID, or a value that you type. Without it the command makes a random string of 40 characters, and `--all` leaves the secret out."
+          "description": "Tells how `taito-go secret generate` makes a value: a random string, words or UUID, or a value that you type. Without it the command makes a random string of 40 characters for a secret that has no value, asks for the new value with `--replace`, and leaves the secret out with `--all`."
         },
         "google": {
           "anyOf": [

@@ -568,7 +568,7 @@ something, and without a terminal the command fails with
 | `down:ENV`, `stop:ENV`, `env destroy:ENV`                      | In a remote environment                                      |
 | `db drop`, `db create`, `db recreate`, `db users`              | Always                                                       |
 | `db import:ENV`, `db restore:ENV`                              | In a remote environment                                      |
-| `secret rotate:ENV`                                            | When the secret has a value                                  |
+| `secret rotate:ENV`, `secret update:ENV`                       | When the secret has a value                                  |
 | `deploy:ENV`, `deployment deploy:ENV`, `env apply`, `env init` | When Terraform applies a change, or a step removes something |
 
 The migration adds `--yes` to such a command in a GitHub workflow, in a line
@@ -905,7 +905,8 @@ review note says why, and every secret keeps its store settings. `taito-go confi
 
 The names keep the `.PROPERTY` suffix of the Bash version, such as `.secret`
 and `.password`, so the values that the stores hold now are found. See
-[Secret names](/concepts/secrets/#secret-names).
+[Secret names](/concepts/secrets/#secret-names). The `taito-go secret` commands
+also accept a name without the suffix.
 
 **The Kubernetes secrets of the `kubectl` plugin.** A project with the
 `kubectl` plugin and none of the `gcp-secrets`, `aws-secrets` and
@@ -2088,7 +2089,7 @@ checklist. `--values` passes a file without variables to Helm as it is. See
 | Bash version                         | Go version, alias                                  | Full command                                                              |
 | ------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------- |
 | `taito secret show:ENV NAME`         | `taito-go secret show:ENV NAME`                    | `taito-go secret read --env ENV NAME`                                     |
-| `taito secret update:ENV NAME`       | `taito-go secret update:ENV NAME`                  | `taito-go secret write --env ENV NAME` (value from stdin)                 |
+| `taito secret update:ENV NAME`       | `taito-go secret update:ENV NAME`                  | `taito-go secret generate --env ENV --replace NAME`                       |
 | `taito secret rotate:ENV NAME`       | `taito-go secret rotate:ENV NAME`                  | `taito-go secret generate --env ENV --replace NAME`                       |
 | `taito secret export:ENV`            | `taito-go secret export:ENV --dir DIRECTORY --all` | `taito-go secret export --env ENV --dir DIRECTORY --all`                  |
 | `taito secret copy between:A:B NAME` | None                                               | `taito-go secret read --env A NAME \| taito-go secret write --env B NAME` |
@@ -2096,6 +2097,18 @@ checklist. `--values` passes a file without variables to Helm as it is. See
 | `taito config:ENV`                   | `taito-go config:ENV`                              | `taito-go config explain --env ENV`                                       |
 | `taito check`, `trouble`             | None                                               | `taito-go doctor`                                                         |
 | `taito random string LENGTH`         | None                                               | `taito-go random string [LENGTH]`                                         |
+
+`secret update` and `secret rotate` are one command, as in the Bash version:
+a `random` secret gets a new random value, and the command asks for the value
+of a `manual` secret. A secret whose method the migration could not convert has
+no `generate` setting; the command asks for its value too. To store a value
+from a pipe or a file, use `taito-go secret write`.
+
+`NAME` works without its suffix, such as `api-key` for `api-key.secret`, when
+that fits one secret. The Bash version ran a command on every secret whose
+name contained `NAME`, and on all secrets without a name. The Go version
+reads or changes only the secrets that you name: when a short name fits
+several, or none, it fails and lists the secrets to choose from.
 
 ### Project scripts and tasks
 

@@ -330,7 +330,7 @@ var Forms = []Form{
 	deploy("deployment deploy"),
 
 	secret("show", Run{Command: "secret read"}),
-	secret("update", Run{Command: "secret write"}),
+	secret("update", Run{Command: "secret generate", Options: []string{"--replace"}}),
 	secret("rotate", Run{Command: "secret generate", Options: []string{"--replace"}}),
 	{
 		Name: "secret export", Group: "Secrets", Arguments: "[SECRET ...]",

@@ -101,6 +101,7 @@ func TestForms(t *testing.T) {
 		{"env-apply", "env apply:ENV", "environment apply"},
 		{"deployment-deploy", "deployment deploy[:WORKFLOW]:ENV [TAG]", "deploy"},
 		{"secret-rotate", "secret rotate[:ENV] SECRET", "secret generate"},
+		{"secret-update", "secret update[:ENV] SECRET", "secret generate"},
 		{"open", "open LINK[:ENV]", "open"},
 		{"config", "config:ENV", "config explain"},
 		{"down", "down[:ENV]", "compose down"},

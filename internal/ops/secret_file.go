@@ -113,20 +113,10 @@ func (providers Providers) writeSecretFile(
 	value []byte,
 	create bool,
 ) error {
-	path, err := secretFilePath(config, alias, file)
+	path, err := writableSecretFile(config, alias, file, create)
 
 	if err != nil {
 		return err
-	}
-
-	if !create {
-		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf(
-				"secret %q has no file at %s; pass --create to create it",
-				alias,
-				relativeSecretFile(config, path),
-			)
-		}
 	}
 
 	providers.trace("write secret %q to %s", alias, path)
@@ -135,6 +125,33 @@ func (providers Providers) writeSecretFile(
 		_, err := out.Write(value)
 		return err
 	})
+}
+
+// writableSecretFile returns the path of the file of a file store that a
+// command writes. Without create the file must exist.
+func writableSecretFile(
+	config project.Effective,
+	alias string,
+	file *project.FileSecret,
+	create bool,
+) (string, error) {
+	path, err := secretFilePath(config, alias, file)
+
+	if err != nil {
+		return "", err
+	}
+
+	if !create {
+		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+			return "", fmt.Errorf(
+				"secret %q has no file at %s; pass --create to create it",
+				alias,
+				relativeSecretFile(config, path),
+			)
+		}
+	}
+
+	return path, nil
 }
 
 // trace prints what a provider does without a command, such as reading a

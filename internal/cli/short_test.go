@@ -157,7 +157,12 @@ func TestShortCommands(t *testing.T) {
 		{"deployment deploy:pr-3 sha-1", "deploy --env pr-3 --image-tag sha-1 app"},
 		// Secrets, links and the configuration.
 		{"secret show:dev api-key", "secret read --env dev api-key"},
-		{"secret update:dev api-key --file key.txt", "secret write --env dev api-key --file key.txt"},
+		{"secret update:dev api-key", "secret generate --replace --env dev api-key"},
+		{"secret-update api-key", "secret generate --replace api-key"},
+		// Without an environment too, though secret is a group of commands.
+		{"secret show api-key", "secret read api-key"},
+		{"secret update api-key", "secret generate --replace api-key"},
+		{"--env dev secret rotate session", "--env dev secret generate --replace session"},
 		{"secret rotate:dev session", "secret generate --replace --env dev session"},
 		{"open:app:dev", "open --env dev app"},
 		{"config:dev", "config explain --env dev"},

@@ -1161,6 +1161,10 @@ func (app *App) holdTunnel(
 const secretEnvHelp = "Without --env, the command runs in local and refuses a secret in Google Secret Manager or\n" +
 	"Kubernetes: pass --env to reach it, or --env local for a local cluster. A secret in a file needs none."
 
+// secretNameHelp tells how the secret commands read a name.
+const secretNameHelp = "A name may leave out what follows its last dot when one secret matches: 'api-key' is short for\n" +
+	"'api-key.secret'. When several match, the command fails and lists them.\n\n"
+
 func (app *App) secretCommands() []*cobra.Command {
 	var readFile, writeFile string
 	var force, create bool
@@ -1175,7 +1179,7 @@ func (app *App) secretCommands() []*cobra.Command {
 				"key of a Kubernetes secret or a file of the project, and prints the value to stdout exactly as\n" +
 				"stored. --file writes it to a file that only you can read instead. A binary value is not printed\n" +
 				"to a terminal unless --force is given. --plan prints the provider command, or the file, without\n" +
-				"reading the secret.\n\n" + secretEnvHelp,
+				"reading the secret.\n\n" + secretNameHelp + secretEnvHelp,
 			args:    cobra.ExactArgs(1),
 			targets: secretTargets,
 			plan:    true,
@@ -1198,19 +1202,24 @@ func (app *App) secretCommands() []*cobra.Command {
 		app.command(spec{
 			use:   "write TARGET",
 			short: "Store a new value of a secret",
-			long: "Write reads a value from stdin, or from a file with --file, and stores it as a secret of taito.yaml:\n" +
-				"as a new version in Google Secret Manager, in the key of a Kubernetes secret, or in its file. The\n" +
+			long: "Write stores a value that you have as a secret of taito.yaml. It reads the value from stdin, or from\n" +
+				"a file with --file; in a terminal, without either, you type it twice, without echo. The value goes\n" +
+				"to a new version in Google Secret Manager, to the key of a Kubernetes secret, or to its file. The\n" +
 				"secret must exist already, unless --create is given: then a missing Secret Manager secret is\n" +
 				"created with automatic replication, a missing Kubernetes secret in its namespace, which must exist,\n" +
-				"and a missing file with mode 0600, in a directory that Taito creates with mode 0700. The\n" +
-				"value is stored exactly as read, including a trailing newline, so pipe it with printf rather than\n" +
-				"echo. Write does not ask for confirmation. --plan prints the provider command that updates the\n" +
-				"secret, which gets the value on stdin, without reading the value or changing the secret. To store\n" +
-				"a random value, use '" + rootName + " secret generate'.\n\n" + secretEnvHelp,
+				"and a missing file with mode 0600, in a directory that Taito creates with mode 0700.\n\n" +
+				"A value from stdin or a file is stored exactly as read, including a trailing newline, so pipe it\n" +
+				"with printf rather than echo. A typed value has no newline; use --file or a pipe for one of several\n" +
+				"lines or of more than 1000 characters. Write does not ask for confirmation. --plan prints the\n" +
+				"provider command that updates the secret, which gets the value on stdin, without reading the value\n" +
+				"or changing the secret. To store a random value, use '" + rootName + " secret generate'.\n\n" + secretNameHelp + secretEnvHelp,
 			args:    cobra.ExactArgs(1),
 			targets: secretTargets,
 			plan:    true,
 			example: examples(
+				"# Type the value in a terminal, without echo",
+				rootName+" secret write --env dev registry-token",
+				"# Pipe the value in",
 				"printf '%s' \"$TOKEN\" | "+rootName+" secret write --env dev registry-token",
 				rootName+" secret write --env dev --file service-account.json service-account",
 				"# Create the secret in its store when it is missing",
@@ -1248,12 +1257,13 @@ func (app *App) secretCommands() []*cobra.Command {
 				"asked or stored. No value is ever shown.\n\n" +
 				"A secret that has a value is left alone: with --all generate goes on with the others, and a secret\n" +
 				"that you name fails the command before anything is stored. --replace stores new values in their\n" +
-				"place, to rotate the secrets; then restart or redeploy what reads the old values. With --all,\n" +
-				"--replace leaves out a secret that another environment, or a pattern such as pr-*, has in the\n" +
-				"same store, and says so; name it to replace it there too. Outside the\n" +
-				"local environment, replacing a value asks for confirmation unless --yes is given; without a\n" +
-				"terminal, --yes is required. --plan lists the secrets with their methods and stores, without\n" +
-				"reading or making a value.\n\n" + secretEnvHelp,
+				"place, to rotate the secrets; then restart or redeploy what reads the old values. A secret without\n" +
+				"a generate setting may hold a value that a person stored, such as a token, so --replace asks you to\n" +
+				"type its new value; pass --type string for a random one. With --all, --replace leaves out a secret\n" +
+				"that another environment, or a pattern such as pr-*, has in the same store, and says so; name it\n" +
+				"to replace it there too. Outside the local environment, replacing a value asks for confirmation\n" +
+				"unless --yes is given; without a terminal, --yes is required. --plan lists the secrets with their methods and stores, without\n" +
+				"reading or making a value.\n\n" + secretNameHelp + secretEnvHelp,
 			args:    cobra.ArbitraryArgs,
 			targets: secretTargets,
 			plan:    true,
@@ -1312,7 +1322,7 @@ func (app *App) secretCommands() []*cobra.Command {
 				"a value is skipped. --all leaves out a secret that another environment, or a pattern such as\n" +
 				"pr-*, has in the same store, and a Kubernetes secret of another namespace, which Taito only reads,\n" +
 				"and says so. Remove asks for confirmation unless --yes is given; without a terminal, --yes is\n" +
-				"required. --plan lists the secrets and their stores without deleting anything.\n\n" + secretEnvHelp,
+				"required. --plan lists the secrets and their stores without deleting anything.\n\n" + secretNameHelp + secretEnvHelp,
 			args:    cobra.ArbitraryArgs,
 			targets: secretTargets,
 			plan:    true,
@@ -1345,6 +1355,10 @@ func (app *App) readSecret(cmd *cobra.Command, alias, destination string, force 
 	config, err := app.resolve()
 
 	if err != nil {
+		return err
+	}
+
+	if alias, err = ops.SecretName(config, alias); err != nil {
 		return err
 	}
 
@@ -1483,9 +1497,38 @@ func (app *App) writeSecret(cmd *cobra.Command, alias, source string, create boo
 		return err
 	}
 
+	if alias, err = ops.SecretName(config, alias); err != nil {
+		return err
+	}
+
 	// A plan does not wait for a value on stdin.
 	if app.plan {
 		return app.planSecret(config, alias, secretPlanOptions{write: true, create: create})
+	}
+
+	// What is wrong with the command comes before the wait for a value.
+	providers := app.providers()
+
+	if err := providers.CheckWriteSecret(config, alias, create); err != nil {
+		return err
+	}
+
+	// At a terminal, reading stdin would wait without a word.
+	if !cmd.Flags().Changed("file") && stdinIsTerminal(app.Stdin) && !ciMode() {
+		value, err := app.typedValue(cmd.Context(), alias, 1)
+
+		if err != nil {
+			return err
+		}
+
+		if err := providers.WriteSecret(cmd.Context(), config, alias, value, create); err != nil {
+			return err
+		}
+
+		return ui.Write(
+			app.Stderr,
+			ui.Text(fmt.Sprintf("Stored a new value of secret %q.", alias)),
+		)
 	}
 
 	data, err := io.ReadAll(input)
@@ -1494,7 +1537,7 @@ func (app *App) writeSecret(cmd *cobra.Command, alias, source string, create boo
 		return fmt.Errorf("read secret input: %w", err)
 	}
 
-	return app.providers().WriteSecret(cmd.Context(), config, alias, data, create)
+	return providers.WriteSecret(cmd.Context(), config, alias, data, create)
 }
 
 // binary reports whether value would garble a terminal: it is not UTF-8 or

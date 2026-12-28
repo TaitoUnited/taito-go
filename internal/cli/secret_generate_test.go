@@ -188,6 +188,8 @@ func TestSecretGenerateAll(t *testing.T) {
 		"dev",
 		"--replace",
 		"--yes",
+		"--type",
+		"string",
 		"session",
 		"other",
 	)

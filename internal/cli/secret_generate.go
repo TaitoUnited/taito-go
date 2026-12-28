@@ -46,10 +46,13 @@ type secretMethod struct {
 	alias    string
 	generate *project.SecretGenerate
 	ref      project.Secret
+	// unset tells that nothing says how the value is made, so that a
+	// person types the one that replaces it.
+	unset bool
 }
 
-// generateSecrets stores new values of the secrets with the given aliases,
-// or with --all of every secret with a generate setting. It never prints a
+// generateSecrets stores new values of the secrets that aliases name, or
+// with --all of every secret with a generate setting. It never prints a
 // value.
 func (app *App) generateSecrets(
 	cmd *cobra.Command,
@@ -110,6 +113,18 @@ func (app *App) generateSecrets(
 
 	if err != nil {
 		return err
+	}
+
+	// Nothing tells that the value of a secret without a method is random:
+	// it may be a token that a person stored, which a random value would
+	// destroy. So the value that replaces it is typed.
+	if options.replace {
+		for i := range selected {
+			if selected[i].generate == nil {
+				selected[i].generate = &project.SecretGenerate{Type: "manual"}
+				selected[i].unset = true
+			}
+		}
 	}
 
 	if options.fromFile != "" {
@@ -200,14 +215,16 @@ func randomSize(method *project.SecretGenerate) []string {
 }
 
 // selectSecrets returns the secrets to generate in alias order, with their
-// methods: forced, or the generate setting of the secret, or a string of 40
-// characters. With all, the secrets with a generate setting.
+// methods: forced, or the generate setting of the secret, or none. With
+// all, the secrets with a generate setting.
 func selectSecrets(
 	config project.Effective,
 	aliases []string,
 	all bool,
 	forced *project.SecretGenerate,
 ) ([]secretMethod, error) {
+	var err error
+
 	if all {
 		aliases = nil
 
@@ -223,11 +240,13 @@ func selectSecrets(
 				config.Path,
 			)
 		}
+	} else if aliases, err = ops.SecretNames(config, aliases); err != nil {
+		return nil, err
 	}
 
 	var selected []secretMethod
 
-	for _, alias := range slices.Compact(slices.Sorted(slices.Values(aliases))) {
+	for _, alias := range aliases {
 		if err := ops.CheckSecretFor(config, alias, "write it"); err != nil {
 			return nil, err
 		}
@@ -386,6 +405,8 @@ func needsPerson(item secretMethod, options generateOptions) string {
 	method := item.generate
 
 	switch {
+	case item.unset:
+		return "has no generate setting, so its new value is typed by hand"
 	case method.Random():
 		return ""
 	case method.Manual():
@@ -422,6 +443,8 @@ func (app *App) checkInteractive(targets []secretMethod, options generateOptions
 		fix := fmt.Sprintf("store the value with '%s secret write %s'", rootName, item.alias)
 
 		switch {
+		case item.unset:
+			fix += " or a random one with --type string"
 		case item.generate.Type == "file":
 			fix = fmt.Sprintf(
 				"give the file with '%s secret generate --from-file PATH %s'",
@@ -501,7 +524,7 @@ func (app *App) secretValue(
 
 		return generated{value: []byte(value)}, err
 	case method.Manual():
-		value, err := app.manualValue(ctx, item.alias, method)
+		value, err := app.typedValue(ctx, item.alias, method.ManualLength())
 
 		return generated{value: value}, err
 	case method.Type == "csrkey":
@@ -806,19 +829,17 @@ func (app *App) certificateKey(
 	return generated{value: key, csr: csr}, nil
 }
 
-// manualValue asks for the value of a manual secret twice, without echo.
-func (app *App) manualValue(
-	ctx context.Context,
-	alias string,
-	method *project.SecretGenerate,
-) ([]byte, error) {
-	minimum := method.ManualLength()
+// typedValue asks for the value of a secret, of at least minimum
+// characters, twice and without echo.
+func (app *App) typedValue(ctx context.Context, alias string, minimum int) ([]byte, error) {
+	question := fmt.Sprintf("Value of secret %q:", alias)
+
+	if minimum > 1 {
+		question = fmt.Sprintf("Value of secret %q (at least %d characters):", alias, minimum)
+	}
 
 	for attempt := 1; ; attempt++ {
-		value, err := app.askHidden(
-			ctx,
-			fmt.Sprintf("Value of secret %q (at least %d characters):", alias, minimum),
-		)
+		value, err := app.askHidden(ctx, question)
 
 		if err != nil {
 			return nil, fmt.Errorf("read the value of secret %q: %w", alias, err)
@@ -835,6 +856,8 @@ func (app *App) manualValue(
 		switch {
 		case value != again:
 			problem = "The values differ."
+		case value == "":
+			problem = "The value is empty."
 		case utf8.RuneCountInString(value) < minimum:
 			problem = fmt.Sprintf("The value has fewer than %d characters.", minimum)
 		default:

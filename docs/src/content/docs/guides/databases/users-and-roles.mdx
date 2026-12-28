@@ -235,7 +235,7 @@ after you rotate a password, to set the new password on the server:
 1. Store a new password:
 
    ```bash
-   taito-go secret generate --env dev --replace app-db-password
+   taito-go secret generate --env dev --replace --type string app-db-password
    ```
 
 2. Set it on the server. Outside `local` the command asks first; pass `--yes`

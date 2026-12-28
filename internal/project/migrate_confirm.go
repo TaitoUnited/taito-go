@@ -25,7 +25,7 @@ var askingCommands = map[string]bool{
 	"db-drop": true, "db-create": true, "db-recreate": true, "db-users": true,
 	"db-import": false, "db-restore": false,
 	"env-destroy": true, "environment-destroy": true, "environment-down": true,
-	"secret-rotate": true,
+	"secret-rotate": true, "secret-update": true,
 }
 
 // ciCommands are the commands, by the key of their words, that the Bash

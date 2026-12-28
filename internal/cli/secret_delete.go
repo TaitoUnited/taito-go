@@ -83,11 +83,17 @@ func (app *App) deleteSecrets(cmd *cobra.Command, aliases []string, options dele
 	return app.removeSecrets(cmd.Context(), config, selected)
 }
 
-// namedSecrets returns the secrets with the given aliases, in alias order.
-func namedSecrets(config project.Effective, aliases []string) ([]secretMethod, error) {
+// namedSecrets returns the secrets that names stand for, in alias order.
+func namedSecrets(config project.Effective, names []string) ([]secretMethod, error) {
+	aliases, err := ops.SecretNames(config, names)
+
+	if err != nil {
+		return nil, err
+	}
+
 	var selected []secretMethod
 
-	for _, alias := range slices.Compact(slices.Sorted(slices.Values(aliases))) {
+	for _, alias := range aliases {
 		if err := ops.CheckSecretFor(config, alias, "delete it"); err != nil {
 			return nil, err
 		}

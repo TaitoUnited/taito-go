@@ -420,7 +420,7 @@ func TestSecretFileStoreWorksWithoutEnv(t *testing.T) {
 	}
 
 	if out := call(
-		"", "secret", "generate", "--replace", "--verbose", "file-token",
+		"", "secret", "generate", "--replace", "--type", "string", "--verbose", "file-token",
 	); out.err != nil || !strings.Contains(out.stderr, file) {
 		t.Errorf("generate --replace: %q: %v", out.stderr, out.err)
 	}

@@ -43,7 +43,7 @@ func (app *App) secretExportCommand() *cobra.Command {
 			"The files stay until you remove them. Remove the directory when the job is done, also when the\n" +
 			"job fails, such as with 'trap \"rm -rf DIR\" EXIT' in a script. For one command that needs secret\n" +
 			"files, the secretFiles setting of a task writes them to a private directory and removes them\n" +
-			"when the task ends. --plan lists the secrets and their files without reading a value.\n\n" + secretEnvHelp,
+			"when the task ends. --plan lists the secrets and their files without reading a value.\n\n" + secretNameHelp + secretEnvHelp,
 		args:    cobra.ArbitraryArgs,
 		targets: secretTargets,
 		plan:    true,
@@ -105,6 +105,8 @@ func (app *App) exportSecrets(cmd *cobra.Command, aliases []string, options expo
 
 	if options.all {
 		aliases = slices.Sorted(maps.Keys(config.Secrets))
+	} else if aliases, err = ops.SecretNames(config, aliases); err != nil {
+		return err
 	}
 
 	files := map[string]string{}

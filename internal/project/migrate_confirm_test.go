@@ -48,6 +48,11 @@ func TestRewriteAddsConfirmations(t *testing.T) {
 			`run: taito-go deployment deploy:dev --yes "${TAG}"`},
 		{".github/workflows/cleanup.yaml", "run: taito db drop:prod --yes",
 			"run: taito-go db drop:prod --yes"},
+		// secret update is secret rotate, in both versions.
+		{".github/workflows/cleanup.yaml", "run: taito secret update:dev api-key",
+			"run: taito-go secret update:dev --yes api-key"},
+		{"package.json", `"token": "taito secret update:dev api-key"`,
+			`"token": "taito-go secret update:dev api-key"`},
 		// A container of local is a target, not an environment.
 		{".github/workflows/cleanup.yaml", "run: taito stop:server", "run: taito-go stop:server"},
 		{".github/workflows/cleanup.yaml", "run: taito db import:local data.sql",
@@ -90,6 +95,9 @@ func TestConfirmationsOutsideCI(t *testing.T) {
 		{"scripts/other.sh", "taito-go down:prod && echo done", true},
 		{"scripts/other.sh", "taito-go db drop:pr-1 --yes", false},
 		{"scripts/other.sh", "taito-go db recreate", true},
+		{"scripts/other.sh", "taito-go secret update:dev api-key", true},
+		{"scripts/other.sh", "taito-go secret rotate:dev api-key", true},
+		{"scripts/other.sh", "taito-go secret show:dev api-key", false},
 		{"scripts/other.sh", "taito-go down", false},
 		{"scripts/other.sh", "taito-go db import:local data.sql", false},
 		{"scripts/other.sh", "taito-go db import:dev data.sql", true},

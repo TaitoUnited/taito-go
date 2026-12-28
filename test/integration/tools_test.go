@@ -534,6 +534,19 @@ func (r *running) interrupt() result {
 	}
 }
 
+// stop returns what the command has printed, and interrupts it first when
+// it is still running.
+func (r *running) stop() string {
+	r.t.Helper()
+
+	select {
+	case <-r.done:
+		return r.stdout.String()
+	default:
+		return r.interrupt().stdout
+	}
+}
+
 // ownedByUser reports whether a file belongs to the user of the test.
 func ownedByUser(info os.FileInfo) bool {
 	stat, ok := info.Sys().(*syscall.Stat_t)

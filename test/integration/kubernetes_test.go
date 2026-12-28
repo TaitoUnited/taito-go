@@ -490,16 +490,18 @@ kubernetes:
 		}
 
 		// Without an index, logs shows the pod that is not running. Its
-		// container has exited, so that following its logs ends by itself.
-		if failing := other.ok(
-			"", "kubernetes", "logs", "--env", "local", "job",
-		); !strings.Contains(failing, "job-z-failing") ||
-			!strings.Contains(failing, "\nfailing-line\n") ||
+		// container has exited, so following its logs usually ends by
+		// itself; the test does not wait for that, because a container that
+		// restarts at that moment keeps the command open.
+		logs := other.start("kubernetes", "logs", "--env", "local", "job")
+		logs.waitFor("failing-line\n")
+
+		if failing := logs.stop(); !strings.Contains(failing, "job-z-failing") ||
 			strings.Contains(failing, "\nhealthy-line\n") {
 			t.Fatalf("logs of the failing pod: %s", failing)
 		}
 
-		logs := other.start("kubernetes", "logs", "--env", "local", "pair", "0", "sidecar")
+		logs = other.start("kubernetes", "logs", "--env", "local", "pair", "0", "sidecar")
 		logs.waitFor("sidecar-line\n")
 
 		if out := logs.interrupt(); out.code != 130 ||

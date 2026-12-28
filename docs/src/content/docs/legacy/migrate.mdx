@@ -3,7 +3,7 @@ title: Migrate from the Bash version
 description: Move a project from Taito CLI (Bash) to the Go version with taito-go config migrate, from taito-config.sh to a taito.yaml that needs nothing of the Bash version.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps } from "@astrojs/starlight/components";
 
 Move a project from Taito CLI (Bash), the version that reads
 `taito-config.sh`, to the Go version, which reads `taito.yaml`. This page is
@@ -747,7 +747,7 @@ same, so `taito-go test:server:dev` keeps working:
 ```yaml title="taito.yaml"
 tasks:
   test-server:
-    command: '…runs each suite of server/test-suites…'
+    command: "…runs each suite of server/test-suites…"
     compose:
       files: [docker-compose-cicd.yaml]
       service: orders-server-cicd
@@ -1034,6 +1034,11 @@ deployments:
 - **`workflows`** and **`lifecycle`** make `taito-go env apply:dev`,
   `env destroy:dev` and `deploy:dev TAG` run the modules that the Bash
   version ran for each. See [Deployment workflows](/guides/deploy/workflows/).
+- **The image tag of a destroy.** `taito-go down:dev` and `env destroy:dev`
+  need no `--image-tag`: like the Bash version, they give the files of
+  `render` a placeholder, which is `none`. `env apply:dev` needs
+  `--image-tag` when a file reads `TAITO_IMAGE_TAG`. See
+  [Pass variables to a module](/guides/deploy/terraform/#pass-variables-to-a-module).
 
 The items:
 
@@ -1379,7 +1384,9 @@ becomes `taito-go`:
 A step that ran the image of the Bash version with the command as its
 arguments becomes a `run` step that calls `taito-go`, with the command
 converted as on any other line. The first such step of a job gets the setup
-step of the action before it, unless the job has one:
+step of the action before it, unless the job has one. In a composite action
+of your own, also give the step `version`; see
+[Inside a composite action](/guides/ci-cd/github-actions/#inside-a-composite-action):
 
 ```diff
 +      - uses: TaitoUnited/taito-go@v1.0.0-preview.10
@@ -1684,7 +1691,7 @@ variables:
   company: acme
   default_password: secret1234
   domain: orders-dev.example.com
-  kubernetes_replicas: '1'
+  kubernetes_replicas: "1"
 
 databases:
   database:
@@ -1760,7 +1767,7 @@ environments:
   prod:
     variables:
       domain: orders.example.com
-      kubernetes_replicas: '2'
+      kubernetes_replicas: "2"
     databases:
       database:
         name: orders_prod
@@ -1898,7 +1905,7 @@ environment, with `${env.name}` and `${env.suffix}` in place of the name:
 
 ```yaml title="taito.yaml"
 environments:
-  'pr-*':
+  "pr-*":
     extends: dev
     databases:
       database:

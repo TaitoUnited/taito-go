@@ -6,6 +6,13 @@ This project adheres to [Semantic Versioning](https://semver.org/). The Go versi
 
 ## Unreleased
 
+### Commands
+
+- **New: `secret add [NAME]` declares a secret and sets its value.** Adding a secret took an edit of `taito.yaml` and then `secret generate` or `secret write`. `secret add` writes the entry after the last secret of the `secrets` section, in `.taito/secrets.yaml` when the project has that part, without changing another line, and sets the value. In a terminal it asks for the name, the suffix of the name where the stores use it, and how the value is made, shows the declaration before it writes it, and then offers the other environments one by one. `--type`, `--length`, `--from-file`, `--from-env` and `--declare-only` answer the questions without a terminal. It ends with a summary of the environments and with what is left: the settings that give the secret to what reads it, and the command for each environment without a value. When the value cannot be set, the declaration stays and the command says so.
+- **`--from-env ENV` copies secret values between environments.** `secret write --from-env dev NAME`, `secret generate --from-env dev NAME` and `secret rotate NAME --from-env dev` store the value that the secret has in another environment, such as that of `dev` for local development. `secret generate --all --from-env dev` copies every secret that `dev` has and the environment lacks. The value is not printed.
+- **`environment apply` no longer pauses silently while it checks the secrets.** It looked up each secret in its store one after another and printed nothing, which took a long time in a project with many secrets in Google Secret Manager. It now prints `Checking the values of 21 secrets of dev (leave out with --skip-secrets)...` first, looks up eight secrets at a time, and ends with `All 21 secrets have a value.` `secret generate` checks its secrets the same way. With `--verbose` the lookups run one by one, so that their commands are printed in order.
+- **A secret that is not declared.** The error of a name that is not under `secrets` now ends with the command that adds it, `taito-go secret add NAME`.
+
 ### Migration
 
 - **`config migrate` leaves out an environment that `taito_environments` does not list.** The configuration of full-stack-template tests `canary` by name and runs it with the settings of `prod`, so every project of that template got a `canary` environment, also when it never deployed one. Such an environment is now left out, with a review note and an item under "Decide" in the checklist. Name it with `--env`, as in `--env dev,prod,canary`, or add `--include-template-patterns`, to write it as before.

@@ -27,6 +27,10 @@ func TestMain(m *testing.M) {
 	// tests of the policy for agents set the environment themselves.
 	_ = os.Setenv(agentVariable, "0")
 
+	// The recording runner answers calls in their order, so the secrets
+	// are looked up one by one.
+	secretCheckWorkers = 1
+
 	// The symbols of styled output depend on the locale.
 	_ = os.Setenv("LC_ALL", "C.UTF-8")
 

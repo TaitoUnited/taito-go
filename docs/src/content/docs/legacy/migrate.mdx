@@ -2140,23 +2140,29 @@ checklist. `--values` passes a file without variables to Helm as it is. See
 
 ### Secrets, links and configuration
 
-| Bash version                         | Go version, alias                                  | Full command                                                              |
-| ------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------- |
-| `taito secret show:ENV NAME`         | `taito-go secret show:ENV NAME`                    | `taito-go secret read --env ENV NAME`                                     |
-| `taito secret update:ENV NAME`       | `taito-go secret update:ENV NAME`                  | `taito-go secret generate --env ENV --replace NAME`                       |
-| `taito secret rotate:ENV NAME`       | `taito-go secret rotate:ENV NAME`                  | `taito-go secret generate --env ENV --replace NAME`                       |
-| `taito secret export:ENV`            | `taito-go secret export:ENV --dir DIRECTORY --all` | `taito-go secret export --env ENV --dir DIRECTORY --all`                  |
-| `taito secret copy between:A:B NAME` | None                                               | `taito-go secret read --env A NAME \| taito-go secret write --env B NAME` |
-| `taito open NAME[:ENV]`              | `taito-go open NAME[:ENV]`                         | `taito-go open --env ENV NAME`; `taito-go links` lists them               |
-| `taito config:ENV`                   | `taito-go config:ENV`                              | `taito-go config explain --env ENV`                                       |
-| `taito check`, `trouble`             | None                                               | `taito-go doctor`                                                         |
-| `taito random string LENGTH`         | None                                               | `taito-go random string [LENGTH]`                                         |
+| Bash version                         | Go version, alias                                  | Full command                                                |
+| ------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------- |
+| `taito secret show:ENV NAME`         | `taito-go secret show:ENV NAME`                    | `taito-go secret read --env ENV NAME`                       |
+| `taito secret update:ENV NAME`       | `taito-go secret update:ENV NAME`                  | `taito-go secret generate --env ENV --replace NAME`         |
+| `taito secret rotate:ENV NAME`       | `taito-go secret rotate:ENV NAME`                  | `taito-go secret generate --env ENV --replace NAME`         |
+| `taito secret export:ENV`            | `taito-go secret export:ENV --dir DIRECTORY --all` | `taito-go secret export --env ENV --dir DIRECTORY --all`    |
+| `taito secret copy between:A:B NAME` | None                                               | `taito-go secret write --env B --create --from-env A NAME`  |
+| `taito open NAME[:ENV]`              | `taito-go open NAME[:ENV]`                         | `taito-go open --env ENV NAME`; `taito-go links` lists them |
+| `taito config:ENV`                   | `taito-go config:ENV`                              | `taito-go config explain --env ENV`                         |
+| `taito check`, `trouble`             | None                                               | `taito-go doctor`                                           |
+| `taito random string LENGTH`         | None                                               | `taito-go random string [LENGTH]`                           |
 
 `secret update` and `secret rotate` are one command, as in the Bash version:
 a `random` secret gets a new random value, and the command asks for the value
 of a `manual` secret. A secret whose method the migration could not convert has
 no `generate` setting; the command asks for its value too. To store a value
 from a pipe or a file, use `taito-go secret write`.
+
+New in the Go version: `taito-go secret add NAME` declares a secret in
+`taito.yaml` and sets its value in one command, where the Bash version took
+an edit of `taito_secrets` and then `taito secret rotate`. `--from-env` on
+`secret write`, `generate` and `rotate` copies the value of another
+environment. See [Add a secret](/guides/secrets/add-a-secret/).
 
 `NAME` works without its suffix, such as `api-key` for `api-key.secret`, when
 that fits one secret. The Bash version ran a command on every secret whose

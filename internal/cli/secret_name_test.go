@@ -135,7 +135,8 @@ func TestSecretCommandsRefuseAnUnclearName(t *testing.T) {
 			"db-ssl": `"db-ssl" is short for several secrets: db-ssl.ca, db-ssl.key; give the whole name`,
 			"token": `configure secret target "token" in ` + filepath.Join(directory, "taito.yaml") +
 				`; secrets with "token" in the name: mail-token.secret`,
-			"nothing": `configure secret target "nothing" in ` + filepath.Join(directory, "taito.yaml"),
+			"nothing": `configure secret target "nothing" in ` + filepath.Join(directory, "taito.yaml") +
+				": it is not under secrets; declare it and set its value with 'taito-go secret add nothing'",
 		} {
 			args := append(strings.Fields(command), name)
 			out := namedRun(t, directory, failingInput{t}, args...)

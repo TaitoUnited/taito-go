@@ -127,6 +127,7 @@ var effects = map[string]string{
 	"terraform module apply": effectChange,
 
 	"secret read":     effectSecrets,
+	"secret add":      effectChange,
 	"secret write":    effectChange,
 	"secret generate": effectChange,
 	"secret remove":   effectDestructive,

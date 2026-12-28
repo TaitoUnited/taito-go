@@ -1138,6 +1138,7 @@ var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not 
 	"image load FILE":                         "An image archive, such as one from docker save, relative to the project root.",
 	"image load [FILE ...]":                   "More image archives.",
 	"database TARGET":                         "A database of `databases` in taito.yaml.",
+	"secret add [NAME]":                       "The name of the new secret, such as `api-key.secret` or `api-key`. Without it, the command asks in a terminal.",
 	"secret generate [TARGET ...]":            "Secrets of `secrets` in taito.yaml. Leave them out with `--all`.",
 	"secret remove [TARGET ...]":              "Secrets of `secrets` in taito.yaml. Leave them out with `--all`.",
 	"secret export [TARGET ...]":              "Secrets of `secrets` in taito.yaml. Leave them out with `--all`.",

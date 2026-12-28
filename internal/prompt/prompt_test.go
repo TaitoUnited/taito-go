@@ -63,3 +63,34 @@ func TestReadLineContextReturnsTheCauseWhenCancelled(t *testing.T) {
 		t.Fatalf("read %q, %v", line, err)
 	}
 }
+
+// Without a terminal Select prints the choices with numbers and reads one;
+// nothing picks the first, and anything else is an error.
+func TestSelectByNumber(t *testing.T) {
+	choices := Choices{
+		Options:  []string{"first", "second"},
+		Render:   func(int) []string { return []string{"Pick", "1. first", "2. second"} },
+		Answered: func(int) string { return "" },
+	}
+
+	for answer, want := range map[string]int{"2\n": 1, "\n": 0, "1": 0} {
+		var out strings.Builder
+
+		got, err := Select(context.Background(), strings.NewReader(answer), &out, choices)
+
+		if err != nil || got != want || !strings.Contains(out.String(), "2. second\n") {
+			t.Errorf("%q: %d, %v\n%s", answer, got, err, out.String())
+		}
+	}
+
+	for _, answer := range []string{"", "3\n", "x\n"} {
+		if _, err := Select(
+			context.Background(),
+			strings.NewReader(answer),
+			io.Discard,
+			choices,
+		); err == nil {
+			t.Errorf("%q was accepted", answer)
+		}
+	}
+}

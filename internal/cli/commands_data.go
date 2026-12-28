@@ -1183,7 +1183,7 @@ const secretNameHelp = "A name may leave out what follows its last dot when one 
 	"'api-key.secret'. When several match, the command fails and lists them.\n\n"
 
 func (app *App) secretCommands() []*cobra.Command {
-	var readFile, writeFile string
+	var readFile, writeFile, writeFrom string
 	var force, create bool
 	var generating generateOptions
 	var deleting deleteOptions
@@ -1245,11 +1245,13 @@ func (app *App) secretCommands() []*cobra.Command {
 			flags: func(flags *pflag.FlagSet) {
 				flags.StringVar(&writeFile, "file", "",
 					"read the value from a file instead of stdin")
+				flags.StringVar(&writeFrom, "from-env", "",
+					"copy the value from this environment instead of reading it")
 				flags.BoolVar(&create, "create", false,
 					"create the secret in its store when it does not exist")
 			},
 			run: func(cmd *cobra.Command, args []string) error {
-				return app.writeSecret(cmd, args[0], writeFile, create)
+				return app.writeSecret(cmd, args[0], writeFile, writeFrom, create)
 			},
 		}),
 		app.command(spec{
@@ -1319,6 +1321,8 @@ func (app *App) secretCommands() []*cobra.Command {
 					0,
 					"the number of characters of a string, or of words, or the shortest manual value (default 40 characters, 6 words, 8)",
 				)
+				flags.StringVar(&generating.fromEnv, "from-env", "",
+					"copy the values from this environment instead of making new ones")
 				flags.BoolVar(&generating.replace, "replace", false,
 					"replace the values of secrets that have one")
 				flags.BoolVar(&generating.all, "all", false, "every secret with a generate setting")
@@ -1360,6 +1364,7 @@ func (app *App) secretCommands() []*cobra.Command {
 			},
 		}),
 		app.secretExportCommand(),
+		app.secretAddCommand(),
 	}
 }
 
@@ -1489,8 +1494,12 @@ func (app *App) planSecret(
 	return app.writePlan(plan)
 }
 
-func (app *App) writeSecret(cmd *cobra.Command, alias, source string, create bool) error {
+func (app *App) writeSecret(cmd *cobra.Command, alias, source, from string, create bool) error {
 	input := app.Stdin
+
+	if from != "" && cmd.Flags().Changed("file") {
+		return usageErrorf(cmd, "give the value with --file or --from-env, not both")
+	}
 
 	if cmd.Flags().Changed("file") {
 		if source == "" {
@@ -1518,6 +1527,19 @@ func (app *App) writeSecret(cmd *cobra.Command, alias, source string, create boo
 		return err
 	}
 
+	var copied project.Effective
+
+	if from != "" {
+		if from == config.Environment {
+			return usageErrorf(cmd, "--from-env %s is the environment of the command; name another",
+				from)
+		}
+
+		if copied, err = app.resolveFor(from); err != nil {
+			return err
+		}
+	}
+
 	// A plan does not wait for a value on stdin.
 	if app.plan {
 		return app.planSecret(config, alias, secretPlanOptions{write: true, create: create})
@@ -1528,6 +1550,22 @@ func (app *App) writeSecret(cmd *cobra.Command, alias, source string, create boo
 
 	if err := providers.CheckWriteSecret(config, alias, create); err != nil {
 		return err
+	}
+
+	if from != "" {
+		value, err := providers.ReadSecret(cmd.Context(), copied, alias)
+
+		if err != nil {
+			return fmt.Errorf("read secret %q of %s: %w", alias, from, err)
+		}
+
+		if err := providers.WriteSecret(cmd.Context(), config, alias, value, create); err != nil {
+			return err
+		}
+
+		return ui.Write(app.Stderr, ui.Text(fmt.Sprintf(
+			"Copied secret %q from %s to %s.", alias, from, config.Environment,
+		)))
 	}
 
 	// At a terminal, reading stdin would wait without a word.

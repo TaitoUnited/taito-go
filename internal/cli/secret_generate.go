@@ -29,6 +29,9 @@ type generateOptions struct {
 	// fromFile is the file that holds the value of a file secret, or the
 	// users of an htpasswd secret; "-" is stdin.
 	fromFile string
+	// fromEnv is the environment whose values of the secrets are copied,
+	// instead of making new ones.
+	fromEnv string
 	// skipHint is added to the error of a secret that needs a person, such
 	// as the option of environment apply that leaves the secrets out.
 	skipHint string
@@ -79,6 +82,11 @@ func (app *App) generateSecrets(
 		return usageErrorf(cmd, "--from-file gives the value of one secret; name that secret")
 	case flags.Changed("from-file") && options.fromFile == "":
 		return usageErrorf(cmd, "specify the file with --from-file=PATH, or - for stdin")
+	case options.fromEnv != "" && (override || flags.Changed("from-file")):
+		return usageErrorf(
+			cmd,
+			"--from-env copies the values as they are; leave out --type, --length and --from-file",
+		)
 	}
 
 	var forced *project.SecretGenerate
@@ -109,10 +117,46 @@ func (app *App) generateSecrets(
 		return err
 	}
 
-	selected, err := selectSecrets(config, aliases, options.all, forced)
+	var source project.Effective
+
+	if options.fromEnv != "" {
+		if options.fromEnv == config.Environment {
+			return usageErrorf(
+				cmd,
+				"--from-env %s is the environment of the command; name another",
+				options.fromEnv,
+			)
+		}
+
+		if source, err = app.resolveFor(options.fromEnv); err != nil {
+			return err
+		}
+
+		// Every secret can be copied, with a generate setting or without.
+		if options.all {
+			aliases = slices.Sorted(maps.Keys(config.Secrets))
+		}
+	}
+
+	selected, err := selectSecrets(
+		config,
+		aliases,
+		options.all && options.fromEnv == "",
+		forced,
+	)
 
 	if err != nil {
 		return err
+	}
+
+	if options.fromEnv != "" {
+		if app.plan {
+			plan := app.writeSecretListPlan
+
+			return plan(config, "copy:"+options.fromEnv, selected, options.replace)
+		}
+
+		return app.storeGenerated(cmd, config, selected, options, &source)
 	}
 
 	// Nothing tells that the value of a secret without a method is random:
@@ -149,7 +193,7 @@ func (app *App) generateSecrets(
 		return app.writeSecretListPlan(config, "generate", selected, options.replace)
 	}
 
-	return app.storeGenerated(cmd, config, selected, options)
+	return app.storeGenerated(cmd, config, selected, options, nil)
 }
 
 // unsharedSecrets leaves out of selected the secrets that another
@@ -279,24 +323,15 @@ func (app *App) storeGenerated(
 	config project.Effective,
 	selected []secretMethod,
 	options generateOptions,
+	source *project.Effective,
 ) error {
 	ctx := cmd.Context()
 	providers := app.providers()
 
-	var missing, existing []secretMethod
+	existing, missing, _, err := app.secretsWithValues(ctx, config, selected, "")
 
-	for _, item := range selected {
-		_, found, err := providers.FindSecret(ctx, config, item.alias)
-
-		if err != nil {
-			return err
-		}
-
-		if found {
-			existing = append(existing, item)
-		} else {
-			missing = append(missing, item)
-		}
+	if err != nil {
+		return err
 	}
 
 	targets := missing
@@ -355,22 +390,30 @@ func (app *App) storeGenerated(
 		}
 	}
 
-	// The secrets that need a person fail before any prompt, so that a
-	// run without a terminal asks for nothing and stores nothing.
-	if err := app.checkInteractive(targets, options); err != nil {
-		return err
-	}
-
 	values := make([]generated, len(targets))
 
-	for i, item := range targets {
-		value, err := app.secretValue(ctx, item, options)
+	if source != nil {
+		var err error
 
-		if err != nil {
+		if targets, values, err = app.copiedValues(ctx, *source, targets, options.all); err != nil {
+			return err
+		}
+	} else {
+		// The secrets that need a person fail before any prompt, so that a
+		// run without a terminal asks for nothing and stores nothing.
+		if err := app.checkInteractive(targets, options); err != nil {
 			return err
 		}
 
-		values[i] = value
+		for i, item := range targets {
+			value, err := app.secretValue(ctx, item, options)
+
+			if err != nil {
+				return err
+			}
+
+			values[i] = value
+		}
 	}
 
 	for i, item := range targets {
@@ -384,10 +427,18 @@ func (app *App) storeGenerated(
 			return err
 		}
 
-		if err := ui.Write(
-			app.Stderr,
-			ui.Text(fmt.Sprintf("Stored a new value of secret %q.", item.alias)),
-		); err != nil {
+		stored := fmt.Sprintf("Stored a new value of secret %q.", item.alias)
+
+		if source != nil {
+			stored = fmt.Sprintf(
+				"Copied secret %q from %s to %s.",
+				item.alias,
+				source.Environment,
+				config.Environment,
+			)
+		}
+
+		if err := ui.Write(app.Stderr, ui.Text(stored)); err != nil {
 			return err
 		}
 
@@ -397,6 +448,52 @@ func (app *App) storeGenerated(
 	}
 
 	return nil
+}
+
+// copiedValues reads the values of targets from the environment of source.
+// A secret that has no value there fails the command when it is named, and
+// with all is left out with a note. Every value is read before the first
+// is stored.
+func (app *App) copiedValues(
+	ctx context.Context,
+	source project.Effective,
+	targets []secretMethod,
+	all bool,
+) ([]secretMethod, []generated, error) {
+	var (
+		copied []secretMethod
+		values []generated
+	)
+
+	for _, item := range targets {
+		if _, declared := source.Secrets[item.alias]; !declared && all {
+			continue
+		}
+
+		value, found, err := app.providers().FindSecret(ctx, source, item.alias)
+
+		switch {
+		case err != nil:
+			return nil, nil, fmt.Errorf("read secret %q of %s: %w", item.alias,
+				source.Environment, err)
+		case !found && all:
+			if err := ui.Write(app.Stderr, ui.Text(fmt.Sprintf(
+				"Left out secret %q, which has no value in %s.", item.alias, source.Environment,
+			))); err != nil {
+				return nil, nil, err
+			}
+
+			continue
+		case !found:
+			return nil, nil, fmt.Errorf("secret %q has no value in %s to copy", item.alias,
+				source.Environment)
+		}
+
+		copied = append(copied, item)
+		values = append(values, generated{value: value})
+	}
+
+	return copied, values, nil
 }
 
 // needsPerson tells what a secret needs that a run without a terminal
@@ -838,14 +935,32 @@ func (app *App) typedValue(ctx context.Context, alias string, minimum int) ([]by
 		question = fmt.Sprintf("Value of secret %q (at least %d characters):", alias, minimum)
 	}
 
+	warn := func(problem string) error {
+		return ui.Write(app.Stderr, ui.Note(ui.Warn, notePrefix, problem))
+	}
+
+	return app.typedValueAsked(ctx, alias, minimum, question, "The same value again:",
+		app.askHidden, warn)
+}
+
+// typedValueAsked is typedValue with its two questions, the way to ask
+// them and the way to say what is wrong with an answer.
+func (app *App) typedValueAsked(
+	ctx context.Context,
+	alias string,
+	minimum int,
+	question, repeat string,
+	ask func(context.Context, string) (string, error),
+	warn func(problem string) error,
+) ([]byte, error) {
 	for attempt := 1; ; attempt++ {
-		value, err := app.askHidden(ctx, question)
+		value, err := ask(ctx, question)
 
 		if err != nil {
 			return nil, fmt.Errorf("read the value of secret %q: %w", alias, err)
 		}
 
-		again, err := app.askHidden(ctx, "The same value again:")
+		again, err := ask(ctx, repeat)
 
 		if err != nil {
 			return nil, fmt.Errorf("read the value of secret %q: %w", alias, err)
@@ -872,10 +987,7 @@ func (app *App) typedValue(ctx context.Context, alias string, minimum int) ([]by
 			)
 		}
 
-		if err := ui.Write(
-			app.Stderr,
-			ui.Note(ui.Warn, notePrefix, problem+" Try again."),
-		); err != nil {
+		if err := warn(problem + " Try again."); err != nil {
 			return nil, err
 		}
 	}
@@ -894,12 +1006,14 @@ var readHidden = func(ctx context.Context, in io.Reader) (string, error) {
 // secretListPlan is the plan of a command on several secrets, such as
 // secret generate: their names, stores and methods, never values.
 type secretListPlan struct {
-	SchemaVersion int              `json:"schemaVersion"`
-	ConfigPath    string           `json:"configPath"`
-	Environment   string           `json:"environment,omitempty"`
-	Operation     string           `json:"operation"`
-	Replace       bool             `json:"replace,omitempty"`
-	Secrets       []secretPlanItem `json:"secrets"`
+	SchemaVersion int    `json:"schemaVersion"`
+	ConfigPath    string `json:"configPath"`
+	Environment   string `json:"environment,omitempty"`
+	Operation     string `json:"operation"`
+	Replace       bool   `json:"replace,omitempty"`
+	// From is the environment that the values are copied from.
+	From    string           `json:"from,omitempty"`
+	Secrets []secretPlanItem `json:"secrets"`
 }
 
 // secretPlanItem is one secret of a secretListPlan.
@@ -929,6 +1043,10 @@ func (app *App) writeSecretListPlan(
 		Replace:       replace,
 	}
 
+	if from, copies := strings.CutPrefix(operation, "copy:"); copies {
+		operation, plan.Operation, plan.From = "copy", "copy", from
+	}
+
 	for _, item := range selected {
 		entry := secretPlanItem{Secret: item.alias, Store: item.ref.Store()}
 
@@ -953,6 +1071,12 @@ func (app *App) writeSecretListPlan(
 		switch {
 		case operation == "delete":
 			text.line("# Delete", "the values of these secrets, from their stores")
+		case plan.From != "" && replace:
+			text.line("# Copy", "the values of these secrets from "+plan.From+
+				", replacing the ones they have")
+		case plan.From != "":
+			text.line("# Copy", "the values of these secrets from "+plan.From+
+				" where they have none; the others are left alone")
 		case replace:
 			text.line("# Generate", "new values of these secrets, replacing the ones they have")
 		default:

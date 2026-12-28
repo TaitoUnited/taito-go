@@ -214,7 +214,9 @@ database, unless you pass `--yes`. Without a terminal, and in CI/CD, it goes
 on without asking.
 
 - **`--skip-secrets`** leaves the secrets out, for example when Terraform
-  creates them.
+  creates them. Apply looks up each secret in its store first, and says so:
+  `Checking the values of 21 secrets of dev (leave out with --skip-secrets)...`.
+  With many secrets in a remote store this takes some seconds.
 - **`--skip-databases`** leaves the databases out, for example when you
   cannot reach the database server from where you apply.
 - A database without `create: true` is not touched.

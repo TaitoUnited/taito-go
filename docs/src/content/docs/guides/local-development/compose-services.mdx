@@ -113,6 +113,10 @@ compose:
         API_KEY: api-key
 ```
 
+The secrets must be under `secrets`. `taito-go secret add NAME` declares a new
+one, sets its value and prints the lines to add here; see
+[Add a secret](/guides/secrets/add-a-secret/).
+
 Prefer `secretFiles`. Anyone who may run `docker inspect` on the container can
 read its environment variables, and a file is not shown there.
 

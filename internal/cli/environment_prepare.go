@@ -241,22 +241,30 @@ func (app *App) prepareEnvironment(
 	}
 
 	if len(prepared.secrets) > 0 {
-		var missing []secretMethod
+		_, missing, announced, err := app.secretsWithValues(
+			ctx,
+			config,
+			prepared.secrets,
+			" (leave out with "+skipSecretsOption+")",
+		)
 
-		for _, item := range prepared.secrets {
-			_, found, err := app.providers().FindSecret(ctx, config, item.alias)
-
-			if err != nil {
-				return err
-			}
-
-			if !found {
-				missing = append(missing, item)
-			}
+		if err != nil {
+			return err
 		}
 
 		switch {
 		case len(missing) == 0:
+			if announced {
+				text := fmt.Sprintf("All %d secrets have a value.", len(prepared.secrets))
+
+				if len(prepared.secrets) == 1 {
+					text = "The secret has a value."
+				}
+
+				if err := say(ui.Good, "%s", text); err != nil {
+					return err
+				}
+			}
 		case options.dryRun:
 			if err := say(ui.Warn, "Dry run: would generate the values of %s, which have none.",
 				secretsNoun(missing)); err != nil {
@@ -275,7 +283,7 @@ func (app *App) prepareEnvironment(
 
 			if err := app.storeGenerated(cmd, config, missing, generateOptions{
 				skipHint: ", or pass " + skipSecretsOption + " to apply without generating secrets",
-			}); err != nil {
+			}, nil); err != nil {
 				return err
 			}
 		}

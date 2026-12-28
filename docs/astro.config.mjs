@@ -313,6 +313,7 @@ export default defineConfig({
                 {
                   label: 'Secrets',
                   items: [
+                    'guides/secrets/add-a-secret',
                     'guides/secrets/read-and-write',
                     'guides/secrets/generated-secrets',
                     'guides/secrets/secret-stores',

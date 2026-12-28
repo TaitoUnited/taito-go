@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
@@ -46,10 +47,25 @@ func SecretName(config project.Effective, name string) (string, error) {
 	err := fmt.Errorf("configure secret target %q in %s", name, config.Path)
 
 	if len(near) > 0 {
-		err = fmt.Errorf("%w; secrets with %q in the name: %s", err, name, strings.Join(near, ", "))
+		return "", fmt.Errorf(
+			"%w; secrets with %q in the name: %s",
+			err,
+			name,
+			strings.Join(near, ", "),
+		)
 	}
 
-	return "", err
+	return "", fmt.Errorf("%w: %s", err, undeclaredSecret(name))
+}
+
+// undeclaredSecret tells what to do about a secret name that is not under
+// secrets: the command that declares it and sets its value.
+func undeclaredSecret(name string) string {
+	return fmt.Sprintf(
+		"it is not under secrets; declare it and set its value with '%s secret add %s'",
+		cliname.Command,
+		name,
+	)
 }
 
 // SecretNames is SecretName for several names. It returns the secrets in

@@ -3,7 +3,7 @@ title: Variables
 description: Give the files of a project, such as Compose files, Terraform modules and Helm values, the values that taito.yaml has no setting for.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside } from "@astrojs/starlight/components";
 
 A variable is a named value of the project, such as a domain name, a cloud
 region or a feature switch, that the files of the project read. You define
@@ -85,6 +85,43 @@ Variable             REPLICAS = 1 (variables)
   credentials under [`secrets`](/concepts/secrets/). `taito-go config validate`
   warns about a variable whose name or value looks like a credential.
 </Aside>
+
+## Choose names
+
+Taito checks only the rules above. This convention keeps the files of a
+project easy to read:
+
+- **Write variables in upper case with `_`**, such as `PUBLIC_URL`. Compose
+  files, tasks and plugins read them as environment variables, which are
+  upper case by convention.
+- **Name the value, not the file that reads it:** `DOMAIN`, `GCP_REGION`,
+  `REPLICAS`. One variable then serves the Compose file, the values file and
+  the Terraform module.
+- **Group related variables with a prefix,** such as `SMTP_HOST` and
+  `SMTP_PORT`. A prefix with the name of the project adds nothing, as the
+  variables belong to one project already.
+- **Leave the environment out of the name.** Give `DOMAIN` a value under each
+  environment instead of defining `DEV_DOMAIN` and `PROD_DOMAIN`.
+- **Use lower case for the input variables of a Terraform module,** as
+  Terraform does. A variable of `projectVariables` keeps its name, so a module
+  declares `variable "REPLICAS"`. For a lower-case input, set it under the
+  `variables` of the module: `replicas: ${var.REPLICAS}`.
+- **Keep the names that the application reads its own.** Set `APP_ENV` or
+  `DATABASE_HOST` from a variable or a value of Taito in the Compose file or
+  the values file, as `APP_ENV: ${TAITO_ENV}` above. The application then
+  does not depend on Taito.
+
+Three kinds of names tell their source apart:
+
+| Name                                   | What it is                                                            |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| `DOMAIN`, `SMTP_HOST`                  | A variable of the project, under `variables`                          |
+| `TAITO_ENV`, `TAITO_DATABASE_APP_HOST` | A [value that Taito provides](#values-that-taito-provides)            |
+| `var.taito_env`, `var.domain`          | An input variable of a Terraform module: the only names in lower case |
+
+A project that `config migrate` converted from the Bash version has variables
+in lower case, such as `domain`, because its files read those names. They
+work as they are. Rename them when you edit the files that read them.
 
 ## References in taito.yaml
 

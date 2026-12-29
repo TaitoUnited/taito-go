@@ -96,8 +96,8 @@ var changedCommands = map[string]string{
 	"conventions": "the Go version does not check Git conventions",
 	"env-merge":   "merge the branches with git",
 	"ci":          "the CI workflow decides what runs; call the commands of the steps directly",
-	"artifact": "build images with '" + cliname.Command + " image bake --image-tag TAG TARGET', " +
-		"whose Bake file pushes them, and promote them with '" + cliname.Command + " image promote'",
+	"artifact": "build images with '" + cliname.Command + " image bake --image-tag TAG --push " +
+		"TARGET', and promote them with '" + cliname.Command + " image promote'",
 	"build": "build images with '" + cliname.Command + " image bake'",
 	"build-release": "the build release of the Bash version ran the semantic-release plugin: the npm " +
 		"script release-post:ENV, with a token of the version control exported. The Go version has no " +

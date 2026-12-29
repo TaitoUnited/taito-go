@@ -1211,7 +1211,13 @@ images:
     imageTagVariable: TAG
 ```
 
-`taito-go image bake --image-tag abc123 --plan server` prints the build.
+`taito-go image bake --image-tag abc123 --plan server` prints the build, and
+`--push` pushes what it built, so the Bake file needs no `output` of its own.
+
+Add `repository` to an image, the repository without a tag, to let Taito
+check the registry before it builds and to give Compose, Terraform and tasks
+the reference of the image; see
+[Tell Taito where the image is](/guides/build-and-release/build-images/#tell-taito-where-the-image-is).
 
 An image that the Bash version built from another directory or with another
 Dockerfile, as `artifact prepare:TARGET:ENV TAG DOCKERTARGET SAVE CONTEXT
@@ -1405,14 +1411,14 @@ migration cannot convert keeps the image, and **"Convert the steps of FILE
 that run the image of the Bash version"** lists it, with what to write for
 each command:
 
-| Command of the step                                           | Write instead                                                                                                                       |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `artifact prepare:TARGET:ENV TAG`                             | `taito-go image bake --env ENV --image-tag TAG TARGET`, with a Bake target that pushes the image; see [Images](#images)             |
-| `artifact release:TARGET:ENV TAG`                             | `taito-go image promote --env ENV TARGET`; see [Promote images](/guides/build-and-release/promote-images/)                          |
-| `deployment wait:ENV`                                         | `wait: true` on the Helm release, or `taito-go kubernetes wait --env ENV TARGET` once `kubernetes.targets` has selectors            |
-| `deployment deploy:ENV TAG` with the labels of a pull request | The label loop of [Pull request environments](/guides/ci-cd/pull-request-environments/#override-helm-values-per-pull-request-label) |
-| `env merge:ENV`                                               | `git merge` and `git push` in a `run` step, with a token that may push                                                              |
-| `build release:ENV`                                           | semantic-release as a step; see [Versioning](/guides/build-and-release/versioning/)                                                 |
+| Command of the step                                           | Write instead                                                                                                                                                                       |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `artifact prepare:TARGET:ENV TAG`                             | `taito-go image bake --env ENV --image-tag TAG --push TARGET`; see [Images](#images)                                                                                                |
+| `artifact release:TARGET:ENV TAG`                             | `taito-go image promote --env ENV --image-tag TAG TARGET`; see [The untested image tag](#the-untested-image-tag)                                                                    |
+| `deployment wait:ENV`                                         | `wait: true` on the Helm release, or `taito-go kubernetes wait --env ENV TARGET` once `kubernetes.targets` has selectors. `taito-go wait --env ENV LINK` waits until a link answers |
+| `deployment deploy:ENV TAG` with the labels of a pull request | The label loop of [Pull request environments](/guides/ci-cd/pull-request-environments/#override-helm-values-per-pull-request-label)                                                 |
+| `env merge:ENV`                                               | `git merge` and `git push` in a `run` step, with a token that may push                                                                                                              |
+| `build release:ENV`                                           | semantic-release as a step; see [Versioning](/guides/build-and-release/versioning/)                                                                                                 |
 
 **"Run the CI/CD workflow once and check it"** stays until a person has seen
 the workflow pass and marks it as done: it does not go when you replace the
@@ -1538,9 +1544,41 @@ taito-go "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}-untested"
 ```
 
 Check the line with `--plan`, which shows the tag that reaches Terraform or
-Helm. To copy the tested image to its final tag, see
-[Promote images](/guides/build-and-release/promote-images/). If the pipeline
-never built with the suffix, mark the item done.
+Helm. If the pipeline never built with the suffix, mark the item done.
+
+To copy the tested image to its final tag, name both tags in the `promote`
+section of the image and pass the tag of the run:
+
+```yaml title="taito.yaml"
+images:
+  server:
+    repository: europe-west1-docker.pkg.dev/acme-zone/orders/server
+    promote:
+      from: ${image.repository}:${image.tag}-untested
+      to: ${image.repository}:${image.tag}
+```
+
+```sh
+taito-go image promote --env "${DEPLOY_ENV}" --image-tag "${IMAGE_TAG}" --all --unless-exists
+```
+
+See [Promote a commit-specific tag](/guides/build-and-release/promote-images/#promote-a-commit-specific-tag).
+
+### Scripts of the pipeline
+
+A project often has scripts of its own around the commands of the Bash
+version. Most have a command now:
+
+| The script                                       | Use instead                                                                                                                                                          |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Builds and pushes the images, unless they exist  | `taito-go image bake --image-tag TAG --push --unless-exists`; see [Build an image only once](/guides/build-and-release/build-images/#build-an-image-only-once)       |
+| Requires a released image before a deployment    | `taito-go image exists --env ENV --image-tag TAG TARGET`                                                                                                             |
+| Pulls the images for the tests                   | A Compose file that names the registry images, as `image: ${TAITO_IMAGE_SERVER}`                                                                                     |
+| Copies the tested images to their final tags     | `taito-go image promote --env ENV --image-tag TAG --all --unless-exists`                                                                                             |
+| Runs the migrations as a Cloud Run job           | `taito-go cloud-run execute --env ENV JOB`; see [Run a job](/guides/deploy/cloud-run/#run-a-job)                                                                     |
+| Polls an address until the release answers       | `taito-go wait --env ENV LINK`, with `--contains` for the commit of a version endpoint                                                                               |
+| Stops an old run from deploying                  | `require-head: true` on the action; see [Stop a stale run from deploying](/guides/ci-cd/github-actions/#stop-a-stale-run-from-deploying)                             |
+| Removes the environments of closed pull requests | `taito-go environment list`; see [Find the environments that were left behind](/guides/ci-cd/pull-request-environments/#find-the-environments-that-were-left-behind) |
 
 ### Delete the configuration of the Bash version
 
@@ -2107,22 +2145,22 @@ A command written with dashes, as CI workflows write it, works too:
 
 ### Environments and deployment
 
-| Bash version                                                    | Go version, alias                                                   | Full command                                                 |
-| --------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `taito env apply:ENV`                                           | `taito-go env apply:ENV`                                            | `taito-go environment apply --env ENV`                       |
-| `taito env destroy:ENV`                                         | `taito-go env destroy:ENV`                                          | `taito-go environment destroy --env ENV`                     |
-| `taito env init:ENV`                                            | `taito-go env init:ENV`                                             | `taito-go environment init --env ENV`                        |
-| `taito env output:ENV`                                          | `taito-go env output:ENV`                                           | `taito-go environment output --env ENV`                      |
-| `taito env info:ENV`                                            | `taito-go env info:ENV`                                             | `taito-go environment info --env ENV`                        |
-| `taito deployment deploy:ENV [TAG]`                             | `taito-go deployment deploy:ENV [TAG]`, `taito-go deploy:ENV [TAG]` | `taito-go deploy --env ENV --image-tag TAG WORKFLOW`         |
-| `taito deployment deploy:ENV TAG LABEL …`                       | `taito-go deploy:ENV TAG --render scripts/helm-LABEL.yaml …`        | `taito-go deploy --env ENV --image-tag TAG --render FILE`    |
-| `taito deployment revisions:ENV`                                | None                                                                | `taito-go helm history --env ENV RELEASE`                    |
-| `taito deployment revert:ENV [REVISION]`                        | None                                                                | `taito-go helm rollback --env ENV RELEASE REVISION`          |
-| `taito deployment wait:ENV`                                     | None                                                                | `taito-go kubernetes wait --env ENV TARGET`                  |
-| `taito artifact prepare:TARGET:ENV TAG`                         | None                                                                | `taito-go image bake --image-tag TAG TARGET`                 |
-| `taito artifact release:TARGET:ENV TAG`                         | None                                                                | `taito-go image promote --env ENV TARGET`                    |
-| `taito deployment start`, `cancel`, `verify`, `ci …`, `build …` | None                                                                | Steps of the CI workflow                                     |
-| `taito zone apply`, `destroy`, `init`, `status`, `doctor`       | None                                                                | `taito-go zone apply`, `destroy`, `init`, `status`, `doctor` |
+| Bash version                                                    | Go version, alias                                                   | Full command                                                                |
+| --------------------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `taito env apply:ENV`                                           | `taito-go env apply:ENV`                                            | `taito-go environment apply --env ENV`                                      |
+| `taito env destroy:ENV`                                         | `taito-go env destroy:ENV`                                          | `taito-go environment destroy --env ENV`                                    |
+| `taito env init:ENV`                                            | `taito-go env init:ENV`                                             | `taito-go environment init --env ENV`                                       |
+| `taito env output:ENV`                                          | `taito-go env output:ENV`                                           | `taito-go environment output --env ENV`                                     |
+| `taito env info:ENV`                                            | `taito-go env info:ENV`                                             | `taito-go environment info --env ENV`                                       |
+| `taito deployment deploy:ENV [TAG]`                             | `taito-go deployment deploy:ENV [TAG]`, `taito-go deploy:ENV [TAG]` | `taito-go deploy --env ENV --image-tag TAG WORKFLOW`                        |
+| `taito deployment deploy:ENV TAG LABEL …`                       | `taito-go deploy:ENV TAG --render scripts/helm-LABEL.yaml …`        | `taito-go deploy --env ENV --image-tag TAG --render FILE`                   |
+| `taito deployment revisions:ENV`                                | None                                                                | `taito-go helm history --env ENV RELEASE`                                   |
+| `taito deployment revert:ENV [REVISION]`                        | None                                                                | `taito-go helm rollback --env ENV RELEASE REVISION`                         |
+| `taito deployment wait:ENV`                                     | None                                                                | `taito-go kubernetes wait --env ENV TARGET`, `taito-go wait --env ENV LINK` |
+| `taito artifact prepare:TARGET:ENV TAG`                         | None                                                                | `taito-go image bake --image-tag TAG --push TARGET`                         |
+| `taito artifact release:TARGET:ENV TAG`                         | None                                                                | `taito-go image promote --env ENV --image-tag TAG TARGET`                   |
+| `taito deployment start`, `cancel`, `verify`, `ci …`, `build …` | None                                                                | Steps of the CI workflow                                                    |
+| `taito zone apply`, `destroy`, `init`, `status`, `doctor`       | None                                                                | `taito-go zone apply`, `destroy`, `init`, `status`, `doctor`                |
 
 `deploy:ENV` runs the only workflow of the project that is not the `apply`,
 `down` or `destroy` of `deployments.lifecycle`. Name the workflow when the

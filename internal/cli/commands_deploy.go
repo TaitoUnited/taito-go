@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -144,6 +145,13 @@ func (app *App) valuesFiles(cmd *cobra.Command, option string, files []string) (
 
 func (app *App) terraformCommand() *cobra.Command {
 	action := func(use, short, long, example string) *cobra.Command {
+		var (
+			imageTag string
+			yes      bool
+		)
+
+		apply := strings.HasPrefix(use, "apply ")
+
 		return app.command(spec{
 			use:     use,
 			short:   short,
@@ -152,12 +160,27 @@ func (app *App) terraformCommand() *cobra.Command {
 			args:    cobra.ExactArgs(1),
 			targets: terraformTargets,
 			remote:  true,
+			flags: func(flags *pflag.FlagSet) {
+				flags.StringVar(&imageTag, "image-tag", "",
+					"the image tag that the module gets, as a deployment gives it")
+
+				if apply {
+					flags.BoolVar(&yes, "yes", false,
+						"apply without the confirmation of Terraform (-auto-approve)")
+				}
+			},
 			steps: func(cmd *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
 				for _, note := range ops.TerraformNotes(config, args[0]) {
 					writeNote(app.Stderr, ui.Warn, "%s", note)
 				}
 
-				return ops.Terraform(config, args[0], cmd.Name(), "")
+				commands, err := ops.Terraform(config, args[0], cmd.Name(), imageTag)
+
+				if err == nil && yes {
+					ops.ApproveTerraform(commands)
+				}
+
+				return commands, err
 			},
 		})
 	}
@@ -168,7 +191,8 @@ func (app *App) terraformCommand() *cobra.Command {
 			"Show the changes that Terraform would make to a module",
 			"Plan runs terraform init and terraform plan in the directory of a module of deployments.terraform,\n"+
 				"with its backend configs, state file and planOptions. Terraform reads the state and calls its\n"+
-				"providers, but changes nothing; --plan only prints the commands.",
+				"providers, but changes nothing; --plan only prints the commands. --image-tag passes an image\n"+
+				"tag to the module as a deployment does.",
 			examples(
 				rootName+" terraform module plan --env dev app",
 			),
@@ -178,9 +202,14 @@ func (app *App) terraformCommand() *cobra.Command {
 			"Apply the changes of a Terraform module",
 			"Apply runs terraform init, the import_state script of the module when importState is set, and\n"+
 				"terraform apply in the directory of a module of deployments.terraform. Terraform shows the changes\n"+
-				"and asks for confirmation unless the applyOptions of the module include -auto-approve.",
+				"and asks for confirmation unless --yes is given or the applyOptions of the module include\n"+
+				"-auto-approve. --image-tag passes an image tag to the module as a deployment does: as the\n"+
+				"variable that imageTagVariable names, as taito_image_tag, and as the reference of each image\n"+
+				"that has a repository.",
 			examples(
 				rootName+" terraform module apply --env dev app",
+				"# Apply one module in a pipeline, with the images of the commit",
+				rootName+" terraform module apply --env dev --image-tag \"$COMMIT_SHA\" --yes migrate-job",
 				"# Print the terraform init and apply commands only",
 				rootName+" terraform module apply --env dev --plan app",
 			),

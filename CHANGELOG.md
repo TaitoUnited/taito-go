@@ -4,6 +4,19 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### GitHub Action
+
+- **`tools-image` with `tools: host` no longer fails the step.** The action leaves the image out and prints a notice, so an action that wraps it can pass both inputs.
+
+### Commands
+
+- **`terraform module plan` and `apply` take `--image-tag`, and `apply` takes `--yes`.** The module gets the tag as a deployment gives it, and `--yes` applies without the confirmation of Terraform, so a pipeline can apply one module, such as the Cloud Run job of the migrations, before the deployment.
+- **`environment list` marks an environment that was destroyed.** An environment that is found only as a Terraform state, and whose states hold no resources, is shown with `(no resources)` and has `"empty": true` in the JSON output.
+- **`config migrate` names the new commands in its checklist:** `image bake --push`, `image promote --image-tag` and `wait` in place of the steps of the Bash version.
+- **`wait` takes a path per link**, as in `wait client:/uptimez client:/api/uptimez`. The addresses of one command share its timeout.
+
 ## 1.0.0-preview.11
 
 ### GitHub Action

@@ -398,16 +398,17 @@ func (m *migrator) stepAdvice(kind, problem string) string {
 	switch kind {
 	case "artifact-prepare":
 		return "build the image with 'run: " + command + " image bake --env ENV --image-tag TAG " +
-			"TARGET', with images.TARGET in taito.yaml and a Bake target that pushes it (see the " +
+			"--push TARGET', with images.TARGET in taito.yaml and its Bake target (see the " +
 			"images item), as " + guideGitHubBake + " shows; a context or Dockerfile other than " +
 			"TARGET/Dockerfile.build goes to the Bake target"
 	case "artifact-release":
 		return "copy the tested image to its final tag with 'run: " + command + " image promote " +
-			"--env ENV TARGET', as " + guidePromote + " shows"
+			"--env ENV --image-tag TAG TARGET', with ${image.tag} in its promote section, as " + guidePromote + " shows"
 	case "deployment-wait":
 		return "set wait: true on the Helm release in deployments.helm, so that the deployment " +
 			"waits, and remove the step, or run '" + command + " kubernetes wait --env ENV TARGET' " +
-			"for each target once kubernetes.targets has its selectors"
+			"for each target once kubernetes.targets has its selectors; '" + command +
+			" wait --env ENV LINK' waits until a link of the project answers"
 	case "deploy with labels", "deployment-deploy with labels":
 		return "render the values file of each label of the pull request with --render, with the " +
 			"loop of " + guidePullRequestLabels

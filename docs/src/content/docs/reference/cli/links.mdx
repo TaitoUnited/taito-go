@@ -62,7 +62,7 @@ Runs the hooks of plugins that name `open`; see [Add a hook](/extend/plugins/#ad
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `LINK` | yes | A link of `links` in taito.yaml. `taito-go links` lists them. |
+| `LINK` | yes | A link of `links` in taito.yaml, or `LINK:/PATH` for a path under it. `taito-go links` lists them. |
 
 **Examples**
 
@@ -86,7 +86,7 @@ A redirect is not followed and does not count as an answer, so a link must name 
 
 Options:
 
-- `--path` asks a path under each URL, such as `/healthz`, which may have a query.
+- `--path` asks a path under each URL, such as `/healthz`, which may have a query. A link can have a path of its own, as in client:/uptimez, and the same link may be given with several paths. All of them share the one timeout.
 - `--contains` also needs the text in the first megabyte of the answer, such as the commit that a version endpoint reports, so that the previous release does not pass for the new one.
 - `--timeout` and `--interval` take durations such as 90s and 10m.
 
@@ -119,6 +119,8 @@ taito-go wait --env dev app
 # Wait until the server reports the commit of the deployment
 taito-go wait --env prod --path /api/version --contains "$GITHUB_SHA" --timeout 15m app
 # Print what it would ask
+# Two paths of one site, under one timeout
+taito-go wait --env dev client:/uptimez client:/api/uptimez
 taito-go wait --env dev --plan app admin
 ```
 

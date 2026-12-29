@@ -151,7 +151,17 @@ environments:
 			"gs://state/shop/12/\ngs://state/shop/12-db/\ngs://state/shop/007/\ngs://state/shop/9/\n",
 	)
 
-	rows, _ := listNames(t, runner, config)
+	// The states of pr-9 hold nothing, as after a destroy; one of pr-12
+	// has a resource, and that of pr-007 cannot be read.
+	runner.On("gcloud", "storage", "cat", "gs://state/shop/9/default.tfstate").
+		Returns(`{"version": 4, "resources": []}`)
+	runner.On("gcloud", "storage", "cat", "gs://state/shop/12/default.tfstate").
+		Returns(`{"version": 4, "resources": []}`)
+	runner.On("gcloud", "storage", "cat", "gs://state/shop/12-db/default.tfstate").
+		Returns(`{"version": 4, "resources": [{"type": "google_sql_database"}]}`)
+	runner.On("gcloud", "storage", "cat", "gs://state/shop/007/default.tfstate").Fails(1, "403")
+
+	rows, list := listNames(t, runner, config)
 	want := []string{
 		"dev", "pr-1",
 		"pr-007 Terraform state of app",
@@ -163,9 +173,21 @@ environments:
 		t.Fatalf("rows:\n%s", strings.Join(rows, "\n"))
 	}
 
+	for _, environment := range list.Environments {
+		if environment.Empty != (environment.Name == "pr-9") {
+			t.Errorf("%s: empty is %v", environment.Name, environment.Empty)
+		}
+	}
+
 	// The two modules read one listing.
-	if len(runner.Calls) != 1 {
-		t.Fatalf("calls: %v", runner.Lines())
+	if lines := strings.Join(runner.Lines(), "\n"); strings.Count(lines, "storage ls") != 1 {
+		t.Fatalf("calls: %s", lines)
+	}
+
+	text := invokeWith(t, runner, config, "environment", "list")
+
+	if !strings.Contains(text.stdout, "Terraform state of app (no resources)") {
+		t.Fatalf("text:\n%s", text.stdout)
 	}
 }
 
@@ -232,5 +254,51 @@ func TestNaturalCompare(t *testing.T) {
 
 	if got := strings.Join(names, " "); got != "pr-1x pr-2 pr-007 pr-9 pr-10 pr-10a" {
 		t.Fatalf("order: %s", got)
+	}
+}
+
+func TestTerraformModuleApplyTakesTheImageTagAndYes(t *testing.T) {
+	const config = `version: 1
+images:
+  server: {repository: registry.example.com/shop/server}
+deployments:
+  terraform:
+    job:
+      directory: infra
+      imageTagVariable: image_tag
+environments:
+  dev: {}
+`
+
+	out := invokeWith(t, &processtest.Runner{}, config,
+		"terraform", "module", "apply", "--env", "dev", "--image-tag", "abc", "--yes", "job")
+
+	if out.err != nil || len(out.runner.Calls) != 2 {
+		t.Fatalf("%v\n%v", out.err, out.runner.Lines())
+	}
+
+	apply := out.runner.Calls[1]
+
+	if !slices.Contains(apply.Arguments, "-auto-approve") ||
+		!slices.Contains(apply.Arguments, "-var=image_tag=abc") ||
+		!slices.Contains(
+			apply.Inherited, "TF_VAR_taito_image_server=registry.example.com/shop/server:abc",
+		) {
+		t.Fatalf("apply: %v\n%v", apply.Arguments, apply.Inherited)
+	}
+
+	// plan has no --yes.
+	if out := invoke(
+		t,
+		config,
+		"terraform",
+		"module",
+		"plan",
+		"--env",
+		"dev",
+		"--yes",
+		"job",
+	); out.err == nil {
+		t.Fatal("plan took --yes")
 	}
 }

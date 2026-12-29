@@ -63,6 +63,28 @@ func TestWaitPollsUntilTheLinkAnswers(t *testing.T) {
 		t.Fatalf("twice: %v\n%s", twice.err, twice.stderr)
 	}
 
+	// A link with a path of its own, next to one without.
+	paths := invoke(
+		t,
+		config,
+		"wait",
+		"--plan",
+		"--output",
+		"json",
+		"app:/api/uptimez?full=1",
+		"app",
+	)
+
+	if paths.err != nil || !strings.Contains(paths.stdout, "/api/uptimez?full=1") ||
+		!strings.Contains(paths.stdout, `"app:/api/uptimez?full=1"`) {
+		t.Fatalf("paths: %v\n%s", paths.err, paths.stdout)
+	}
+
+	if bad := invoke(t, config, "wait", "app:uptimez"); bad.err == nil ||
+		!strings.Contains(bad.err.Error(), "starts with /") {
+		t.Fatalf("bad path: %v", bad.err)
+	}
+
 	if unknown := invoke(t, config, "wait", "admin"); unknown.err == nil {
 		t.Fatal("an unknown link was accepted")
 	}

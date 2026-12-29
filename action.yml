@@ -58,7 +58,7 @@ inputs:
       The tools image for tools: container, such as
       ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.11. Sets TAITO_TOOLS_IMAGE.
       Without it taito-go uses tools.image of taito.yaml, or the taito-tools
-      image of its own version.
+      image of its own version. With tools: host it is not used.
     required: false
     default: ""
   require-head:

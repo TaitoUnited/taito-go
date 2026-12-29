@@ -146,22 +146,26 @@ images:
 With it and `--image-tag`, Taito knows the reference of the image, here
 `europe-docker.pkg.dev/acme/app/web:TAG`:
 
-- The build, tasks, Compose files, rendered files and Terraform (as the
-  variable `taito_image_web`) get it as `TAITO_IMAGE_WEB`: `TAITO_IMAGE_` and the name of the image in upper case,
-  with `_` for other characters. A Bake file that declares the variable can
-  use it as its tag, `tags = [TAITO_IMAGE_WEB]`, and then needs no
-  `imageTagVariable`. A Compose file with `image: ${TAITO_IMAGE_WEB}` pulls
-  the image of the pipeline run by itself.
-- `taito-go image exists` and `--unless-exists` look the image up.
-- A [promotion](/guides/build-and-release/promote-images/) reads it as
-  `${image.repository}`.
+| Who uses it                                              | How                                              |
+| -------------------------------------------------------- | ------------------------------------------------ |
+| The Bake file, tasks, Compose and rendered files         | The variable `TAITO_IMAGE_WEB`                   |
+| Terraform                                                | The variable `taito_image_web`                   |
+| `image exists` and `--unless-exists`                     | They look the image up in the registry           |
+| A [promotion](/guides/build-and-release/promote-images/) | `${image.repository}` in `promote.from` and `to` |
+
+The name of the variable is `TAITO_IMAGE_` and the name of the image in upper
+case, with `_` for other characters. For example:
+
+- A Bake file that declares the variable can tag with it,
+  `tags = [TAITO_IMAGE_WEB]`, and then needs no `imageTagVariable`.
+- A Compose file with `image: ${TAITO_IMAGE_WEB}` pulls the image of the
+  pipeline run.
 
 ## Build an image only once
 
-A pipeline that builds an image once and promotes it must not build it again
-when a run is repeated: that would replace an image that was tested. With
-`--unless-exists`, `image bake` builds nothing when the registry has the
-image with the tag:
+A repeated pipeline run must not build an image again: that would replace an
+image that was tested. With `--unless-exists`, `image bake` builds nothing
+when the registry has the image with the tag:
 
 ```sh
 taito-go image bake --image-tag "$GITHUB_SHA" --push --unless-exists web
@@ -172,25 +176,30 @@ Built nothing: the registry has europe-docker.pkg.dev/acme/app/web:0d1f3a9.
 ```
 
 To require an image instead, such as before a production deployment that
-builds nothing, use `image exists`. Its exit status is 0 when the registry
-has the image and 1 when it does not:
+builds nothing, use `image exists`:
 
 ```sh
 taito-go image exists --env prod --image-tag "$GITHUB_SHA" web
 ```
 
-Both ask the registry three times when it refuses or does not answer, and
-then fail: an error never counts as a missing image. `image exists` then ends
-with the status 3, as it does when it cannot ask at all, such as for an image
-without a `repository`.
+| Exit status | Meaning                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------- |
+| `0`         | The registry has the image.                                                                         |
+| `1`         | The registry answered that it has no such image.                                                    |
+| `3`         | Taito could not find out: the registry refused or did not answer, or the image has no `repository`. |
 
-Some registries refuse a repository that does not exist yet instead of
-answering that the image is missing. Create the repository first, or push
-the first image without `--unless-exists`.
+Both commands ask a registry that refuses or does not answer three times and
+then fail, so an error never counts as a missing image.
 
-A variable of the project wins over one of the same name in the shell, in
-the Bake file as elsewhere: `IMAGE_REGISTRY=other taito-go image bake` builds
-with the `IMAGE_REGISTRY` of `taito.yaml`.
+<Aside type="note">
+  Some registries refuse a repository that does not exist yet instead of
+  answering that the image is missing. Create the repository first, or push the
+  first image without `--unless-exists`.
+</Aside>
+
+A variable of `taito.yaml` wins over one of the same name in the shell:
+`IMAGE_REGISTRY=other taito-go image bake` builds with the `IMAGE_REGISTRY`
+of the project.
 
 ## Use a specific Buildx builder
 

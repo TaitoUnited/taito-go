@@ -274,7 +274,7 @@ Taito finds the instances of a pattern where a setting holds the name of the env
 - the Kubernetes namespaces, when `kubernetes.namespace` has one of them
 - the Helm releases of the namespace, when the name of a release has one of them
 
-An environment is listed by what it left there: a Terraform state stays after a destroy, until it is deleted. A place that cannot be read is told on stderr, and the list then lacks what only that place has. The command changes nothing and ignores `--env`.
+A Terraform state stays after a destroy, until it is deleted. An environment that is only a state without resources is marked with (no resources), and with empty in the JSON output, so that a cleanup can leave it out. A place that cannot be read is told on stderr, and the list then lacks what only that place has. The command changes nothing and ignores `--env`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

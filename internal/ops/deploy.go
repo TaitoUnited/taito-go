@@ -425,6 +425,10 @@ type WorkflowOptions struct {
 	Helm HelmExtra
 }
 
+// ApproveTerraform adds -auto-approve to the terraform apply and destroy
+// commands of a module that the caller has confirmed, such as with --yes.
+func ApproveTerraform(commands []process.Command) { approveTerraform(commands) }
+
 // approveTerraform adds -auto-approve to the terraform apply and destroy
 // commands that do not have it.
 func approveTerraform(commands []process.Command) {

@@ -234,8 +234,10 @@ case ${INPUT_TOOLS:-host} in
   *) fail "tools must be host or container, not ${INPUT_TOOLS}" ;;
 esac
 
+# An action that wraps this one may pass both inputs whatever the mode is.
 if [[ -n ${INPUT_TOOLS_IMAGE:-} && ${INPUT_TOOLS:-host} != container ]]; then
-  fail "tools-image needs tools: container"
+  echo "::notice title=Taito Go::tools-image is not used with tools: host"
+  INPUT_TOOLS_IMAGE=""
 fi
 
 if [[ ${INPUT_TOOLS_IMAGE:-} =~ [[:space:]] || ${INPUT_TOOLS_IMAGE:-} == -* ]]; then

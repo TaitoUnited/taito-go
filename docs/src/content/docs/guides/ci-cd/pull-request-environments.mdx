@@ -146,6 +146,13 @@ pr-12  pr-*        Helm release app
 pr-31  pr-*        Helm release app
 ```
 
+With Terraform, an environment that was destroyed stays in the list as long as
+its state does, marked as one without resources:
+
+```text
+pr-9   pr-*        Terraform state of app (no resources)
+```
+
 Taito looks where a setting holds the name of the environment:
 
 - the Helm releases of the namespace, when the `name` of a release has
@@ -154,8 +161,10 @@ Taito looks where a setting holds the name of the environment:
 - the Terraform state in Google Cloud Storage, for a module whose backend
   `prefix` has it
 
-A Terraform state stays after a destroy until it is deleted, so an
-environment that is gone is listed until you delete its state folder. A place
+A Terraform state stays after a destroy until it is deleted. Taito reads the
+states of an environment that it found nowhere else, and marks it when none of
+them holds a resource: `"empty": true` in the JSON output. Delete the state
+folder to drop it from the list. A place
 that cannot be read is named on stderr, and the list then lacks the
 environments that only that place has.
 
@@ -164,7 +173,7 @@ GitHub:
 
 ```sh
 taito-go environment list --output json \
-  | jq -r '.environments[] | select(.pattern == "pr-*") | .name' \
+  | jq -r '.environments[] | select(.pattern == "pr-*" and .empty != true) | .name' \
   | while read -r name; do
       state=$(gh pr view "${name#pr-}" --json state --jq .state) || continue
       case "$state" in
@@ -173,8 +182,8 @@ taito-go environment list --output json \
     done
 ```
 
-The loop destroys only when GitHub answers that the pull request is closed
-or merged. When `gh` fails, such as for a missing token, it skips the
+The loop leaves out the environments that are already destroyed, and
+destroys only when GitHub answers that the pull request is closed or merged. When `gh` fails, such as for a missing token, it skips the
 environment and removes nothing.
 
 ## Override Helm values per pull request label

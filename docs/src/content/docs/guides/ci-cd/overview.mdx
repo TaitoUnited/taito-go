@@ -52,6 +52,13 @@ does not pass for the new one:
 taito-go wait --env prod --path /api/version --contains "$COMMIT_SHA" --timeout 15m app
 ```
 
+A link can have a path of its own, as `LINK:/PATH`. The addresses of one
+command share its timeout:
+
+```sh
+taito-go wait --env "$ENV" client:/uptimez client:/api/uptimez
+```
+
 A pipeline that only deploys, such as the one of production, requires the
 released image first:
 

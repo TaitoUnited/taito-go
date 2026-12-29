@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"maps"
 	"regexp"
@@ -39,6 +40,9 @@ type instanceSource struct {
 	setting func(project.Effective) string
 	// taken are the lines of the named environments.
 	taken map[string]bool
+	// state returns the Terraform state of an environment in this place,
+	// for a source that is a state.
+	state func(project.Effective) string
 }
 
 // listedEnvironment is a row of environment list.
@@ -49,6 +53,9 @@ type listedEnvironment struct {
 	Pattern string `json:"pattern,omitempty"`
 	// Sources are the places that the instance was found in.
 	Sources []string `json:"sources,omitempty"`
+	// Empty tells that the environment is only a Terraform state without
+	// resources, which is what a destroy leaves.
+	Empty bool `json:"empty,omitempty"`
 }
 
 // unsearchedPattern is a pattern whose instances could not be looked for.
@@ -87,8 +94,9 @@ func (app *App) environmentList() *cobra.Command {
 			"    ${env.name} or ${env.suffix}\n" +
 			"  - the Kubernetes namespaces, when kubernetes.namespace has one of them\n" +
 			"  - the Helm releases of the namespace, when the name of a release has one of them\n\n" +
-			"An environment is listed by what it left there: a Terraform state stays after a destroy, until\n" +
-			"it is deleted. A place that cannot be read is told on stderr, and the list then lacks what\n" +
+			"A Terraform state stays after a destroy, until it is deleted. An environment that is only a\n" +
+			"state without resources is marked with (no resources), and with empty in the JSON output, so\n" +
+			"that a cleanup can leave it out. A place that cannot be read is told on stderr, and the list then lacks what\n" +
 			"only that place has. The command changes nothing and ignores --env.",
 		example: examples(
 			rootName+" environment list",
@@ -193,7 +201,13 @@ func (list environmentList) write(out, notes io.Writer) error {
 			from = environment.Pattern
 		}
 
-		table.Row(environment.Name, from, strings.Join(environment.Sources, ", "))
+		sources := strings.Join(environment.Sources, ", ")
+
+		if environment.Empty {
+			sources += " (no resources)"
+		}
+
+		table.Row(environment.Name, from, sources)
 	}
 
 	if len(list.Environments) > 0 {
@@ -253,6 +267,9 @@ func (app *App) instanceSources(file project.File, pattern string) ([]instanceSo
 				line: markerLine(location),
 				setting: func(config project.Effective) string {
 					return folders(stateFolder(config, alias), depth)
+				},
+				state: func(config project.Effective) string {
+					return stateFolder(config, alias) + stateObject
 				},
 			})
 		}
@@ -357,6 +374,46 @@ func folders(path string, count int) string {
 	return path
 }
 
+// stateObject is the state of the default workspace under the prefix of
+// a gcs backend.
+const stateObject = "default.tfstate"
+
+// destroyed tells whether the environment name is only what a destroy
+// leaves: every place that has it is a Terraform state, and no state
+// holds a resource. A state that cannot be read counts as one with
+// resources, so that an environment is never taken for empty by mistake.
+func (app *App) destroyed(
+	ctx context.Context,
+	file project.File,
+	name string,
+	sources []instanceSource,
+) bool {
+	config, err := file.Resolve(name)
+
+	if err != nil || len(sources) == 0 {
+		return false
+	}
+
+	for _, source := range sources {
+		if source.state == nil {
+			return false
+		}
+
+		command := process.New(config.Directory, "gcloud", "storage", "cat", source.state(config))
+		data, err := app.Runner.Output(ctx, command, nil)
+
+		var state struct {
+			Resources []json.RawMessage `json:"resources"`
+		}
+
+		if err != nil || json.Unmarshal(data, &state) != nil || len(state.Resources) > 0 {
+			return false
+		}
+	}
+
+	return true
+}
+
 // markerLine matches text with anything that an environment name may
 // hold in place of the marker. Of a path it matches the folders up to
 // the one with the marker, which is what a listing of its parent prints.
@@ -450,6 +507,9 @@ func (app *App) findInstances(
 		}
 	}
 
+	// The sources that have each instance.
+	places := map[string][]instanceSource{}
+
 	for _, key := range slices.Sorted(maps.Keys(lines)) {
 		matches := lines[key]
 		shortest := slices.MinFunc(matches, func(a, b matchedLine) int {
@@ -474,12 +534,14 @@ func (app *App) findInstances(
 
 			if !slices.Contains(found[index].Sources, match.source.where) {
 				found[index].Sources = append(found[index].Sources, match.source.where)
+				places[match.name] = append(places[match.name], match.source)
 			}
 		}
 	}
 
 	for index := range found {
 		slices.Sort(found[index].Sources)
+		found[index].Empty = app.destroyed(ctx, file, found[index].Name, places[found[index].Name])
 	}
 
 	slices.SortStableFunc(found, func(a, b listedEnvironment) int {

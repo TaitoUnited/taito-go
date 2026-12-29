@@ -259,6 +259,11 @@ version:
     tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.11
 ```
 
+With `tools: host` the action does not use `tools-image` and says so in a
+notice, so an action of your own that wraps this one can pass both inputs.
+Docker itself always runs on the runner: `image bake` and `image promote`
+work the same in both modes.
+
 Tasks, `npm` and Docker Compose stay on the runner, so tasks with secret
 files work, and you install no Terraform or Cloud SQL proxy yourself. A tool
 that a script of the project calls directly still comes from the runner. See

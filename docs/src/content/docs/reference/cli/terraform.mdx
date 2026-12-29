@@ -24,7 +24,7 @@ Show the changes that Terraform would make to a module.
 taito-go terraform module plan MODULE
 ```
 
-Plan runs `terraform init` and `terraform plan` in the directory of a module of `deployments.terraform`, with its backend configs, state file and `planOptions`. Terraform reads the state and calls its providers, but changes nothing; `--plan` only prints the commands.
+Plan runs `terraform init` and `terraform plan` in the directory of a module of `deployments.terraform`, with its backend configs, state file and `planOptions`. Terraform reads the state and calls its providers, but changes nothing; `--plan` only prints the commands. `--image-tag` passes an image tag to the module as a deployment does.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -40,6 +40,12 @@ Runs the hooks of plugins that name `terraform module plan`; see [Add a hook](/e
 | --- | --- | --- |
 | `MODULE` | yes | A module of `deployments.terraform`. |
 
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--image-tag` | - | string | - | The image tag that the module gets, as a deployment gives it. |
+
 **Examples**
 
 ```sh
@@ -54,7 +60,7 @@ Apply the changes of a Terraform module.
 taito-go terraform module apply MODULE
 ```
 
-Apply runs `terraform init`, the `import_state` script of the module when `importState` is set, and `terraform apply` in the directory of a module of `deployments.terraform`. Terraform shows the changes and asks for confirmation unless the `applyOptions` of the module include `-auto-approve`.
+Apply runs `terraform init`, the `import_state` script of the module when `importState` is set, and `terraform apply` in the directory of a module of `deployments.terraform`. Terraform shows the changes and asks for confirmation unless `--yes` is given or the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the module as a deployment does: as the variable that `imageTagVariable` names, as `taito_image_tag`, and as the reference of each image that has a repository.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -70,10 +76,19 @@ Runs the hooks of plugins that name `terraform module apply`; see [Add a hook](/
 | --- | --- | --- |
 | `MODULE` | yes | A module of `deployments.terraform`. |
 
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--image-tag` | - | string | - | The image tag that the module gets, as a deployment gives it. |
+| `--yes` | - | boolean | - | Apply without the confirmation of Terraform (`-auto-approve`). |
+
 **Examples**
 
 ```sh
 taito-go terraform module apply --env dev app
+# Apply one module in a pipeline, with the images of the commit
+taito-go terraform module apply --env dev --image-tag "$COMMIT_SHA" --yes migrate-job
 # Print the terraform init and apply commands only
 taito-go terraform module apply --env dev --plan app
 ```

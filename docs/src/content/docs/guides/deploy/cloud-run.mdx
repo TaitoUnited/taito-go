@@ -181,23 +181,67 @@ ends. It fails when the execution fails, or does not end before `--timeout`,
 which is 30 minutes by default; the execution then keeps running. The log is
 always that of this execution, never of an earlier one.
 
-Taito does not create the job. Define it with Terraform, next to the service
-whose image, secrets and settings it shares.
+Taito does not create the job. Define it with Terraform.
 
 ### Run the job with the image of the deployment
 
 A migration must run in the image that is deployed next, before the service
-gets it. Cloud Run cannot run one execution with another image, so with
-`--image-tag` Taito sets the image of the job first: the image of its `image`
-setting with that tag.
+gets it, and with the settings that the new migration needs. Give the job a
+Terraform module of its own, and apply that module before the migration:
+
+```yaml title="taito.yaml"
+deployments:
+  terraform:
+    migrate-job:
+      directory: infra/migrate-job
+    app:
+      directory: infra/app
+```
+
+```hcl title="infra/migrate-job/main.tf"
+variable "taito_image_server" { type = string }
+
+resource "google_cloud_run_v2_job" "migrate" {
+  name     = "acme-dev-migrate"
+  location = "europe-north1"
+
+  template {
+    template {
+      containers {
+        image = var.taito_image_server
+      }
+    }
+  }
+}
+```
+
+```sh
+taito-go terraform module apply --env dev --image-tag "$GITHUB_SHA" --yes migrate-job
+taito-go cloud-run execute --env dev migrate
+taito-go deploy --env dev --image-tag "$GITHUB_SHA" app
+```
+
+- **A new environment works.** The job exists before `execute` runs, also in
+  an environment that was just created, such as that of a pull request.
+- **A change to the job is applied first.** A secret or a variable that the
+  new migration needs is on the job when the migration runs.
+- **Terraform sets the image**, from `taito_image_server`, so `execute`
+  needs no `--image-tag`.
+
+When the job is in the module of the deployment instead, it does not exist
+before the first deployment of an environment, and a change to it is applied
+only after the migration ran. For a job that exists and seldom changes, that
+layout works with `--image-tag`: Cloud Run cannot run one execution with
+another image, so Taito sets the image of the job first, to the image of its
+`image` setting with that tag.
 
 ```sh
 taito-go cloud-run execute --env dev --image-tag "$GITHUB_SHA" migrate
 taito-go deploy --env dev --image-tag "$GITHUB_SHA" app
 ```
 
-Let the Terraform module set the same image on the job, from `taito_image_tag`,
-so that the apply of the deployment finds the job as it left it.
+Let the Terraform module set the same image on the job, so that the apply of
+the deployment finds the job as it left it.
 
 ## See what a command addresses
 

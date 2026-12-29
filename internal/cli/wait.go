@@ -89,7 +89,9 @@ func (app *App) waitCommand() *cobra.Command {
 			"A redirect is not followed and does not count as an answer, so a link must name the address\n" +
 			"that answers itself.\n\n" +
 			"Options:\n\n" +
-			"  - --path asks a path under each URL, such as /healthz, which may have a query.\n" +
+			"  - --path asks a path under each URL, such as /healthz, which may have a query. A link can\n" +
+			"    have a path of its own, as in client:/uptimez, and the same link may be given with\n" +
+			"    several paths. All of them share the one timeout.\n" +
 			"  - --contains also needs the text in the first megabyte of the answer, such as the commit\n" +
 			"    that a version endpoint reports, so that the previous release does not pass for the new\n" +
 			"    one.\n" +
@@ -99,6 +101,8 @@ func (app *App) waitCommand() *cobra.Command {
 			"# Wait until the server reports the commit of the deployment",
 			rootName+" wait --env prod --path /api/version --contains \"$GITHUB_SHA\" --timeout 15m app",
 			"# Print what it would ask",
+			"# Two paths of one site, under one timeout",
+			rootName+" wait --env dev client:/uptimez client:/api/uptimez",
 			rootName+" wait --env dev --plan app admin",
 		),
 		args:    cobra.MinimumNArgs(1),
@@ -123,20 +127,34 @@ func (app *App) waitCommand() *cobra.Command {
 
 			targets := make([]waitTarget, 0, len(args))
 
-			for _, name := range slices.Compact(slices.Sorted(slices.Values(args))) {
+			for _, argument := range slices.Compact(slices.Sorted(slices.Values(args))) {
+				// LINK:/PATH asks a path of its own under the link.
+				name, path, own := strings.Cut(argument, ":")
+
+				switch {
+				case !own:
+					path = options.path
+				case !strings.HasPrefix(path, "/") || strings.Contains(path, "#"):
+					return usageErrorf(
+						cmd,
+						"%s: the path of a link starts with / and has no fragment (#)",
+						argument,
+					)
+				}
+
 				link, err := configuredLink(config, "wait", name)
 
 				if err != nil {
 					return err
 				}
 
-				address, err := underLink(link.URL, options.path)
+				address, err := underLink(link.URL, path)
 
 				if err != nil {
-					return fmt.Errorf("link %s with --path: %w", name, err)
+					return fmt.Errorf("link %s with the path %s: %w", name, path, err)
 				}
 
-				targets = append(targets, waitTarget{Link: name, URL: address})
+				targets = append(targets, waitTarget{Link: argument, URL: address})
 			}
 
 			if app.plan {

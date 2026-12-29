@@ -201,8 +201,11 @@ refused newline-version "invalid version: 1.0.0%0A::warning::injected 100%25"
 grep -q '^::warning' "${fixture}/newline-version/log" && exit 1
 install bad-tools INPUT_TOOLS=docker INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}" && exit 1
 refused bad-tools "tools must be host or container"
-install image-on-host INPUT_TOOLS_IMAGE=example/tools INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}" && exit 1
-refused image-on-host "tools-image needs tools: container"
+# An image for the container mode is left out in host mode, with a notice.
+install image-on-host INPUT_TOOLS_IMAGE=example/tools INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}"
+grep -Fq "tools-image is not used with tools: host" "${fixture}/image-on-host/log"
+grep -Fxq "TAITO_TOOLS=host" "${fixture}/image-on-host/env"
+grep -Fq TAITO_TOOLS_IMAGE "${fixture}/image-on-host/env" && exit 1
 install file-latest INPUT_RELEASE_URL="file://${archives}" && exit 1
 refused file-latest "a file:// release-url has no latest release"
 # The first error is the last: nothing goes on with an empty version.

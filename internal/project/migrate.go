@@ -738,6 +738,7 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 
 	if m.cleanMode {
 		m.partsItem(document)
+		m.cleanupItem()
 
 		migration.Edits = m.edits
 		migration.Checklist = m.checklist.sorted()

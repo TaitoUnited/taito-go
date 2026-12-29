@@ -1,7 +1,7 @@
 <!-- taito-go config migrate: generated checklist, replaced by the next run -->
 # Migration checklist
 
-What is left of the migration to Taito Go: 18 of 18 items are open.
+What is left of the migration to Taito Go: 19 of 19 items are open.
 `taito-go config migrate --check` writes this file again. An item about a file leaves the list when the
 file is fixed. An item under "Decide" leaves it when you mark it as done here: replace `[ ]` with `[x]`.
 Refer to an item by its ID, in backticks after the box, which stays the same between runs.
@@ -34,6 +34,10 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 
 ## Decide
 
+- [ ] `cleanup` Remove what only the Bash version needed <!-- cleanup -->
+  - Why: the migration converts the project as it is, so that every command keeps working, and so it keeps what existed only for the Bash version: files and scripts of the project template, tasks that an alias of the Bash version duplicated, and resources that the scripts of the old pipeline created outside Terraform. The tasks test-server list the suites themselves, so nothing reads the test-suites files, and a test.sh that only passes the suite on can go with them; the 'sleep 5' of the remote test tasks waited for the services, which health checks in the Compose file do better; and each got every secret file that the Compose file mounts, also those that its service does not read
+  - Do: When the other items are done and the project works, go through the list of the guide and remove what the project does not use, a commit at a time. Check a task with 'taito-go NAME --plan' after changing it. Then mark this as done.
+  - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#remove-what-only-the-bash-version-needed
 - [ ] `config-parts` Decide whether to keep taito.yaml as one file or split it into parts <!-- config-parts -->
   - Why: the migration writes one taito.yaml, which has 244 lines here; a section or an environment can also be in a file of its own in .taito, such as .taito/databases.yaml, and which way reads better is up to the people of the project
   - Do: Ask the owner of the project; do not choose for them. To split, wait until 'taito-go config migrate --check' passes, move each chosen section with its key to .taito/SECTION.yaml, and run 'taito-go config validate'. Mark this as done either way.

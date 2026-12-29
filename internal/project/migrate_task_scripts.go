@@ -396,6 +396,38 @@ func (m *migrator) partsItem(document []byte) {
 	})
 }
 
+// cleanupItem asks for a look at what the migration carried over and
+// only the Bash version needed. The migration converts the project as it
+// is, so that it keeps working, and a person decides what goes.
+func (m *migrator) cleanupItem() {
+	why := "the migration converts the project as it is, so that every command keeps working, " +
+		"and so it keeps what existed only for the Bash version: files and scripts of the " +
+		"project template, tasks that an alias of the Bash version duplicated, and resources " +
+		"that the scripts of the old pipeline created outside Terraform"
+
+	if len(m.testTasks) > 0 {
+		why += ". The tasks " + joinAnd(
+			prefixEach("test-", slices.Sorted(maps.Keys(m.testTasks))),
+		) +
+			" list the suites themselves, so nothing reads the test-suites files, and a test.sh " +
+			"that only passes the suite on can go with them; the 'sleep 5' of the remote test " +
+			"tasks waited for the services, which health checks in the Compose file do better; " +
+			"and each got every secret file that the Compose file mounts, also those that its " +
+			"service does not read"
+	}
+
+	m.checklist.add(ChecklistItem{
+		ID:    "cleanup",
+		Kind:  ItemDecide,
+		Title: "Remove what only the Bash version needed",
+		Why:   why,
+		Do: "When the other items are done and the project works, go through the list of the " +
+			"guide and remove what the project does not use, a commit at a time. Check a task " +
+			"with '" + cliname.Command + " NAME --plan' after changing it. Then mark this as done.",
+		Guide: guideCleanup,
+	})
+}
+
 // wordIn tells whether text names the script, as a word of its own.
 func wordIn(text, script string) bool {
 	return regexp.MustCompile(`(?:^|[^\w:.-])` + regexp.QuoteMeta(script) + `(?:[^\w:.-]|$)`).

@@ -18,7 +18,9 @@ To release by moving a Git branch instead, see
 
 - You have Docker with the Buildx plugin. Taito copies the image with
   `docker buildx imagetools create`, which works on the registries directly
-  and does not pull the image.
+  and does not pull the image. An image of one platform keeps its digest, so
+  the tested and the released image can be compared by digest; this needs a
+  Buildx that has `--prefer-index`.
 - You are logged in to both registries; see
   [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
 
@@ -58,7 +60,7 @@ An image target needs `bakeFile`, `promote` or `repository`. You can leave
    ```text
    # Configuration  /home/me/acme/taito.yaml
    # Environment    dev
-   cd /home/me/acme && docker buildx imagetools create --tag europe-docker.pkg.dev/acme-prod/app/web:release europe-docker.pkg.dev/acme-dev/app/web:tested
+   cd /home/me/acme && docker buildx imagetools create --prefer-index=false --tag europe-docker.pkg.dev/acme-prod/app/web:release europe-docker.pkg.dev/acme-dev/app/web:tested
    ```
 
 2. Promote the image:

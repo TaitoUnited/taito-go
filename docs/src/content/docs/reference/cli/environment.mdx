@@ -126,6 +126,8 @@ Destroy leaves the secrets of the environment in their stores, so that applying 
 
 Destroy leaves the databases too. `--databases` drops the databases with `create: true`, the ones that `taito-go environment apply` creates, once the workflow has succeeded and before the secrets go, like `taito-go database drop`: the data is lost. It keeps a database that another environment reaches too, and says so. `--database-users` also drops the users of roles that Taito created, those with a `passwordEnv` or `passwordSecret`; PostgreSQL refuses to drop a user that another database still uses, so leave it out when environments share their users.
 
+A Terraform state stays after a destroy, and `taito-go environment list` keeps listing an environment of a pattern, such as pr-12, for as long as it has one. `--state` deletes the states of the Terraform modules that have a gcs backend, last of all: each state that holds no resources, so one that another environment shares, or that the workflow did not destroy, stays, with a note. It deletes the current object only, so a bucket with versioning keeps the earlier versions.
+
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
@@ -143,6 +145,7 @@ Runs the hooks of plugins that name `environment destroy`, and the plugin steps 
 | `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
 | `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
 | `--secrets` | - | boolean | - | Also delete the secrets of the environment that no other environment shares, after the workflow. |
+| `--state` | - | boolean | - | Also delete the Terraform states in Google Cloud Storage that hold no resources, after the workflow. |
 | `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
@@ -274,11 +277,19 @@ Taito finds the instances of a pattern where a setting holds the name of the env
 - the Kubernetes namespaces, when `kubernetes.namespace` has one of them
 - the Helm releases of the namespace, when the name of a release has one of them
 
-A Terraform state stays after a destroy, until it is deleted. An environment that is only a state without resources is marked with (no resources), and with empty in the JSON output, so that a cleanup can leave it out. A place that cannot be read is told on stderr, and the list then lacks what only that place has. The command changes nothing and ignores `--env`.
+A Terraform state stays after a destroy, until it is deleted. An environment that is only states without resources is marked with (no resources), and with empty in the JSON output, so that a cleanup can leave it out. A module that has no state for the environment does not count. `--names-only` does not read the states, which is faster with many environments, and marks none.
+
+A place that cannot be read is told on stderr, also with `--output` json, and the command then fails after it has printed the list, which lacks what only that place has. The command changes nothing and ignores `--env`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Effect: `read`; see [what the effects mean](/ai/command-effects/).
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--names-only` | - | boolean | - | Do not read the Terraform states, and so mark no environment as empty. |
 
 **Examples**
 
@@ -286,6 +297,8 @@ Effect: `read`; see [what the effects mean](/ai/command-effects/).
 taito-go environment list
 # The names, such as for a script that removes those of closed pull requests
 taito-go environment list --output json
+# Only the names, without reading the Terraform states
+taito-go environment list --names-only
 # Print the commands that look for the instances
 taito-go environment list --plan
 ```

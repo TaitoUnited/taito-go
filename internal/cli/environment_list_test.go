@@ -50,14 +50,17 @@ func TestEnvironmentListFindsTheInstancesOfAPattern(t *testing.T) {
 
 	out := invokeWith(t, answers(), listConfig, "environment", "list", "--output", "json")
 
-	if out.err != nil {
-		t.Fatalf("%v\n%s", out.err, out.stderr)
-	}
-
 	var list environmentList
 
 	if err := json.Unmarshal([]byte(out.stdout), &list); err != nil {
-		t.Fatalf("%v\n%s", err, out.stdout)
+		t.Fatalf("%v\n%s\n%s", err, out.stdout, out.stderr)
+	}
+
+	// The command fails exactly when a place could not be read, and tells
+	// of it on stderr with the JSON output too.
+	if failed := len(list.Failed) > 0; failed != (out.err != nil) ||
+		failed != strings.Contains(out.stderr, "could not read the") {
+		t.Fatalf("failed %v: %v\n%s", failed, out.err, out.stderr)
 	}
 
 	var rows []string
@@ -103,14 +106,17 @@ func listNames(
 
 	out := invokeWith(t, runner, config, "environment", "list", "--output", "json")
 
-	if out.err != nil {
-		t.Fatalf("%v\n%s", out.err, out.stderr)
-	}
-
 	var list environmentList
 
 	if err := json.Unmarshal([]byte(out.stdout), &list); err != nil {
-		t.Fatalf("%v\n%s", err, out.stdout)
+		t.Fatalf("%v\n%s\n%s", err, out.stdout, out.stderr)
+	}
+
+	// The command fails exactly when a place could not be read, and tells
+	// of it on stderr with the JSON output too.
+	if failed := len(list.Failed) > 0; failed != (out.err != nil) ||
+		failed != strings.Contains(out.stderr, "could not read the") {
+		t.Fatalf("failed %v: %v\n%s", failed, out.err, out.stderr)
 	}
 
 	var rows []string
@@ -247,6 +253,113 @@ environments:
 	}
 }
 
+func TestEnvironmentListMarksEmptyWithModulesInOneFolder(t *testing.T) {
+	// Three modules keep their state under the folder of the environment,
+	// and a pull request environment applies only two of them.
+	const config = `version: 1
+deployments:
+  terraform:
+    base:
+      directory: infra/base
+      backend: {bucket: state, prefix: "shop/${env.name}/base"}
+    deploy:
+      directory: infra/deploy
+      backend: {bucket: state, prefix: "shop/${env.name}/deploy"}
+    migrate:
+      directory: infra/migrate
+      backend: {bucket: state, prefix: "shop/${env.name}/migrate"}
+environments:
+  dev: {}
+  pr-*: {}
+`
+
+	const (
+		emptyState = `{"version": 4, "resources": [], "outputs": {}}` + "\n"
+		noObjects  = "ERROR: (gcloud.storage.cat) The following URLs matched no objects or files:\n"
+	)
+
+	state := func(name, module string) string {
+		return "gs://state/shop/" + name + "/" + module + "/default.tfstate"
+	}
+
+	runner := &processtest.Runner{}
+	runner.On("gcloud", "storage", "ls").Returns(
+		"gs://state/shop/dev/\ngs://state/shop/pr-1/\ngs://state/shop/pr-2/\n" +
+			"gs://state/shop/pr-3/\ngs://state/shop/pr-4/\n",
+	)
+
+	// One command reads the states of all four. pr-1 and pr-2 have empty
+	// states of two modules and pr-3 has a resource, so each is then read
+	// alone. pr-4 has a folder without a state of a module.
+	all := []string{}
+
+	for _, name := range []string{"pr-1", "pr-2", "pr-3", "pr-4"} {
+		all = append(all, state(name, "base"), state(name, "deploy"), state(name, "migrate"))
+	}
+
+	runner.On(append([]string{"gcloud", "storage", "cat"}, all...)...).
+		Returns("{").
+		Fails(1, noObjects)
+
+	for _, name := range []string{"pr-1", "pr-2"} {
+		runner.On("gcloud", "storage", "cat", state(name, "base")).
+			Returns(emptyState+emptyState).
+			Fails(1, noObjects+state(name, "base")+"\n")
+	}
+
+	runner.On("gcloud", "storage", "cat", state("pr-3", "base")).
+		Returns(emptyState + `{"version": 4, "resources": [{"type": "google_cloud_run_v2_service"}]}`)
+	runner.On("gcloud", "storage", "cat", state("pr-4", "base")).Fails(
+		1,
+		noObjects+state(
+			"pr-4",
+			"base",
+		)+"\n"+state(
+			"pr-4",
+			"deploy",
+		)+"\n"+state(
+			"pr-4",
+			"migrate",
+		)+"\n",
+	)
+
+	_, list := listNames(t, runner, config)
+
+	for _, environment := range list.Environments {
+		if want := environment.Name == "pr-1" ||
+			environment.Name == "pr-2"; environment.Empty != want {
+			t.Errorf("%s: empty is %v", environment.Name, environment.Empty)
+		}
+	}
+
+	// When no state of the command has a resource, it is the only read.
+	clean := &processtest.Runner{}
+	clean.On("gcloud", "storage", "ls").Returns("gs://state/shop/pr-1/\ngs://state/shop/pr-2/\n")
+	clean.On("gcloud", "storage", "cat").
+		Returns(emptyState+emptyState+emptyState).
+		Fails(1, noObjects+state("pr-1", "base")+"\n"+state("pr-2", "base")+"\n"+
+			state("pr-2", "migrate")+"\n")
+
+	_, list = listNames(t, clean, config)
+
+	if lines := strings.Join(clean.Lines(), "\n"); strings.Count(lines, "storage cat") != 1 ||
+		!list.Environments[1].Empty || !list.Environments[2].Empty {
+		t.Fatalf("%+v\n%s", list.Environments, lines)
+	}
+
+	// --names-only reads no state and marks nothing.
+	names := &processtest.Runner{}
+	names.On("gcloud", "storage", "ls").Returns("gs://state/shop/pr-1/\n")
+
+	out := invokeWith(t, names, config, "environment", "list", "--names-only", "--output", "json")
+
+	if lines := strings.Join(names.Lines(), "\n"); out.err != nil ||
+		strings.Contains(lines, "storage cat") || strings.Contains(out.stdout, `"empty"`) ||
+		!strings.Contains(out.stdout, `"pr-1"`) {
+		t.Fatalf("%v\n%s\n%s", out.err, out.stdout, lines)
+	}
+}
+
 func TestNaturalCompare(t *testing.T) {
 	names := []string{"pr-10", "pr-1x", "pr-9", "pr-007", "pr-10a", "pr-2"}
 
@@ -300,5 +413,99 @@ environments:
 		"job",
 	); out.err == nil {
 		t.Fatal("plan took --yes")
+	}
+}
+
+func TestEnvironmentDestroyDeletesTheStatesWithoutResources(t *testing.T) {
+	const config = `version: 1
+deployments:
+  lifecycle: {destroy: teardown}
+  workflows:
+    teardown:
+      - terraform: app
+        action: destroy
+  terraform:
+    app:
+      directory: infra/app
+      backend: {bucket: state, prefix: "shop/${env.name}/app"}
+    base:
+      directory: infra/base
+      backend: {bucket: state, prefix: "shop/dev/base"}
+    job:
+      directory: infra/job
+      backend: {bucket: state, prefix: "shop/${env.name}/job"}
+environments:
+  dev: {}
+  pr-*: {}
+`
+
+	const folder = "gs://state/shop/"
+
+	runner := &processtest.Runner{}
+	runner.On("gcloud", "storage", "cat", folder+"pr-7/app/default.tfstate").
+		Returns(`{"version": 4, "resources": []}`)
+	runner.On("gcloud", "storage", "cat", folder+"dev/base/default.tfstate").
+		Returns(`{"version": 4, "resources": [{"type": "google_sql_database_instance"}]}`)
+	runner.On("gcloud", "storage", "cat", folder+"pr-7/job/default.tfstate").Fails(
+		1, "ERROR: (gcloud.storage.cat) The following URLs matched no objects or files:\n",
+	)
+
+	out := invokeWith(
+		t,
+		runner,
+		config,
+		"environment",
+		"destroy",
+		"--env",
+		"pr-7",
+		"--state",
+		"--yes",
+	)
+	lines := strings.Join(runner.Lines(), "\n")
+
+	// The state that the destroy emptied goes, after the workflow, and
+	// neither the state that dev shares nor one that does not exist.
+	if out.err != nil || strings.Count(lines, "storage rm") != 1 ||
+		!strings.Contains(lines, "gcloud storage rm "+folder+"pr-7/app/default.tfstate") ||
+		strings.Index(lines, "storage rm") < strings.Index(lines, "terraform") ||
+		!strings.Contains(out.stderr, "kept the Terraform state of base") {
+		t.Fatalf("%v\n%s\n%s", out.err, lines, out.stderr)
+	}
+
+	// A plan and a dry run delete nothing.
+	for _, flag := range []string{"--plan", "--dry-run"} {
+		quiet := &processtest.Runner{}
+		out := invokeWith(
+			t,
+			quiet,
+			config,
+			"environment",
+			"destroy",
+			"--env",
+			"pr-7",
+			"--state",
+			flag,
+		)
+
+		if strings.Contains(strings.Join(quiet.Lines(), "\n"), "storage rm") {
+			t.Fatalf("%s: %v\n%s", flag, out.err, strings.Join(quiet.Lines(), "\n"))
+		}
+	}
+
+	plan := invokeWith(
+		t,
+		&processtest.Runner{},
+		config,
+		"environment",
+		"destroy",
+		"--env",
+		"pr-7",
+		"--state",
+		"--plan",
+	)
+
+	if plan.err != nil || !strings.Contains(plan.stdout, "gcloud storage rm "+folder+"pr-7/app/") ||
+		!strings.Contains(plan.stdout, "only when it holds no resources") {
+		t.Fatalf("%v\n%s\n%s", plan.err, plan.stdout, plan.stderr)
 	}
 }

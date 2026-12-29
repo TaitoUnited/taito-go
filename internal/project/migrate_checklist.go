@@ -76,6 +76,7 @@ const (
 	guideDocs       = MigrationGuide + "#documentation"
 	guideContainers = MigrationGuide + "#containers-of-remote-environments"
 	guideParts      = MigrationGuide + "#one-file-or-parts"
+	guideCleanup    = MigrationGuide + "#remove-what-only-the-bash-version-needed"
 	guideConfirm    = MigrationGuide + "#commands-that-ask-for-confirmation"
 	guideRuns       = MigrationGuide + "#source-code-that-runs-taito"
 	// guideVersioning is the guide to versioning and semantic release, which

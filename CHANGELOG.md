@@ -4,6 +4,17 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### Commands
+
+- **`image promote` keeps the digest of an image of one platform.** It passes `--prefer-index=false` to `docker buildx imagetools create`, which otherwise wraps a single manifest in a new image index, so the tested and the released image have the same digest. It needs a Buildx that has the option.
+- **New: `environment destroy --state` deletes the Terraform states that the destroy left without resources**, for modules with a `gcs` backend. An environment of a pattern, such as `pr-12`, then leaves `environment list`. A state with resources stays, with a note, and a bucket with versioning keeps the earlier versions.
+- **`environment list` fails when a place could not be read**, after it has printed the list, and names the place on stderr with `--output json` too. A script no longer takes a list that lacks environments for a complete one.
+- **`environment list` marks an environment as empty when its modules share a folder.** A module that has no state for the environment no longer counts as one with resources.
+- **`environment list` is faster with many environments.** It reads the states of 40 environments with one `gcloud` command, four at a time, and tells on stderr that it reads them. New: `--names-only` reads no state and marks none.
+- **`config migrate` adds the item "Remove what only the Bash version needed"** to its checklist, with a section of the guide that lists what the migration carries over: `test-suites` files, `sleep` in test tasks, unused `secretFiles`, duplicate tasks, template files, and resources that the old pipeline created outside Terraform.
+
 ## 1.0.0-preview.12
 
 ### GitHub Action

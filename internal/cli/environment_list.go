@@ -1,15 +1,20 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/TaitoUnited/taito-go/internal/extension"
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -83,6 +88,8 @@ type environmentList struct {
 }
 
 func (app *App) environmentList() *cobra.Command {
+	var namesOnly bool
+
 	return app.command(spec{
 		use:   "list",
 		short: "List the environments of the project",
@@ -94,20 +101,30 @@ func (app *App) environmentList() *cobra.Command {
 			"    ${env.name} or ${env.suffix}\n" +
 			"  - the Kubernetes namespaces, when kubernetes.namespace has one of them\n" +
 			"  - the Helm releases of the namespace, when the name of a release has one of them\n\n" +
-			"A Terraform state stays after a destroy, until it is deleted. An environment that is only a\n" +
-			"state without resources is marked with (no resources), and with empty in the JSON output, so\n" +
-			"that a cleanup can leave it out. A place that cannot be read is told on stderr, and the list then lacks what\n" +
-			"only that place has. The command changes nothing and ignores --env.",
+			"A Terraform state stays after a destroy, until it is deleted. An environment that is only\n" +
+			"states without resources is marked with (no resources), and with empty in the JSON output, so\n" +
+			"that a cleanup can leave it out. A module that has no state for the environment does not\n" +
+			"count. --names-only does not read the states, which is faster with many environments, and\n" +
+			"marks none.\n\n" +
+			"A place that cannot be read is told on stderr, also with --output json, and the command then\n" +
+			"fails after it has printed the list, which lacks what only that place has. The command\n" +
+			"changes nothing and ignores --env.",
 		example: examples(
 			rootName+" environment list",
 			"# The names, such as for a script that removes those of closed pull requests",
 			rootName+" environment list --output json",
+			"# Only the names, without reading the Terraform states",
+			rootName+" environment list --names-only",
 			"# Print the commands that look for the instances",
 			rootName+" environment list --plan",
 		),
 		args: cobra.NoArgs,
 		plan: true,
 		json: true,
+		flags: func(flags *pflag.FlagSet) {
+			flags.BoolVar(&namesOnly, "names-only", false,
+				"do not read the Terraform states, and so mark no environment as empty")
+		},
 		run: func(cmd *cobra.Command, _ []string) error {
 			file, err := app.load()
 
@@ -174,7 +191,7 @@ func (app *App) environmentList() *cobra.Command {
 				return app.execute(cmd.Context(), base, commands)
 			}
 
-			instances, failed, err := app.findInstances(cmd.Context(), file, sources)
+			instances, failed, err := app.findInstances(cmd.Context(), file, sources, !namesOnly)
 
 			if err != nil {
 				return err
@@ -183,15 +200,27 @@ func (app *App) environmentList() *cobra.Command {
 			list.Environments = append(list.Environments, instances...)
 			list.Failed = failed
 
-			return app.writeValue(
-				list,
-				func(out io.Writer) error { return list.write(out, app.Stderr) },
-			)
+			if err := app.writeValue(list, list.write); err != nil {
+				return err
+			}
+
+			// A script that reads the JSON gets the notes too, and a status
+			// that tells that the list may lack environments.
+			list.notes(app.Stderr)
+
+			if len(failed) > 0 {
+				return fmt.Errorf(
+					"%s could not be read, so the list may lack environments",
+					countNoun(len(failed), "place"),
+				)
+			}
+
+			return nil
 		},
 	})
 }
 
-func (list environmentList) write(out, notes io.Writer) error {
+func (list environmentList) write(out io.Writer) error {
 	table := &ui.Table{Tones: []ui.Tone{ui.Accent, ui.Muted, ui.Muted}}
 
 	for _, environment := range list.Environments {
@@ -211,11 +240,14 @@ func (list environmentList) write(out, notes io.Writer) error {
 	}
 
 	if len(list.Environments) > 0 {
-		if err := ui.Write(out, table); err != nil {
-			return err
-		}
+		return ui.Write(out, table)
 	}
 
+	return nil
+}
+
+// notes tells what the list may lack.
+func (list environmentList) notes(notes io.Writer) {
 	for _, pattern := range list.Unsearched {
 		writeNote(notes, ui.Muted, "%s: %s", pattern.Pattern, pattern.Reason)
 	}
@@ -230,8 +262,6 @@ func (list environmentList) write(out, notes io.Writer) error {
 			failure.Error,
 		)
 	}
-
-	return nil
 }
 
 // noPlaceToLook is why a pattern has no source.
@@ -378,40 +408,215 @@ func folders(path string, count int) string {
 // a gcs backend.
 const stateObject = "default.tfstate"
 
-// destroyed tells whether the environment name is only what a destroy
-// leaves: every place that has it is a Terraform state, and no state
-// holds a resource. A state that cannot be read counts as one with
-// resources, so that an environment is never taken for empty by mistake.
-func (app *App) destroyed(
+// stateBatch is how many environments have their states read by one
+// gcloud command, and stateReaders how many commands run at a time.
+const (
+	stateBatch   = 40
+	stateReaders = 4
+	// stateProgress is from how many environments on the reading is told.
+	stateProgress = 20
+)
+
+// noStateObject is what gcloud storage says of a path without an object.
+const noStateObject = "matched no objects"
+
+// stateCandidate is an environment that is found only in Terraform
+// states, with where its states would be.
+type stateCandidate struct {
+	index  int
+	states []string
+}
+
+// markEmpty marks the environments that are only what a destroy leaves:
+// every place that has it is a Terraform state, at least one module has a
+// state for it, and no state holds a resource. A module without a state
+// does not count, as with modules that share the folder of the
+// environment and are not all applied. A state that cannot be read
+// counts as one with resources, so that an environment is never taken
+// for empty by mistake.
+func (app *App) markEmpty(
 	ctx context.Context,
 	file project.File,
-	name string,
-	sources []instanceSource,
-) bool {
-	config, err := file.Resolve(name)
+	found []listedEnvironment,
+	places map[string][]instanceSource,
+) error {
+	var (
+		candidates []stateCandidate
+		directory  string
+	)
 
-	if err != nil || len(sources) == 0 {
-		return false
-	}
+	for index, environment := range found {
+		config, err := file.Resolve(environment.Name)
+		sources := places[environment.Name]
 
-	for _, source := range sources {
-		if source.state == nil {
-			return false
+		if err != nil || len(sources) == 0 ||
+			slices.ContainsFunc(
+				sources,
+				func(source instanceSource) bool { return source.state == nil },
+			) {
+			continue
 		}
 
-		command := process.New(config.Directory, "gcloud", "storage", "cat", source.state(config))
-		data, err := app.Runner.Output(ctx, command, nil)
+		candidate := stateCandidate{index: index}
 
+		for _, source := range sources {
+			if state := source.state(config); !slices.Contains(candidate.states, state) {
+				candidate.states = append(candidate.states, state)
+			}
+		}
+
+		candidates, directory = append(candidates, candidate), config.Directory
+	}
+
+	if len(candidates) >= stateProgress {
+		writeNote(
+			app.Stderr, ui.Muted,
+			"reading the Terraform states of %d environments; --names-only leaves this out",
+			len(candidates),
+		)
+	}
+
+	var (
+		group   sync.WaitGroup
+		limit   = make(chan struct{}, stateReaders)
+		lock    sync.Mutex
+		failure error
+	)
+
+	for batch := range slices.Chunk(candidates, stateBatch) {
+		group.Add(1)
+
+		go func() {
+			defer group.Done()
+
+			limit <- struct{}{}
+
+			defer func() { <-limit }()
+
+			empty, err := app.emptyStates(ctx, directory, batch)
+
+			lock.Lock()
+			defer lock.Unlock()
+
+			if err != nil {
+				failure = err
+			}
+
+			for _, index := range empty {
+				found[index].Empty = true
+			}
+		}()
+	}
+
+	group.Wait()
+
+	return failure
+}
+
+// emptyStates returns the indexes of the candidates whose states hold no
+// resource. It reads the states of all of them with one command: when
+// none of them holds a resource, which is the usual case of what closed
+// pull requests left, no state has to be matched with its environment.
+// Otherwise it reads the candidates one at a time.
+func (app *App) emptyStates(
+	ctx context.Context,
+	directory string,
+	candidates []stateCandidate,
+) ([]int, error) {
+	var states []string
+
+	for _, candidate := range candidates {
+		states = append(states, candidate.states...)
+	}
+
+	command := process.New(directory, "gcloud", "storage", "cat").With(states...)
+	data, err := app.Runner.Output(ctx, command, nil)
+
+	if err != nil && (process.IsInterrupted(ctx, err) || ctx.Err() != nil) {
+		return nil, err
+	}
+
+	// gcloud prints the objects that exist, and names the others.
+	missing := map[string]bool{}
+
+	if err != nil && strings.Contains(err.Error(), noStateObject) {
+		for line := range strings.Lines(err.Error()) {
+			if line = strings.TrimSpace(line); slices.Contains(states, line) {
+				missing[line] = true
+			}
+		}
+	}
+
+	if err == nil || len(missing) > 0 {
+		if read, resources := readStates(data); read == len(states)-len(missing) && !resources {
+			var empty []int
+
+			for _, candidate := range candidates {
+				// A folder without a state of a module is something else.
+				if slices.ContainsFunc(
+					candidate.states,
+					func(state string) bool { return !missing[state] },
+				) {
+					empty = append(empty, candidate.index)
+				}
+			}
+
+			return empty, nil
+		}
+	}
+
+	if len(candidates) == 1 {
+		return nil, nil
+	}
+
+	var empty []int
+
+	for _, candidate := range candidates {
+		one, err := app.emptyStates(ctx, directory, []stateCandidate{candidate})
+
+		if err != nil {
+			return nil, err
+		}
+
+		empty = append(empty, one...)
+	}
+
+	return empty, nil
+}
+
+// readStates returns how many Terraform states data holds, one after
+// another, and whether one of them has a resource. Data that is not a
+// state ends the count.
+func readStates(data []byte) (int, bool) {
+	var (
+		decoder   = json.NewDecoder(bytes.NewReader(data))
+		count     int
+		resources bool
+	)
+
+	for {
 		var state struct {
+			Version   *int              `json:"version"`
 			Resources []json.RawMessage `json:"resources"`
 		}
 
-		if err != nil || json.Unmarshal(data, &state) != nil || len(state.Resources) > 0 {
-			return false
-		}
-	}
+		if err := decoder.Decode(&state); err != nil {
+			if !errors.Is(err, io.EOF) {
+				return -1, true
+			}
 
-	return true
+			return count, resources
+		}
+
+		// Something else than a state, such as an object of another tool.
+		if state.Version == nil {
+			return -1, true
+		}
+
+		count++
+
+		resources = resources || len(state.Resources) > 0
+	}
 }
 
 // markerLine matches text with anything that an environment name may
@@ -442,6 +647,7 @@ func (app *App) findInstances(
 	ctx context.Context,
 	file project.File,
 	sources []instanceSource,
+	states bool,
 ) ([]listedEnvironment, []failedSource, error) {
 	var (
 		found  = []listedEnvironment{}
@@ -474,7 +680,7 @@ func (app *App) findInstances(
 			case err == nil:
 			case process.IsInterrupted(ctx, err) || ctx.Err() != nil:
 				return nil, nil, err
-			case strings.Contains(err.Error(), "matched no objects"):
+			case strings.Contains(err.Error(), noStateObject):
 				// A folder without objects: no environment was created yet.
 			default:
 				failed = append(
@@ -541,7 +747,12 @@ func (app *App) findInstances(
 
 	for index := range found {
 		slices.Sort(found[index].Sources)
-		found[index].Empty = app.destroyed(ctx, file, found[index].Name, places[found[index].Name])
+	}
+
+	if states {
+		if err := app.markEmpty(ctx, file, found, places); err != nil {
+			return nil, nil, err
+		}
 	}
 
 	slices.SortStableFunc(found, func(a, b listedEnvironment) int {
@@ -555,9 +766,19 @@ func (app *App) findInstances(
 	return found, failed, nil
 }
 
-// shortFailure is the first line of an error.
+// shortFailure is the line of an error that tells what failed: the
+// first that a tool marks as an error, as gcloud prints warnings before
+// it, or else the first line.
 func shortFailure(err error) string {
-	text, _, _ := strings.Cut(strings.TrimSpace(err.Error()), "\n")
+	text := strings.TrimSpace(err.Error())
+
+	for line := range strings.Lines(text) {
+		if strings.Contains(line, "ERROR") {
+			return strings.TrimSpace(line)
+		}
+	}
+
+	text, _, _ = strings.Cut(text, "\n")
 
 	return text
 }

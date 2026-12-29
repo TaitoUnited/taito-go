@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -26,6 +27,9 @@ type workflowOptions struct {
 	// databases drops its databases with create, with databaseUsers also
 	// their managed users.
 	secrets, databases, databaseUsers bool
+	// state deletes the Terraform states that the destroy left without
+	// resources.
+	state bool
 	// prepare makes the workflow that of environment apply, which first
 	// generates the missing secrets and creates the databases with create,
 	// unless skipSecrets and skipDatabases leave them out.
@@ -100,6 +104,12 @@ func (app *App) environmentCommand() *cobra.Command {
 					"database-users",
 					false,
 					"with --databases, also drop the users of roles that Taito created",
+				)
+				set.BoolVar(
+					&options.state,
+					"state",
+					false,
+					"also delete the Terraform states in Google Cloud Storage that hold no resources, after the workflow",
 				)
 			}
 		}
@@ -279,7 +289,12 @@ const destroyWorkflowHelp = "It always asks for confirmation first, whatever ste
 	"like '" + rootName + " database drop': the data is lost. It keeps a database that another environment reaches\n" +
 	"too, and says so. --database-users also drops the users of roles that Taito created, those with a\n" +
 	"passwordEnv or passwordSecret; PostgreSQL refuses to drop a user that another database still uses,\n" +
-	"so leave it out when environments share their users."
+	"so leave it out when environments share their users.\n\n" +
+	"A Terraform state stays after a destroy, and '" + rootName + " environment list' keeps listing an\n" +
+	"environment of a pattern, such as pr-12, for as long as it has one. --state deletes the states of\n" +
+	"the Terraform modules that have a gcs backend, last of all: each state that holds no resources, so\n" +
+	"one that another environment shares, or that the workflow did not destroy, stays, with a note. It\n" +
+	"deletes the current object only, so a bucket with versioning keeps the earlier versions."
 
 // readWorkflowHelp describes the options of the workflows that only read.
 const readWorkflowHelp = "A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless\n" +
@@ -497,12 +512,25 @@ func (app *App) runWorkflow(
 		}
 	}
 
+	// The states that destroy --state deletes when they hold no resources.
+	var states []moduleState
+
+	if options.state {
+		if states = moduleStates(config); len(states) == 0 {
+			return fmt.Errorf(
+				"--state deletes Terraform states in Google Cloud Storage, and no Terraform module "+
+					"of %s has a gcs backend with a bucket and a prefix",
+				config.Environment,
+			)
+		}
+	}
+
 	// A dry run drops no database and deletes no secret: it names them.
 	// The plan and the run decide that here, in one place, so that a plan
 	// of a dry run shows what the dry run does.
 	var skipped string
 
-	if options.dryRun && (len(dropped) > 0 || len(deleted) > 0) {
+	if options.dryRun && (len(dropped) > 0 || len(deleted) > 0 || len(states) > 0) {
 		var would []string
 
 		if len(dropped) > 0 {
@@ -513,8 +541,12 @@ func (app *App) runWorkflow(
 			would = append(would, "delete the secrets "+quotedAliases(deleted))
 		}
 
+		if len(states) > 0 {
+			would = append(would, "delete the Terraform states that hold no resources")
+		}
+
 		skipped = "Dry run: would " + strings.Join(would, " and ") + "."
-		dropped, deleted = nil, nil
+		dropped, deleted, states = nil, nil, nil
 	}
 
 	if app.plan {
@@ -543,6 +575,11 @@ func (app *App) runWorkflow(
 		}
 
 		all = append(all, deletions...)
+
+		for _, state := range states {
+			all = append(all, state.read(config), state.remove(config))
+		}
+
 		processes := newProcessPlan(config, app.planToolsImage(all), all)
 		processes.Before, processes.Workflow = before, name
 		processes.Secrets = planSecrets(secrets, 0)
@@ -552,6 +589,13 @@ func (app *App) runWorkflow(
 
 		if skipped != "" {
 			processes.Notes = append(processes.Notes, skipped)
+		}
+
+		if len(states) > 0 {
+			processes.Notes = append(
+				processes.Notes,
+				"A Terraform state is deleted only when it holds no resources after the workflow.",
+			)
 		}
 
 		// A secret in a file is deleted without a process.
@@ -613,6 +657,10 @@ func (app *App) runWorkflow(
 			prompt += " and delete its secrets " + quotedAliases(deleted)
 		}
 
+		if len(states) > 0 {
+			prompt += ", and delete the Terraform states that it leaves without resources"
+		}
+
 		if err := app.confirmChange(cmd, prompt); err != nil {
 			return err
 		}
@@ -633,7 +681,7 @@ func (app *App) runWorkflow(
 			commands,
 			workflowRun{
 				tasks, secrets, steps, preflights, deleted, dropped,
-				options.databaseUsers, options.dryRun,
+				options.databaseUsers, options.dryRun, states,
 			},
 		)
 	}))
@@ -656,6 +704,9 @@ type workflowRun struct {
 	// dryRun tells that the run changes nothing, so it drops and deletes
 	// nothing whatever the lists hold.
 	dryRun bool
+	// states are the Terraform states to delete last, when they hold no
+	// resources.
+	states []moduleState
 }
 
 // hookedRun runs the services and before hooks of the command, then run,
@@ -802,11 +853,79 @@ func (app *App) runWorkflowSteps(
 		return err
 	}
 
-	if len(deleted) == 0 {
-		return nil
+	if len(deleted) > 0 {
+		if err := app.removeSecrets(cmd.Context(), config, deleted); err != nil {
+			return err
+		}
 	}
 
-	return app.removeSecrets(cmd.Context(), config, deleted)
+	return app.removeStates(cmd.Context(), config, run.states)
+}
+
+// moduleState is the Terraform state of a module in Google Cloud Storage.
+type moduleState struct {
+	module, object string
+}
+
+// moduleStates returns the states of the Terraform modules of config
+// that have a gcs backend, by the name of the module.
+func moduleStates(config project.Effective) []moduleState {
+	var states []moduleState
+
+	for _, alias := range sortedKeys(config.Deployments.Terraform) {
+		if folder := stateFolder(config, alias); folder != "" {
+			states = append(states, moduleState{alias, folder + stateObject})
+		}
+	}
+
+	return states
+}
+
+func (state moduleState) read(config project.Effective) process.Command {
+	return process.New(config.Directory, "gcloud", "storage", "cat", state.object)
+}
+
+// remove deletes the current object. Without --recursive and
+// --all-versions a bucket with versioning keeps the earlier versions.
+func (state moduleState) remove(config project.Effective) process.Command {
+	return process.New(config.Directory, "gcloud", "storage", "rm", state.object)
+}
+
+// removeStates deletes the states that hold no resources, and tells of
+// each that it keeps. A module without a state is passed by.
+func (app *App) removeStates(
+	ctx context.Context,
+	config project.Effective,
+	states []moduleState,
+) error {
+	for _, state := range states {
+		data, err := app.Runner.Output(ctx, state.read(config), nil)
+
+		switch {
+		case err != nil && strings.Contains(err.Error(), noStateObject):
+			continue
+		case err != nil:
+			return fmt.Errorf("read the Terraform state of %s: %w", state.module, err)
+		}
+
+		if read, resources := readStates(data); read != 1 || resources {
+			writeNote(
+				app.Stderr, ui.Warn,
+				"kept the Terraform state of %s, which still holds resources: %s",
+				state.module, state.object,
+			)
+
+			continue
+		}
+
+		if err := app.Runner.Run(ctx, state.remove(config), app.streams()); err != nil {
+			return fmt.Errorf("delete the Terraform state of %s: %w", state.module, err)
+		}
+
+		writeNote(app.Stderr, ui.Good, "deleted the Terraform state of %s", state.module)
+	}
+
+	return nil
 }
 
 // workflowStepNames names the steps of a workflow for the anchors of

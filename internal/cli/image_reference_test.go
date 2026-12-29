@@ -194,7 +194,10 @@ func TestImagePromoteUsesTheTagOfTheRun(t *testing.T) {
 
 	lines := strings.Join(all.runner.Lines(), "\n")
 
-	if !strings.Contains(lines, "imagetools create --tag "+client+" "+client+"-untested") {
+	if !strings.Contains(
+		lines,
+		"imagetools create --prefer-index=false --tag "+client+" "+client+"-untested",
+	) {
 		t.Fatalf("the client image was not promoted:\n%s", lines)
 	}
 
@@ -214,7 +217,7 @@ func TestImagePromoteUsesTheTagOfTheRun(t *testing.T) {
 	}
 
 	// The server image exists, so it is left as it is.
-	if strings.Contains(lines, "create --tag "+server) ||
+	if strings.Contains(lines, "create --prefer-index=false --tag "+server) ||
 		!strings.Contains(all.stderr, "Left "+server+" as it is") {
 		t.Fatalf("server was promoted:\n%s\n%s", lines, all.stderr)
 	}
@@ -222,7 +225,10 @@ func TestImagePromoteUsesTheTagOfTheRun(t *testing.T) {
 	one := invokeImage(t, nil, "image", "promote", "--env", "dev", "--image-tag", "abc", "server")
 
 	if one.err != nil || len(one.runner.Calls) != 1 ||
-		!strings.Contains(one.runner.Lines()[0], "create --tag "+server+" "+server+"-untested") {
+		!strings.Contains(
+			one.runner.Lines()[0],
+			"create --prefer-index=false --tag "+server+" "+server+"-untested",
+		) {
 		t.Fatalf("one: %v\n%v", one.err, one.runner.Lines())
 	}
 

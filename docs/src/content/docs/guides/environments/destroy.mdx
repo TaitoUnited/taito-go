@@ -151,6 +151,22 @@ with a `passwordEnv` or `passwordSecret`. It keeps the users that another
 environment names on the same server, such as those of `dev` in a pull request
 environment that has only a database of its own, and says so.
 
+## Delete the Terraform states too
+
+A Terraform state stays in its bucket after a destroy, without resources.
+`taito-go environment list` keeps listing an environment of a pattern, such
+as `pr-123`, for as long as it has one. `--state` deletes the states of the
+modules that have a `gcs` backend, last of all:
+
+```bash
+taito-go environment destroy --env pr-123 --databases --state --plan
+```
+
+Taito deletes a state only when it holds no resources after the workflow. A
+state that another environment shares, or that the workflow did not destroy,
+stays, and a note names it. Only the current object is deleted, so a bucket
+with versioning keeps the earlier versions.
+
 ## Take the deployment down, and keep the environment
 
 To remove what is deployed without destroying the environment, map `down` to

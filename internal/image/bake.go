@@ -182,6 +182,9 @@ func Promotion(directory, source, destination string) (process.Command, error) {
 		"buildx",
 		"imagetools",
 		"create",
+		// Keeps a single manifest as it is, so that the copy has the digest
+		// of the source: by default it is wrapped in a new image index.
+		"--prefer-index=false",
 		"--tag",
 		destination,
 		source,

@@ -125,7 +125,7 @@ taito.yaml    not written: printed to stdout; pass --write to write it
 Environments  dev, local, prod
 Settings      11 kinds mapped to sections, 6 left out, 5 notes to review
 File edits    29 lines in 6 files, with --write
-Checklist     16 items for you: below; --write also writes it to
+Checklist     17 items for you: below; --write also writes it to
               /home/me/orders/.taito/tmp/migration-checklist.md
 ```
 
@@ -173,7 +173,7 @@ with them.
 
 ```text
 File edits    29 lines in 6 files; review them with git diff
-Checklist     16 items for you:
+Checklist     17 items for you:
               /home/me/orders/.taito/tmp/migration-checklist.md
 ```
 
@@ -1594,6 +1594,26 @@ them, and the documentation that explains `taito_env` or `taito_target_env`.
 Those files go, and a command reads `TAITO_ENV` instead. Point each line at
 `taito.yaml`, or remove it, then mark the item as done. A changelog is left
 out: it tells the history.
+
+### Remove what only the Bash version needed
+
+The migration converts the project as it is, so that every command keeps
+working. That also keeps things that existed only for the Bash version.
+**"Remove what only the Bash version needed"** asks you to go through them
+once the project works. Remove what the project does not use, a commit at a
+time, and check a changed task with `taito-go NAME --plan`.
+
+| Look for                                                                               | What to do                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TARGET/test-suites` and a `TARGET/test.sh` that only passes the suite on              | The `test-TARGET` task lists the suites itself. Let it run the test command directly, and delete both files.                                                                                                                                                                         |
+| `sleep 5` at the start of a remote test task                                           | Remove it when the Compose services have health checks and the test service waits for them with `depends_on`.                                                                                                                                                                        |
+| `secretFiles` of a test task                                                           | Keep only the secrets that its service reads. Each one is a read from the secret store on every run.                                                                                                                                                                                 |
+| Two tasks that run the same thing                                                      | An alias of the Bash version became a task of its own, such as `playwright` next to `playwright-client`. Keep one.                                                                                                                                                                   |
+| Task descriptions such as "Runs what the script of package.json ran", and `echo` steps | Write what the task does, and remove the steps that only printed for the Bash version.                                                                                                                                                                                               |
+| Root npm scripts that a task calls back into                                           | Move the command into the task and delete the script, as in [Tasks from package.json](#tasks-from-packagejson).                                                                                                                                                                      |
+| Files of the project template                                                          | Remove what nothing reads: cron files, empty `database/data/*.sql`, `DOCKER_HOST_PATH` in Compose files, template entries in `.gitignore`, template links in `links`, and commit hooks that check template branch names.                                                             |
+| Resources that the old pipeline created outside Terraform                              | A job or service that a script created with `gcloud` is not in a Terraform state, so no destroy removes it. List them in the cloud console and delete those that Terraform now creates under another name.                                                                           |
+| Terraform states of closed pull requests                                               | The Bash version left a state folder for each one. `taito-go environment list` shows them marked with (no resources); remove them as in [Remove the environments of closed pull requests](/guides/ci-cd/pull-request-environments/#remove-the-environments-of-closed-pull-requests). |
 
 ### Add the other sections by hand
 

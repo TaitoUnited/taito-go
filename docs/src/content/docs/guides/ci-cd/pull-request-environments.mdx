@@ -163,28 +163,52 @@ Taito looks where a setting holds the name of the environment:
 
 A Terraform state stays after a destroy until it is deleted. Taito reads the
 states of an environment that it found nowhere else, and marks it when none of
-them holds a resource: `"empty": true` in the JSON output. Delete the state
-folder to drop it from the list. A place
-that cannot be read is named on stderr, and the list then lacks the
-environments that only that place has.
+them holds a resource: `"empty": true` in the JSON output. A module that has
+no state for the environment does not count. With many environments,
+`--names-only` skips the reading and marks none.
 
-To remove the environments of closed pull requests, compare the list with
-GitHub:
+When a place cannot be read, such as after the sign-in has expired, the
+command names it on stderr and fails after it has printed the list, which
+then lacks the environments that only that place has. A script must not take
+such a list for a complete one: stop on the failure, as `set -o pipefail` does
+below.
+
+### Remove the environments of closed pull requests
+
+Compare the list with GitHub, and destroy what belongs to a closed pull
+request:
 
 ```sh
-taito-go environment list --output json \
-  | jq -r '.environments[] | select(.pattern == "pr-*" and .empty != true) | .name' \
+set -eo pipefail
+
+taito-go environment list --names-only --output json \
+  | jq -r '.environments[] | select(.pattern == "pr-*") | .name' \
   | while read -r name; do
       state=$(gh pr view "${name#pr-}" --json state --jq .state) || continue
       case "$state" in
-        CLOSED | MERGED) taito-go environment destroy --env "$name" --yes --databases ;;
+        CLOSED | MERGED)
+          taito-go environment destroy --env "$name" --yes --databases --state
+          ;;
       esac
     done
 ```
 
-The loop leaves out the environments that are already destroyed, and
-destroys only when GitHub answers that the pull request is closed or merged. When `gh` fails, such as for a missing token, it skips the
-environment and removes nothing.
+| Option of `environment destroy` | What it removes                                                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------------- |
+| (none)                          | What the `destroy` workflow removes, such as the Helm release or the Terraform resources. |
+| `--databases`                   | The databases with `create: true` that no other environment reaches.                      |
+| `--secrets`                     | The secrets that no other environment shares.                                             |
+| `--state`                       | The Terraform states in Google Cloud Storage that hold no resources after the workflow.   |
+
+With `--state` the environment leaves the list, since nothing names it any
+more. A state that still holds resources stays, with a note, and so does one
+that another environment shares. Taito deletes the current object only, so a
+bucket with versioning keeps the earlier versions until its lifecycle rule
+removes them.
+
+The loop destroys only when GitHub answers that the pull request is closed or
+merged. When `gh` fails, such as for a missing token, it skips the environment
+and removes nothing.
 
 ## Override Helm values per pull request label
 

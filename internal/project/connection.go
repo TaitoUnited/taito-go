@@ -526,12 +526,33 @@ type Secret struct {
 	// provides with `providers.secretStore` in its manifest, such as a
 	// company vault.
 	Plugin *PluginSecret `yaml:"plugin,omitempty"`
-	// Generate tells how `taito-go secret generate` makes a value: a random
-	// string, words or UUID, or a value that you type. Without it the
-	// command makes a random string of 40 characters for a secret that has
-	// no value, asks for the new value with `--replace`, and leaves the
-	// secret out with `--all`.
-	Generate *SecretGenerate `yaml:"generate,omitempty"`
+	// Type tells how `taito-go secret generate` makes a value: `string`,
+	// letters and digits with one symbol; `words`, words joined with
+	// hyphens; `uuid`; `manual`, a value that you type twice, without
+	// echo, in a terminal; `file`, the contents of a file that you name,
+	// such as a service account key; `htpasswd`, user names with bcrypt
+	// hashes of their passwords, one per line, as web servers read them
+	// for basic authentication; `htpasswd-plain`, the same with the
+	// passwords as they are, marked `{PLAIN}`; or `csrkey`, a new RSA
+	// private key, with its certificate signing request written to a file
+	// for the certificate authority. A secret that sets nothing else may
+	// be written as its type alone, such as `api-key: manual`. Without a
+	// type the command makes a random string of 40 characters for a
+	// secret that has no value, asks for the new value with `--replace`,
+	// and leaves the secret out with `--all`.
+	Type string `yaml:"type,omitempty" schema:"short,enum=string|words|uuid|manual|file|htpasswd|htpasswd-plain|csrkey"`
+	// Length is the number of characters of a string, from 1 to 4096, the
+	// number of words, from 1 to 256, or the shortest value that you may
+	// type for manual. The other types take none. It needs `type`.
+	Length int `yaml:"length,omitempty" schema:"min=0,max=4096" default:"40 characters, 6 words, 8 characters for manual"`
+	// Domain is the domain name of the certificate signing request of a
+	// `csrkey` secret, such as `www.example.com` or `*.example.com`.
+	// Without it, `taito-go secret generate` asks for it in a terminal.
+	Domain string `yaml:"domain,omitempty" schema:"pattern=noSpace"`
+	// Subject holds the other fields of the subject of the certificate
+	// signing request of a `csrkey` secret: `country`, `province`,
+	// `locality`, `organization`, `organizationalUnit` and `email`.
+	Subject map[string]string `yaml:"subject,omitempty" schema:"keyenum=country|province|locality|organization|organizationalUnit|email"`
 
 	// Inherited tells that the environment takes the secret from the base
 	// settings: neither environments.ENV.secrets nor the secretDefaults of
@@ -546,38 +567,33 @@ type Secret struct {
 }
 
 // SecretGenerate tells how `taito-go secret generate` makes the value of a
-// secret.
+// secret: the type, length, domain and subject of its entry.
 type SecretGenerate struct {
-	// Type is the kind of value: `string`, letters and digits with one
-	// symbol; `words`, words joined with hyphens; `uuid`; `manual`, a
-	// value that you type twice, without echo, in a terminal; `file`, the
-	// contents of a file that you name, such as a service account key;
-	// `htpasswd`, user names with bcrypt hashes of their passwords, one
-	// per line, as web servers read them for basic authentication;
-	// `htpasswd-plain`, the same with the passwords as they are, marked
-	// `{PLAIN}`; or `csrkey`, a new RSA private key, with its certificate
-	// signing request written to a file for the certificate authority.
-	Type string `yaml:"type" schema:"required,enum=string|words|uuid|manual|file|htpasswd|htpasswd-plain|csrkey"`
-	// Length is the number of characters of a string, from 1 to 4096, the
-	// number of words, from 1 to 256, or the shortest value that you may
-	// type for manual. The other types take none.
-	Length int `yaml:"length,omitempty" schema:"min=0,max=4096" default:"40 characters, 6 words, 8 characters for manual"`
-	// Domain is the domain name of the certificate signing request of a
-	// `csrkey` secret, such as `www.example.com` or `*.example.com`.
-	// Without it, `taito-go secret generate` asks for it in a terminal.
-	Domain string `yaml:"domain,omitempty" schema:"pattern=noSpace"`
-	// Subject holds the other fields of the subject of the certificate
-	// signing request of a `csrkey` secret: `country`, `province`,
-	// `locality`, `organization`, `organizationalUnit` and `email`.
-	Subject map[string]string `yaml:"subject,omitempty" schema:"keyenum=country|province|locality|organization|organizationalUnit|email"`
+	Type    string
+	Length  int
+	Domain  string
+	Subject map[string]string
 }
 
-// The kinds of generated values. The enum of the schema tag repeats them.
+// Generate returns how the value of the secret is made, or nil for a
+// secret that sets no type.
+func (ref Secret) Generate() *SecretGenerate {
+	if ref.Type == "" {
+		return nil
+	}
+
+	return &SecretGenerate{
+		Type: ref.Type, Length: ref.Length, Domain: ref.Domain, Subject: ref.Subject,
+	}
+}
+
+// The kinds of generated values. The enum of the schema tag of Secret.Type
+// repeats them.
 var secretGenerateTypes = []string{
 	"string", "words", "uuid", "manual", "file", "htpasswd", "htpasswd-plain", "csrkey",
 }
 
-// SecretSubjectFields are the keys of generate.subject.
+// SecretSubjectFields are the keys of subject.
 var SecretSubjectFields = []string{
 	"country", "province", "locality", "organization", "organizationalUnit", "email",
 }
@@ -1272,10 +1288,18 @@ func (ref Secret) validate(alias string, defaults *SecretDefaults) error {
 		}
 	}
 
-	if generate := ref.Generate; generate != nil {
+	if ref.Type == "" && (ref.Length != 0 || ref.Domain != "" || len(ref.Subject) > 0) {
+		return fmt.Errorf(
+			"secrets entry %q sets length, domain or subject without a type; the types are %s",
+			alias,
+			strings.Join(secretGenerateTypes, ", "),
+		)
+	}
+
+	if generate := ref.Generate(); generate != nil {
 		if !slices.Contains(secretGenerateTypes, generate.Type) {
 			return fmt.Errorf(
-				"secrets entry %q needs a generate type of %s",
+				"secrets entry %q needs a type of %s",
 				alias,
 				strings.Join(secretGenerateTypes, ", "),
 			)
@@ -1286,14 +1310,14 @@ func (ref Secret) validate(alias string, defaults *SecretDefaults) error {
 		if generate.Length < 0 || generate.Length > limit {
 			if limit == 0 {
 				return fmt.Errorf(
-					"secrets entry %q: generate type %s takes no length",
+					"secrets entry %q: the type %s takes no length",
 					alias,
 					generate.Type,
 				)
 			}
 
 			return fmt.Errorf(
-				"secrets entry %q needs a generate length from 1 to %d for %s, or none",
+				"secrets entry %q needs a length from 1 to %d for %s, or none",
 				alias,
 				limit,
 				generate.Type,
@@ -1302,7 +1326,7 @@ func (ref Secret) validate(alias string, defaults *SecretDefaults) error {
 
 		if generate.Type != "csrkey" && (generate.Domain != "" || len(generate.Subject) > 0) {
 			return fmt.Errorf(
-				"secrets entry %q: generate.domain and generate.subject are for the type csrkey",
+				"secrets entry %q: domain and subject are for the type csrkey",
 				alias,
 			)
 		}
@@ -1310,7 +1334,7 @@ func (ref Secret) validate(alias string, defaults *SecretDefaults) error {
 		for _, field := range slices.Sorted(maps.Keys(generate.Subject)) {
 			if !slices.Contains(SecretSubjectFields, field) {
 				return fmt.Errorf(
-					"secrets entry %q has an unknown generate.subject field %q; the fields are %s",
+					"secrets entry %q has an unknown subject field %q; the fields are %s",
 					alias,
 					field,
 					strings.Join(SecretSubjectFields, ", "),

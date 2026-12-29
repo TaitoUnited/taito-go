@@ -6,6 +6,10 @@ This project adheres to [Semantic Versioning](https://semver.org/). The Go versi
 
 ## Unreleased
 
+### Configuration
+
+- **Breaking: a secret has no `generate` any more.** `type`, `length`, `domain` and `subject` are settings of the secret itself, and a secret that sets only its type is written as the type alone: `api-key: manual` instead of `api-key: { generate: { type: manual } }`. A `generate` key fails `config validate` with a message that says so; move its settings one level up. `config migrate` and `secret add` write the new form. In an environment, the type alone replaces the type, length, domain and subject of the base entry and keeps its store.
+
 ### Commands
 
 - **New: `secret add [NAME]` declares a secret and sets its value.** Adding a secret took an edit of `taito.yaml` and then `secret generate` or `secret write`. `secret add` writes the entry after the last secret of the `secrets` section, in `.taito/secrets.yaml` when the project has that part, without changing another line, and sets the value. In a terminal it asks for the name, the suffix of the name where the stores use it, and how the value is made, shows the declaration before it writes it, and then offers the other environments one by one. `--type`, `--length`, `--from-file`, `--from-env` and `--declare-only` answer the questions without a terminal. It ends with a summary of the environments and with what is left: the settings that give the secret to what reads it, and the command for each environment without a value. When the value cannot be set, the declaration stays and the command says so.

@@ -68,8 +68,8 @@ func TestApplyAnnouncesTheSecretCheck(t *testing.T) {
 	writeFile(t, filepath.Join(directory, "taito.yaml"), `version: 1
 name: demo
 secrets:
-  token: {google: {project: demo, name: token}, generate: {type: string}}
-  other: {google: {project: demo, name: other}, generate: {type: string}}
+  token: {google: {project: demo, name: token}, type: string}
+  other: {google: {project: demo, name: other}, type: string}
 environments:
   dev: {}
 `)
@@ -88,5 +88,10 @@ environments:
 	if !strings.Contains(applied.stderr,
 		"Checking the values of 2 secrets of dev (leave out with --skip-secrets)...") {
 		t.Errorf("%v\n%s", applied.err, applied.stderr)
+	}
+
+	// The secrets that have no value are not looked up a second time.
+	if count := strings.Count(applied.stderr, "Checking the values"); count != 1 {
+		t.Errorf("checked %d times\n%s", count, applied.stderr)
 	}
 }

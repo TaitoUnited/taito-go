@@ -588,7 +588,15 @@ func (m *migrator) templateSources(patterns []string) []string {
 
 // DefinedPatterns returns the environment patterns of the taito.yaml at
 // path, such as pr-*, or nil when it does not exist or does not parse.
-func DefinedPatterns(path string) []string {
+func DefinedPatterns(path string) []string { return definedEnvironments(path, true) }
+
+// DefinedNames returns the environments that the taito.yaml at path
+// defines by name, or nil when it does not exist or does not parse.
+func DefinedNames(path string) []string { return definedEnvironments(path, false) }
+
+// definedEnvironments returns the keys of environments in the taito.yaml
+// at path that are patterns, or those that are names.
+func definedEnvironments(path string, pattern bool) []string {
 	data, err := os.ReadFile(path)
 
 	if err != nil {
@@ -606,7 +614,7 @@ func DefinedPatterns(path string) []string {
 	var patterns []string
 
 	for key := range document.Environments {
-		if IsEnvironmentPattern(key) {
+		if IsEnvironmentPattern(key) == pattern {
 			patterns = append(patterns, key)
 		}
 	}

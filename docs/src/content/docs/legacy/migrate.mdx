@@ -903,9 +903,8 @@ secretDefaults:
 
 secrets:
   db-app.password:
-    generate:
-      length: 48
-      type: string
+    length: 48
+    type: string
   session.secret: {}
 
 environments:
@@ -929,7 +928,7 @@ environments:
 
 A secret that does not fit the pattern keeps its own store settings. The
 migration writes `secretDefaults` only when each secret resolves to the same
-store, generate settings and sharing with and without them, in every
+store, types and sharing with and without them, in every
 environment and for two names of each pattern. Otherwise a `secretDefaults`
 review note says why, and every secret keeps its store settings. `taito-go config explain` shows each secret resolved.
 
@@ -976,7 +975,7 @@ names, for example with `kubectl get secrets -n orders-dev`, and see
 where the Bash version kept the secrets of the environment, such as when a
 secrets plugin also filled the Kubernetes Secrets. Write each secret under
 the environment, or under `secrets` when no other environment has it, with
-the store that holds its value now and a `generate` setting. The check lists
+the store that holds its value now and a `type`. The check lists
 each secret as a difference until `taito.yaml` has it; when the store or the
 name is not what the Bash version used, accept it with
 `--accept '*/secrets/*'`. Then mark the item as done.
@@ -2155,7 +2154,7 @@ checklist. `--values` passes a file without variables to Helm as it is. See
 `secret update` and `secret rotate` are one command, as in the Bash version:
 a `random` secret gets a new random value, and the command asks for the value
 of a `manual` secret. A secret whose method the migration could not convert has
-no `generate` setting; the command asks for its value too. To store a value
+no `type`; the command asks for its value too. To store a value
 from a pipe or a file, use `taito-go secret write`.
 
 New in the Go version: `taito-go secret add NAME` declares a secret in

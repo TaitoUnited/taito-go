@@ -336,10 +336,10 @@ secrets:
 			t.Fatalf("task with the secret: %q", got)
 		}
 
-		// Without a generate setting, the new value is typed: a run without
+		// Without a type, the new value is typed: a run without
 		// a terminal keeps the one that is there.
 		if out := p.taito("", "secret", "update", "local-key"); out.code == 0 ||
-			!strings.Contains(out.stderr, "has no generate setting") ||
+			!strings.Contains(out.stderr, "has no type") ||
 			p.ok("", "secret", "read", "local-key") != "api value" {
 			t.Fatalf("update without a terminal: %d\n%s", out.code, out.stderr)
 		}

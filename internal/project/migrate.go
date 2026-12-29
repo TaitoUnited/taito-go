@@ -99,6 +99,10 @@ type MigrateOptions struct {
 	// project defines already, such as pr-* that a person wrote after an
 	// earlier migration: the environments that they cover are not lost.
 	Defined []string
+	// DefinedNames are the environments that it defines by name: one of
+	// them that taito_environments does not list, such as canary written
+	// by an earlier run with --env, is not reported as left out again.
+	DefinedNames []string
 }
 
 // MigrateLegacy evaluates taito-config.sh for local, the environment of
@@ -152,6 +156,7 @@ func MigrateLegacy(
 
 			switch {
 			case err != nil || runsAs(name, run, listed) == "":
+			case slices.Contains(options.DefinedNames, name):
 			case options.TemplatePatterns:
 				runs[name] = run
 				named = append(named, name)

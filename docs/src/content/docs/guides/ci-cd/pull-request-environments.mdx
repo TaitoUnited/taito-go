@@ -232,7 +232,7 @@ pull request is opened:
 
 A pull request environment that `extends: dev` uses the secrets of `dev`.
 Give a secret its own value per pull request by naming it after the
-environment, with a `generate` setting that tells how to make the value:
+environment, with a `type` that tells how to make the value:
 
 ```yaml title="taito.yaml"
 environments:
@@ -243,9 +243,8 @@ environments:
         google:
           project: acme-dev
           name: acme-${env.name}-session-key
-        generate:
-          type: string
-          length: 48
+        type: string
+        length: 48
 ```
 
 `taito-go environment apply` then stores a value for each secret of the

@@ -43,7 +43,8 @@ func TestDatabaseTLSSecretsInKubernetes(t *testing.T) {
 		// and the property as its key, in the namespace of the environment.
 		"session.secret": section{
 			"kubernetes": map[string]any{"name": "orders-dev-session", "key": "secret"},
-			"generate":   map[string]any{"type": "string", "length": 48},
+			"type":       "string",
+			"length":     48,
 		},
 		"common-postgres-db-ssl.ca": section{"kubernetes": map[string]any{
 			"name": "common-postgres-db-ssl", "key": "ca", "namespace": "common",
@@ -52,10 +53,10 @@ func TestDatabaseTLSSecretsInKubernetes(t *testing.T) {
 			"name": "common-postgres-db-ssl", "key": "cert", "namespace": "common",
 		}},
 		// A secret of the namespace of the environment leaves the
-		// namespace out, and keeps the generate setting of its method.
+		// namespace out, and keeps the type of its method.
 		"common-postgres-db-ssl.key": section{
 			"kubernetes": map[string]any{"name": "common-postgres-db-ssl", "key": "key"},
-			"generate":   map[string]any{"type": "file"},
+			"type":       "file",
 		},
 	}
 

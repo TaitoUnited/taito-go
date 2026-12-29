@@ -269,10 +269,10 @@ func (app *App) migrateProject(
 
 	// The patterns that the taito.yaml which stays defines, such as one
 	// written by hand after an earlier run, keep their environments.
-	var defined []string
+	var defined, names []string
 
 	if !options.force {
-		defined = project.DefinedPatterns(target)
+		defined, names = project.DefinedPatterns(target), project.DefinedNames(target)
 	}
 
 	migrated, err := project.MigrateLegacy(ctx, evaluator, project.MigrateOptions{
@@ -281,6 +281,7 @@ func (app *App) migrateProject(
 		KnownCommand:     knownCommand,
 		ToolsVersion:     toolsImageVersion(),
 		Defined:          defined,
+		DefinedNames:     names,
 	})
 
 	if err != nil {

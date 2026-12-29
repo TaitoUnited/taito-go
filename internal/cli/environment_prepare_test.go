@@ -26,10 +26,10 @@ deployments:
 environments:
   dev:
     secrets:
-      manager-password: {file: {path: secrets/dev/manager}, generate: {type: string, length: 24}}
-      app-password: {file: {path: secrets/dev/app}, generate: {type: string, length: 24}}
+      manager-password: {file: {path: secrets/dev/manager}, type: string, length: 24}
+      app-password: {file: {path: secrets/dev/app}, type: string, length: 24}
       master-password: {file: {path: secrets/dev/master}}
-      api-token: {file: {path: secrets/dev/token}, generate: {type: manual}}
+      api-token: {file: {path: secrets/dev/token}, type: manual}
     databases:
       database:
         dialect: postgres

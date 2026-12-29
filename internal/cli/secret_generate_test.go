@@ -14,9 +14,9 @@ import (
 
 const generateConfig = `version: 1
 secrets:
-  passphrase: {file: {path: secrets/passphrase}, generate: {type: words, length: 3}}
-  admin: {file: {path: secrets/admin}, generate: {type: manual, length: 10}}
-  session: {file: {path: secrets/session}, generate: {type: string, length: 12}}
+  passphrase: {file: {path: secrets/passphrase}, type: words, length: 3}
+  admin: {file: {path: secrets/admin}, type: manual, length: 10}
+  session: {file: {path: secrets/session}, type: string, length: 12}
   other: {file: {path: secrets/other}}
 environments:
   dev: {}
@@ -86,7 +86,7 @@ func TestSecretGenerateAll(t *testing.T) {
 
 	directory := generateProject(t)
 
-	// The plan names the methods of the secrets with a generate setting.
+	// The plan names the methods of the secrets with a type.
 	out := generateRun(t, directory, "secret", "generate", "--all", "--plan")
 
 	for _, want := range []string{"admin       typed by hand, at least 10 characters", "passphrase  3 words", "session     string of 12 characters"} {
@@ -104,7 +104,7 @@ func TestSecretGenerateAll(t *testing.T) {
 	out = generateRun(t, directory, "secret", "generate", "--all")
 
 	if out.err == nil ||
-		out.err.Error() != `secret "admin" is typed by hand (generate type manual), which needs a terminal; `+
+		out.err.Error() != `secret "admin" is typed by hand (type manual), which needs a terminal; `+
 			`run the command in a terminal, or store the value with 'taito-go secret write admin'` {
 		t.Errorf("manual without a terminal: %v", out.err)
 	}
@@ -202,7 +202,7 @@ func TestSecretGenerateAll(t *testing.T) {
 	// Option mistakes.
 	for args, want := range map[string]string{
 		"--all session":     "name the secrets to generate, or pass --all, not both",
-		"":                  "name the secrets to generate, or pass --all for every secret with a generate setting",
+		"":                  "name the secrets to generate, or pass --all for every secret with a type",
 		"--all --length 9":  "--type and --length apply to the secrets that you name",
 		"--type hex other":  "--type hex: ",
 		"--length -1 other": "--length -1: give a length of at least 1",

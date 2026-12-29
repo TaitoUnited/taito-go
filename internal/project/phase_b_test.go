@@ -9,8 +9,8 @@ func TestTaskComposeSecretFilesAndMigrateValidation(t *testing.T) {
 	valid := `version: 1
 secrets:
   key: {file: {path: secrets/key}}
-  users: {file: {path: secrets/users}, generate: {type: htpasswd}}
-  tls: {file: {path: secrets/tls}, generate: {type: csrkey, domain: example.com, subject: {country: FI}}}
+  users: {file: {path: secrets/users}, type: htpasswd}
+  tls: {file: {path: secrets/tls}, type: csrkey, domain: example.com, subject: {country: FI}}
 databases:
   app:
     dialect: postgres
@@ -42,7 +42,7 @@ tasks:
 
 	if err != nil || !db.Created() || db.Migrate["deploy"] != "db-migrate" ||
 		local.Tasks["db-migrate"].Compose.Service != "server" ||
-		!local.Secrets["users"].Generate.Htpasswd() || local.Secrets["tls"].Generate.Random() {
+		!local.Secrets["users"].Generate().Htpasswd() || local.Secrets["tls"].Generate().Random() {
 		t.Fatalf("resolved: %+v %v", db, err)
 	}
 
@@ -56,10 +56,10 @@ tasks:
 		"compose: {service: server}|compose: {service: server, exec: true}":            "exec",
 		"secretFiles: {key.json: key}|secretFiles: {key.json: nope}":                   "nope",
 		"secretFiles: {key.json: key}|secretFiles: {../key.json: key}":                 "secretFiles",
-		"generate: {type: htpasswd}|generate: {type: htpasswd, length: 12}":            "length",
-		"generate: {type: htpasswd}|generate: {type: template}":                        "type",
+		"type: htpasswd|type: htpasswd, length: 12":                                    "length",
+		"type: htpasswd|type: template":                                                "type",
 		"subject: {country: FI}|subject: {planet: Earth}":                              "subject",
-		"generate: {type: htpasswd}|generate: {type: htpasswd, domain: example.com}":   "domain",
+		"type: htpasswd|type: htpasswd, domain: example.com":                           "domain",
 	} {
 		old, replacement, _ := strings.Cut(change, "|")
 

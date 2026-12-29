@@ -94,3 +94,22 @@ func TestSelectByNumber(t *testing.T) {
 		}
 	}
 }
+
+// The keys of one read are taken one by one, and an arrow key that comes
+// in parts waits for its rest.
+func TestNextKey(t *testing.T) {
+	for input, want := range map[string][3]string{
+		"j\r":      {"j", "\r", "whole"},
+		"\x1b[B\r": {"\x1b[B", "\r", "whole"},
+		"\x1b":     {"", "\x1b", ""},
+		"\x1b[":    {"", "\x1b[", ""},
+		"\x1bOA":   {"\x1bOA", "", "whole"},
+		"\x1bx":    {"\x1b", "x", "whole"},
+	} {
+		key, rest, whole := nextKey(input)
+
+		if key != want[0] || rest != want[1] || whole != (want[2] != "") {
+			t.Errorf("%q: got %q, %q, %t", input, key, rest, whole)
+		}
+	}
+}

@@ -407,6 +407,10 @@ func LoadFileWith(path string, options LoadOptions) (File, error) {
 func parse(path string, data []byte, options LoadOptions) (File, error) {
 	document, err := readDocument(bytes.NewReader(data))
 
+	if err == nil {
+		err = expandSecretTypes(document)
+	}
+
 	if err != nil {
 		return File{}, source{path: path}.report(err)
 	}

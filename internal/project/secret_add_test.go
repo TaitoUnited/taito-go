@@ -18,20 +18,35 @@ func TestDeclareSecret(t *testing.T) {
 	}{
 		"after the last secret": {
 			before: "version: 1\nname: demo   # the project\n\nsecrets:\n  # the first\n  a.secret:\n" +
-				"    generate:\n      type: uuid\n\n# what follows\ntasks:\n  x: echo\n",
+				"    type: uuid\n\n# what follows\ntasks:\n  x: echo\n",
 			after: "version: 1\nname: demo   # the project\n\nsecrets:\n  # the first\n  a.secret:\n" +
-				"    generate:\n      type: uuid\n  api-key.secret:\n    generate:\n      type: string\n" +
-				"      length: 48\n\n# what follows\ntasks:\n  x: echo\n",
+				"    type: uuid\n  api-key.secret:\n" +
+				"    type: string\n    length: 48\n\n# what follows\ntasks:\n  x: echo\n",
 			generate: random,
 		},
 		"at the end of the file, without a newline": {
 			before:   "name: demo\nsecrets:\n    a: {}",
-			after:    "name: demo\nsecrets:\n    a: {}\n    api-key.secret:\n        generate:\n            type: manual\n",
+			after:    "name: demo\nsecrets:\n    a: {}\n    api-key.secret: manual\n",
 			generate: &SecretGenerate{Type: "manual"},
 		},
 		"no section": {
 			before:   "name: demo\n",
-			after:    "name: demo\n\nsecrets:\n  api-key.secret:\n    generate:\n      type: uuid\n",
+			after:    "name: demo\n\nsecrets:\n  api-key.secret: uuid\n",
+			generate: &SecretGenerate{Type: "uuid"},
+		},
+		"a file with CRLF line ends": {
+			before:   "name: demo\r\nsecrets:\r\n  a: {}\r\ntasks: {}\r\n",
+			after:    "name: demo\r\nsecrets:\r\n  a: {}\r\n  api-key.secret: uuid\r\ntasks: {}\r\n",
+			generate: &SecretGenerate{Type: "uuid"},
+		},
+		"a section that is null": {
+			before:   "secrets: null\nname: demo\n",
+			after:    "secrets:\n  api-key.secret: uuid\nname: demo\n",
+			generate: &SecretGenerate{Type: "uuid"},
+		},
+		"a document end marker": {
+			before:   "name: demo\n...\n",
+			after:    "name: demo\n\nsecrets:\n  api-key.secret: uuid\n...\n",
 			generate: &SecretGenerate{Type: "uuid"},
 		},
 		"an empty section": {
@@ -124,5 +139,39 @@ func TestDeclareSecretPart(t *testing.T) {
 
 	if _, err := DeclareSecret(path, "b secret", nil); err == nil {
 		t.Error("a name with a space was accepted")
+	}
+}
+
+// A name that YAML reads as another type than a string is quoted, and an
+// edit does not overwrite a file that changed after it was made.
+func TestDeclareSecretQuotesAndRefusesAChangedFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "taito.yaml")
+
+	if err := os.WriteFile(path, []byte("name: demo\nsecrets:\n  a: {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	edit, err := DeclareSecret(path, "true", &SecretGenerate{Type: "manual"})
+
+	if err != nil || !strings.Contains(string(edit.After), "  \"true\": manual\n") {
+		t.Fatalf("%v\n%s", err, edit.After)
+	}
+
+	if _, err := DeclareSecret(path, "x.", nil); err == nil {
+		t.Error("a name that ends with a dot was accepted")
+	}
+
+	changed := []byte("name: demo\nsecrets:\n  a: {}\n# edited meanwhile\n")
+
+	if err := os.WriteFile(path, changed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	err = edit.Apply()
+	current, _ := os.ReadFile(path)
+
+	if err == nil || !strings.Contains(err.Error(), "changed") ||
+		string(current) != string(changed) {
+		t.Errorf("apply over a changed file: %v\n%s", err, current)
 	}
 }

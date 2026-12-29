@@ -18,11 +18,11 @@ import (
 
 const generateTypesConfig = `version: 1
 secrets:
-  account: {file: {path: secrets/account}, generate: {type: file}}
-  users: {file: {path: secrets/users}, generate: {type: htpasswd}}
-  plain: {file: {path: secrets/plain}, generate: {type: htpasswd-plain}}
-  tls: {file: {path: secrets/tls}, generate: {type: csrkey, domain: www.example.com, subject: {organization: Example, email: ops@example.com}}}
-  asked: {file: {path: secrets/asked}, generate: {type: csrkey}}
+  account: {file: {path: secrets/account}, type: file}
+  users: {file: {path: secrets/users}, type: htpasswd}
+  plain: {file: {path: secrets/plain}, type: htpasswd-plain}
+  tls: {file: {path: secrets/tls}, type: csrkey, domain: www.example.com, subject: {organization: Example, email: ops@example.com}}
+  asked: {file: {path: secrets/asked}, type: csrkey}
   other: {file: {path: secrets/other}}
 `
 
@@ -239,7 +239,7 @@ func TestSecretGenerateCertificateKey(t *testing.T) {
 	// Without a domain the secret needs a terminal, which asks for it.
 	out = typesRun(t, directory, "", "secret", "generate", "asked")
 
-	if out.err == nil || !strings.Contains(out.err.Error(), "generate.domain") {
+	if out.err == nil || !strings.Contains(out.err.Error(), "domain") {
 		t.Errorf("no domain: %v", out.err)
 	}
 

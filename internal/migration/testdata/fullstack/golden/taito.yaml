@@ -49,17 +49,14 @@ secretDefaults:
 
 secrets:
   db-app.password:
-    generate:
-      length: 48
-      type: string
+    length: 48
+    type: string
   db-mgr.password:
-    generate:
-      length: 48
-      type: string
+    length: 48
+    type: string
   session.secret:
-    generate:
-      length: 48
-      type: string
+    length: 48
+    type: string
 
 deployments:
   helm:

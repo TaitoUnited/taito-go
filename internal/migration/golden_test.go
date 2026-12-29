@@ -457,4 +457,15 @@ func TestUnlistedEnvironment(t *testing.T) {
 			t.Errorf("%s: left out %v\n%s", name, migrated.LeftOut, document)
 		}
 	}
+
+	// A later run over a taito.yaml that defines canary, as one written
+	// with --env does, does not report it as left out again.
+	later := migrateWith(t, root, project.MigrateOptions{DefinedNames: []string{"canary"}})
+
+	if slices.Contains(later.LeftOut, "canary") ||
+		slices.ContainsFunc(later.Checklist, func(item project.ChecklistItem) bool {
+			return item.ID == "unlisted-environment:canary"
+		}) {
+		t.Errorf("a defined canary is left out: %v", later.LeftOut)
+	}
 }

@@ -120,7 +120,8 @@ func TestAWSSecretsAreNamedLikeThePlugins(t *testing.T) {
 				"profile":        "acme-org",
 				"parameterStore": true,
 			},
-			"generate": map[string]any{"type": "string", "length": 32},
+			"type":   "string",
+			"length": 32,
 		},
 		"tok.key": section{
 			"aws": map[string]any{
@@ -129,7 +130,7 @@ func TestAWSSecretsAreNamedLikeThePlugins(t *testing.T) {
 				"profile":        "acme-org",
 				"parameterStore": true,
 			},
-			"generate": map[string]any{"type": "manual"},
+			"type": "manual",
 		},
 	}
 

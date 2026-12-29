@@ -232,7 +232,7 @@ func (app *App) environmentCommand() *cobra.Command {
 // applyWorkflowHelp describes what environment apply does before its
 // workflow.
 const applyWorkflowHelp = "Before the workflow, apply prepares what the workflow and the deployments need, in this order:\n\n" +
-	"  1. Secrets. It generates a value for each secret with a generate setting that has none, like\n" +
+	"  1. Secrets. It generates a value for each secret with a type that has none, like\n" +
 	"     '" + rootName + " secret generate --all', and never changes a value that exists. A secret that needs an\n" +
 	"     answer, such as a manual one, is asked for in a terminal; without one, and in CI/CD, apply fails\n" +
 	"     before it stores anything, and tells how to store the value. --skip-secrets leaves the step out.\n" +
@@ -464,7 +464,7 @@ func (app *App) runWorkflow(
 	if name == "" && prepared.empty() {
 		return fmt.Errorf(
 			"%s has nothing to apply in %s: configure deployments.lifecycle.apply, a secret with "+
-				"generate or a database with create in %s",
+				"a type or a database with create in %s",
 			rootName+" environment apply",
 			config.Environment,
 			config.Path,

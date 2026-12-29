@@ -822,6 +822,7 @@ var validationRules = map[string][]string{
 		"The settings of the store that a secret does not set come from `secretDefaults`, and the result needs every required setting of the store, such as `google.project` and `google.name`.",
 		"Store settings may use `" + project.SecretNameVariable + "`, the name of the entry, and `" + project.SecretGroupVariable + "` and `" + project.SecretPropertyVariable + "`, its parts before and after the first `.` (a name without a dot is both); `$${secret.` is a literal `${secret.`.",
 		"Kubernetes secrets are read from the namespace of the `kubernetes` section, which they require.",
+		"`length`, `domain` and `subject` need `type`. A secret that sets only `type` may be written as the type alone, such as `api-key: manual`. The type alone has no length, domain or subject: in an environment, `api-key: uuid` replaces all four of the base entry and keeps its store, while `api-key: { type: uuid }` changes the type and keeps the rest.",
 	},
 	"section.secretDefaults": {
 		"`store` is one of `kubernetes`, `google`, `aws`, `file` and `plugin`, and the settings of that store must be set too.",

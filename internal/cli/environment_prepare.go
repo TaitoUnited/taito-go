@@ -19,7 +19,7 @@ import (
 )
 
 // preparation is what environment apply does before its workflow: it
-// generates the values that the secrets with a generate setting lack, and
+// generates the values that the secrets with a type lack, and
 // creates the databases with create, with their users. Destroy drops the
 // databases after its workflow.
 type preparation struct {
@@ -62,7 +62,7 @@ const (
 )
 
 // environmentPreparation selects what apply prepares in the environment
-// of config: the secrets with a generate setting, and the databases with
+// of config: the secrets with a type, and the databases with
 // create, each unless its option skips it. A remote secret or database
 // that local inherits from the base settings, and so shares with another
 // environment, is left out with a note.
@@ -88,7 +88,7 @@ func (app *App) environmentPreparation(
 		for _, alias := range slices.Sorted(maps.Keys(config.Secrets)) {
 			ref := config.Secrets[alias]
 
-			if ref.Generate == nil {
+			if ref.Generate() == nil {
 				continue
 			}
 
@@ -100,13 +100,13 @@ func (app *App) environmentPreparation(
 				}
 			}
 
-			if err := checkMethod(ref.Generate); err != nil {
-				return preparation{}, fmt.Errorf("secret %q: generate: %w", alias, err)
+			if err := checkMethod(ref.Generate()); err != nil {
+				return preparation{}, fmt.Errorf("secret %q: %w", alias, err)
 			}
 
 			prepared.secrets = append(
 				prepared.secrets,
-				secretMethod{alias: alias, generate: ref.Generate, ref: ref},
+				secretMethod{alias: alias, generate: ref.Generate(), ref: ref},
 			)
 		}
 	}
@@ -283,6 +283,7 @@ func (app *App) prepareEnvironment(
 
 			if err := app.storeGenerated(cmd, config, missing, generateOptions{
 				skipHint: ", or pass " + skipSecretsOption + " to apply without generating secrets",
+				missing:  true,
 			}, nil); err != nil {
 				return err
 			}

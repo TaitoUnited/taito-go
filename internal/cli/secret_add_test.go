@@ -18,8 +18,7 @@ secretDefaults:
 
 secrets:
   first.secret:
-    generate:
-      type: uuid
+    type: uuid
   other.key: {}
   third.secret: {}
 
@@ -64,7 +63,7 @@ func TestSecretAddWithOptions(t *testing.T) {
 	if planned.err != nil || !strings.Contains(planned.stdout, "# Secret") ||
 		!strings.Contains(
 			planned.stdout,
-			"  api-key.secret:\n    generate:\n      type: string\n",
+			"  api-key.secret:\n    type: string\n    length: 30\n",
 		) ||
 		readText(t, config) != addConfig {
 		t.Fatalf("plan: %v\n%s", planned.err, planned.stdout)
@@ -80,7 +79,7 @@ func TestSecretAddWithOptions(t *testing.T) {
 	want := strings.Replace(
 		addConfig,
 		"  third.secret: {}\n",
-		"  third.secret: {}\n  api-key.secret:\n    generate:\n      type: string\n      length: 30\n",
+		"  third.secret: {}\n  api-key.secret:\n    type: string\n    length: 30\n",
 		1,
 	)
 
@@ -141,7 +140,7 @@ func TestSecretAddWithOptions(t *testing.T) {
 		!strings.Contains(copied.stderr, "Copied the value from dev to local") ||
 		!strings.Contains(
 			readText(t, config),
-			"  mail.secret:\n    generate:\n      type: manual\n",
+			"  mail.secret: manual\n",
 		) {
 		t.Fatalf("copied: %v\n%s", copied.err, copied.stderr)
 	}
@@ -171,14 +170,14 @@ func TestSecretAddKeepsTheDeclaration(t *testing.T) {
 			`secret "mail.secret" is declared and has no value in local`,
 		) ||
 		!strings.Contains(failed.stderr, "taito-go secret generate mail.secret") ||
-		!strings.Contains(readText(t, config), "  mail.secret:\n") {
+		!strings.Contains(readText(t, config), "  mail.secret: manual\n") {
 		t.Fatalf("%v\n%s", failed.err, failed.stderr)
 	}
 
 	only := namedRun(t, directory, failingInput{t},
 		"secret", "add", "--declare-only", "--type", "manual", "hook.url")
 
-	if only.err != nil || !strings.Contains(readText(t, config), "  hook.url:\n") ||
+	if only.err != nil || !strings.Contains(readText(t, config), "  hook.url: manual\n") ||
 		strings.Contains(only.stderr, "Value in") {
 		t.Fatalf("%v\n%s", only.err, only.stderr)
 	}
@@ -251,7 +250,7 @@ func TestSecretAddAsks(t *testing.T) {
 	}
 
 	if !strings.Contains(readText(t, filepath.Join(directory, "taito.yaml")),
-		"  api-key.secret:\n    generate:\n      type: manual\n") {
+		"  api-key.secret: manual\n") {
 		t.Errorf("taito.yaml:\n%s", readText(t, filepath.Join(directory, "taito.yaml")))
 	}
 

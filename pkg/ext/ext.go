@@ -410,7 +410,7 @@ func (writer *Writer) Value(name, value string) error {
 // Secret hands a secret value to the secret store of the command, for
 // example a generated password that env apply saves. How the value was
 // made is not part of it: the store keeps the value only, and the
-// generate setting of the secret in taito.yaml says how it is made.
+// type of the secret in taito.yaml says how it is made.
 func (writer *Writer) Secret(name, value string) error {
 	return writer.write(Output{Type: OutputSecret, Name: name, Value: value})
 }

@@ -58,11 +58,14 @@ secretDefaults:
 
 secrets:
   db-manager-password:
-    generate: {type: string, length: 32}
+    type: string
+    length: 32
   db-app-password:
-    generate: {type: string, length: 32}
+    type: string
+    length: 32
   session-secret:
-    generate: {type: string, length: 48}
+    type: string
+    length: 48
   # The administrator password of the shared Cloud SQL instance, which the
   # shared Terraform module creates. Every environment reads the same one.
   pg-master:

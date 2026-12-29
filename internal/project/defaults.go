@@ -106,6 +106,10 @@ func readLayer(path, kind string, origins map[*yaml.Node]string) (*yaml.Node, er
 
 	document, err := readDocument(bytes.NewReader(data))
 
+	if err == nil {
+		err = expandSecretTypes(document)
+	}
+
 	if err != nil {
 		return nil, source{path: path}.report(err)
 	}

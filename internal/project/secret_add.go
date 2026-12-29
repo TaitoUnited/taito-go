@@ -30,52 +30,131 @@ type SecretEdit struct {
 	Before, After []byte
 }
 
-// Apply writes the file with the declaration.
-func (edit SecretEdit) Apply() error { return writeKeepingMode(edit.Path, edit.After) }
+// Apply writes the file with the declaration. It refuses a file that has
+// changed since the edit was made, which it would otherwise overwrite.
+func (edit SecretEdit) Apply() error { return replaceFile(edit.Path, edit.Before, edit.After) }
 
-// Revert writes the file as it was before Apply.
-func (edit SecretEdit) Revert() error { return writeKeepingMode(edit.Path, edit.Before) }
+// Revert writes the file as it was before Apply, unless it has changed
+// since.
+func (edit SecretEdit) Revert() error { return replaceFile(edit.Path, edit.After, edit.Before) }
 
-// writeKeepingMode replaces the contents of the file at path.
-func writeKeepingMode(path string, data []byte) error {
-	mode := os.FileMode(0o644)
-
-	if info, err := os.Stat(path); err == nil {
-		mode = info.Mode().Perm()
+// replaceFile replaces the contents of the file at path, which must be
+// expected, with data. It writes a file beside it and renames that over
+// it, so that the file is never half written, and keeps its mode.
+func replaceFile(path string, expected, data []byte) error {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
 	}
 
-	return os.WriteFile(path, data, mode)
+	info, err := os.Stat(path)
+
+	if err != nil {
+		return err
+	}
+
+	current, err := os.ReadFile(path)
+
+	if err != nil {
+		return err
+	}
+
+	if !bytes.Equal(current, expected) {
+		return errors.New(
+			"the file changed while the command ran; nothing was written, run it again",
+		)
+	}
+
+	temporary, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+
+	if err != nil {
+		return err
+	}
+
+	defer os.Remove(temporary.Name())
+
+	if _, err = temporary.Write(data); err == nil {
+		err = temporary.Chmod(info.Mode().Perm())
+	}
+
+	if closing := temporary.Close(); err == nil {
+		err = closing
+	}
+
+	if err == nil {
+		err = os.Rename(temporary.Name(), path)
+	}
+
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
-// plainSecretName matches the names that YAML reads as a plain string key.
+// plainSecretName matches the names that YAML reads as a plain key.
 var plainSecretName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._-]*$`)
 
+// plainKey tells whether YAML reads name, unquoted, as a string key: not
+// true, null or the like, which other tools read as another type.
+func plainKey(name string) bool {
+	var node yaml.Node
+
+	if !plainSecretName.MatchString(name) || yaml.Unmarshal([]byte(name), &node) != nil {
+		return false
+	}
+
+	return len(node.Content) == 1 && node.Content[0].ShortTag() == "!!str" &&
+		!slices.Contains([]string{"y", "n", "yes", "no", "on", "off"}, strings.ToLower(name))
+}
+
+// secretsFile returns the file that holds the secrets section of the
+// project whose taito.yaml is at path: taito.yaml when it has the section,
+// and otherwise the part .taito/secrets.yaml when the project has one,
+// which may hold secretDefaults alone. A project in the home directory has
+// no parts, as the directory of the user's own files has the same name.
+func secretsFile(path string) string {
+	var top map[string]yaml.Node
+
+	if data, err := os.ReadFile(path); err == nil && yaml.Unmarshal(data, &top) == nil {
+		if _, found := top[secretsKey]; found {
+			return path
+		}
+	}
+
+	directory := filepath.Join(filepath.Dir(path), PartsDirectory)
+
+	if home, err := os.UserHomeDir(); err == nil &&
+		sameFile(directory, filepath.Join(home, PartsDirectory)) {
+		return path
+	}
+
+	for _, extension := range partExtensions {
+		part := filepath.Join(directory, secretsKey+extension)
+
+		if _, err := os.Stat(part); err == nil {
+			return part
+		}
+	}
+
+	return path
+}
+
 // DeclareSecret returns the edit that adds the secret name, with its
-// generate setting if any, to the secrets section of the project whose
+// type and length if any, to the secrets section of the project whose
 // taito.yaml is at path. It inserts lines after the last secret and
 // leaves the rest of the file as it is written, comments and all. The
 // section is in the part .taito/secrets.yaml when the project has one,
 // and otherwise in taito.yaml, where the edit adds it when it is missing.
 func DeclareSecret(path, name string, generate *SecretGenerate) (SecretEdit, error) {
-	if strings.TrimSpace(name) == "" || strings.ContainsAny(name, " \t\n:#") {
+	if strings.TrimSpace(name) == "" || strings.ContainsAny(name, " \t\n:#") ||
+		strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".") {
 		return SecretEdit{}, fmt.Errorf(
 			"secret name %q: use letters, digits, '.', '_' and '-'",
 			name,
 		)
 	}
 
-	target := path
-
-	for _, extension := range partExtensions {
-		part := filepath.Join(filepath.Dir(path), PartsDirectory, secretsKey+extension)
-
-		if _, err := os.Stat(part); err == nil {
-			target = part
-
-			break
-		}
-	}
-
+	target := secretsFile(path)
 	before, err := os.ReadFile(target)
 
 	if err != nil {
@@ -88,12 +167,19 @@ func DeclareSecret(path, name string, generate *SecretGenerate) (SecretEdit, err
 		return SecretEdit{}, fmt.Errorf("%s: %w", target, err)
 	}
 
+	// The lines that the edit adds end as those of the file do.
+	eol := "\n"
+
+	if bytes.Contains(before, []byte("\r\n")) {
+		eol = "\r\n"
+	}
+
 	lines := strings.SplitAfter(string(before), "\n")
 
 	if last := len(lines) - 1; lines[last] == "" {
 		lines = lines[:last]
 	} else {
-		lines[last] += "\n"
+		lines[last] += eol
 	}
 
 	root := &yaml.Node{Kind: yaml.MappingNode}
@@ -108,6 +194,11 @@ func DeclareSecret(path, name string, generate *SecretGenerate) (SecretEdit, err
 
 	edit := SecretEdit{Path: target, Before: before}
 	indent, at, section := 2, len(lines), true
+
+	// A new section goes before the marker that ends the document.
+	for at > 0 && strings.HasPrefix(lines[at-1], "...") {
+		at--
+	}
 
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		if root.Content[i].Value != secretsKey {
@@ -146,10 +237,16 @@ func DeclareSecret(path, name string, generate *SecretGenerate) (SecretEdit, err
 
 			indent = value.Content[0].Column - 1
 		case value.Kind == yaml.ScalarNode && value.Tag == "!!null":
+			// secrets: null gives way to a block, as secrets: alone does.
+			if value.Value != "" && value.Line == key.Line {
+				line := lines[key.Line-1]
+				lines[key.Line-1] = line[:value.Column-1] + line[value.Column-1+len(value.Value):]
+				lines[key.Line-1] = strings.TrimRight(lines[key.Line-1], " \t\r\n") + eol
+			}
 		case value.Kind == yaml.MappingNode && len(value.Content) == 0 && value.Line == key.Line:
 			// secrets: {} gives way to a block.
 			lines[key.Line-1] = strings.Replace(lines[key.Line-1], "{}", "", 1)
-			lines[key.Line-1] = strings.TrimRight(lines[key.Line-1], " \t\r\n") + "\n"
+			lines[key.Line-1] = strings.TrimRight(lines[key.Line-1], " \t\r\n") + eol
 		default:
 			return SecretEdit{}, fmt.Errorf(
 				"the secrets section of %s is not written as a block of entries; add secret %q by hand",
@@ -164,14 +261,14 @@ func DeclareSecret(path, name string, generate *SecretGenerate) (SecretEdit, err
 	if section {
 		added = secretsKey + ":\n" + added
 
-		if len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) != "" {
+		if at > 0 && strings.TrimSpace(lines[at-1]) != "" {
 			added = "\n" + added
 		}
 	}
 
-	after := slices.Concat(lines[:at], []string{added}, lines[at:])
-
 	edit.Lines = strings.TrimPrefix(added, "\n")
+	added = strings.ReplaceAll(added, "\n", eol)
+	after := slices.Concat(lines[:at], []string{added}, lines[at:])
 	edit.After = []byte(strings.Join(after, ""))
 
 	// The edit must give the entry and change nothing else.
@@ -203,30 +300,29 @@ func DeclareSecret(path, name string, generate *SecretGenerate) (SecretEdit, err
 func outsideSection(line string) bool {
 	trimmed := strings.TrimSpace(line)
 
-	return trimmed == "" || strings.HasPrefix(line, "#")
+	return trimmed == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "...")
 }
 
 // secretLines are the lines of the entry of a secret, indented by indent
-// spaces, with its generate setting if any.
+// spaces: its type alone, or a mapping when it has a length too.
 func secretLines(name string, generate *SecretGenerate, indent int) string {
 	pad := strings.Repeat(" ", indent)
 	key := name
 
-	if !plainSecretName.MatchString(name) {
+	if !plainKey(name) {
 		key = strconv.Quote(name)
 	}
 
-	if generate == nil {
+	switch {
+	case generate == nil:
 		return pad + key + ": {}\n"
+	case generate.Length <= 0:
+		return pad + key + ": " + generate.Type + "\n"
 	}
 
 	step := strings.Repeat(" ", max(indent, 2))
-	text := pad + key + ":\n" + pad + step + "generate:\n" +
-		pad + step + step + "type: " + generate.Type + "\n"
 
-	if generate.Length > 0 {
-		text += pad + step + step + "length: " + strconv.Itoa(generate.Length) + "\n"
-	}
-
-	return text
+	return pad + key + ":\n" +
+		pad + step + "type: " + generate.Type + "\n" +
+		pad + step + "length: " + strconv.Itoa(generate.Length) + "\n"
 }

@@ -75,7 +75,7 @@ func (file File) Joined() ([]byte, error) {
 	encoder := yaml.NewEncoder(&output)
 	encoder.SetIndent(2)
 
-	if err := encoder.Encode(file.document); err != nil {
+	if err := encoder.Encode(collapseSecretTypes(file.document)); err != nil {
 		return nil, fmt.Errorf("write the configuration: %w", err)
 	}
 
@@ -425,6 +425,10 @@ func readPart(path string) (*yaml.Node, error) {
 	}
 
 	document, err := readDocument(bytes.NewReader(data))
+
+	if err == nil {
+		err = expandSecretTypes(document)
+	}
 
 	if err != nil {
 		return nil, source{path: path}.report(err)

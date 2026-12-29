@@ -104,7 +104,7 @@ type secretMapping struct {
 // with the aws-secrets or aws-secrets-ssm plugin, when it is not a backup
 // and no kubectl plugin keeps the secrets too; and the Kubernetes secrets
 // of the kubectl plugin, when no other plugin keeps them. Each secret gets the
-// generate setting of its method, where Taito has one. taito_secrets
+// type of its method, where Taito has one. taito_secrets
 // stays in legacy.variables, as the Bash commands read it.
 func (m *migrator) secrets(
 	environment string,
@@ -195,13 +195,13 @@ func (m *migrator) secrets(
 		}
 
 		// A provided or read/NAMESPACE secret is only read: something else
-		// stores its value, so it has no generate setting. Nor has a
+		// stores its value, so it has no type. Nor has a
 		// copy/NAMESPACE secret that the kubernetes store reads from
 		// NAMESPACE.
 		_, kube := entry["kubernetes"]
 
 		if generate := legacyGenerate(secret.method); generate != nil {
-			entry["generate"] = generate
+			maps.Copy(entry, generate)
 		} else if secret.method != "provided" && !strings.HasPrefix(secret.method, "read/") &&
 			(!kube || !strings.HasPrefix(secret.method, "copy/")) {
 			methods = append(methods, secret.method)
@@ -267,7 +267,7 @@ func (m *migrator) secrets(
 		m.noteWith(
 			noteDetail{summary: "from the methods of taito_secrets", guide: guideSecrets},
 			NoteMapped,
-			"secrets.NAME.generate",
+			"secrets.NAME.type",
 			"from the methods of taito_secrets: random as a string of 48 characters, "+
 				"random-N, random-words-N, random-uuid, manual or manual-N as a value that you type, and file, "+
 				"htpasswd, htpasswd-plain and csrkey as they are; "+cliname.Command+" secret generate "+
@@ -284,10 +284,10 @@ func (m *migrator) secrets(
 				guide: guideSecrets,
 			},
 			NoteReview,
-			"secrets.NAME.generate",
+			"secrets.NAME.type",
 			fmt.Sprintf(
 				"taito_secrets uses the methods %s, which "+cliname.Command+" secret generate "+
-					"does not have: the secrets have no generate setting. Render the file of a template-NAME secret "+
+					"does not have: the secrets have no type. Render the file of a template-NAME secret "+
 					"yourself and store it with "+cliname.Command+" secret write --file; for a copy/NAMESPACE secret, store the "+
 					"value with "+cliname.Command+" secret write, or point the store settings of the secret at the secret "+
 					"that it copies, so that both names read one value",
@@ -346,7 +346,7 @@ func literalMethod(method string) bool {
 		strings.HasPrefix(method, "manual")
 }
 
-// legacyGenerate returns the generate setting of a secret method of the
+// legacyGenerate returns the type of a secret method of the
 // Bash version, or nil for a method that Taito does not have: random, a
 // string of 48 characters as in the Bash version; random-N; random-words
 // and random-words-N; random-uuid; manual or manual-N, a value that you

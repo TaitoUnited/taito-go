@@ -16,8 +16,8 @@ import (
 const namedConfig = `version: 1
 secrets:
   mail-token.secret: {file: {path: secrets/mail-token.secret}}
-  session.secret: {file: {path: secrets/session.secret}, generate: {type: string, length: 12}}
-  admin.password: {file: {path: secrets/admin.password}, generate: {type: manual, length: 10}}
+  session.secret: {file: {path: secrets/session.secret}, type: string, length: 12}
+  admin.password: {file: {path: secrets/admin.password}, type: manual, length: 10}
   db-ssl.ca: {file: {path: secrets/db-ssl.ca}}
   db-ssl.key: {file: {path: secrets/db-ssl.key}}
   hook: {file: {path: secrets/hook}}
@@ -245,7 +245,7 @@ func TestSecretWriteChecksBeforeItReads(t *testing.T) {
 	}
 }
 
-// secret update and secret rotate make a new value by the generate setting
+// secret update and secret rotate make a new value by the type
 // of the secret, and ask for the value of a secret without one: a random
 // value would destroy a token that a person stored.
 func TestSecretUpdateAndRotate(t *testing.T) {
@@ -257,7 +257,7 @@ func TestSecretUpdateAndRotate(t *testing.T) {
 
 			// Without a terminal, nothing is replaced.
 			out := namedRun(t, directory, failingInput{t}, "secret", alias, "mail-token")
-			want := `secret "mail-token.secret" has no generate setting, so its new value is typed by hand, ` +
+			want := `secret "mail-token.secret" has no type, so its new value is typed by hand, ` +
 				"which needs a terminal; run the command in a terminal, or store the value with " +
 				"'taito-go secret write mail-token.secret' or a random one with --type string"
 
@@ -304,7 +304,7 @@ func TestSecretUpdateAndRotate(t *testing.T) {
 	}
 }
 
-// The plan tells that the value of a secret without a generate setting is
+// The plan tells that the value of a secret without a type is
 // typed; without --replace a missing one still gets a random string.
 func TestSecretGenerateWithoutASetting(t *testing.T) {
 	t.Setenv("taito_mode", "")

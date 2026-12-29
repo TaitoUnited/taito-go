@@ -259,9 +259,7 @@ secretDefaults:
     name: ${project.name}-${env.name}-${secret.name}
 secrets:
   api-key: {}
-  database-password:
-    generate:
-      type: string
+  database-password: string
   registry-token: {}
 environments:
   dev:

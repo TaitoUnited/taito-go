@@ -2372,162 +2372,161 @@
       },
       "type": "object"
     },
-    "SecretGenerateOverlay": {
-      "additionalProperties": false,
-      "description": "SecretGenerate tells how `taito-go secret generate` makes the value of a secret.",
-      "properties": {
-        "domain": {
-          "anyOf": [
-            {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The domain name of the certificate signing request of a `csrkey` secret, such as `www.example.com` or `*.example.com`. Without it, `taito-go secret generate` asks for it in a terminal."
-        },
-        "length": {
-          "anyOf": [
-            {
-              "maximum": 4096,
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The number of characters of a string, from 1 to 4096, the number of words, from 1 to 256, or the shortest value that you may type for manual. The other types take none."
-        },
-        "subject": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "propertyNames": {
-                "enum": [
-                  "country",
-                  "province",
-                  "locality",
-                  "organization",
-                  "organizationalUnit",
-                  "email"
-                ]
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Holds the other fields of the subject of the certificate signing request of a `csrkey` secret: `country`, `province`, `locality`, `organization`, `organizationalUnit` and `email`."
-        },
-        "type": {
-          "anyOf": [
-            {
-              "enum": [
-                "string",
-                "words",
-                "uuid",
-                "manual",
-                "file",
-                "htpasswd",
-                "htpasswd-plain",
-                "csrkey"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The kind of value: `string`, letters and digits with one symbol; `words`, words joined with hyphens; `uuid`; `manual`, a value that you type twice, without echo, in a terminal; `file`, the contents of a file that you name, such as a service account key; `htpasswd`, user names with bcrypt hashes of their passwords, one per line, as web servers read them for basic authentication; `htpasswd-plain`, the same with the passwords as they are, marked `{PLAIN}`; or `csrkey`, a new RSA private key, with its certificate signing request written to a file for the certificate authority."
-        }
-      },
-      "type": "object"
-    },
     "SecretOverlay": {
-      "additionalProperties": false,
-      "description": "Secret tells where the value of a secret is stored, and how `taito-go secret generate` makes a new one. Set at most one store: a secret that sets none is stored in `secretDefaults.store`, and the settings of its store that it does not set come from `secretDefaults`, so `{}` is a whole entry. The store settings may name the secret with `${secret.name}`, `${secret.group}` and `${secret.property}`. Google, Kubernetes, AWS and plugin stores are remote stores, which a command reaches only when `--env` is given; `file` is local.",
-      "properties": {
-        "aws": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/AWSSecretOverlay"
-            },
-            {
-              "type": "null"
-            }
+      "anyOf": [
+        {
+          "enum": [
+            "string",
+            "words",
+            "uuid",
+            "manual",
+            "file",
+            "htpasswd",
+            "htpasswd-plain",
+            "csrkey"
           ],
-          "description": "Stores the value in AWS Secrets Manager, or in the SSM Parameter Store with `parameterStore`."
+          "type": "string"
         },
-        "file": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/FileSecretOverlay"
+        {
+          "additionalProperties": false,
+          "properties": {
+            "aws": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AWSSecretOverlay"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Stores the value in AWS Secrets Manager, or in the SSM Parameter Store with `parameterStore`."
             },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Stores the value in a file of the project, such as one under the `secrets` directory that the Bash version of Taito CLI uses for the local environment. Keep the file out of Git."
-        },
-        "generate": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SecretGenerateOverlay"
+            "domain": {
+              "anyOf": [
+                {
+                  "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The domain name of the certificate signing request of a `csrkey` secret, such as `www.example.com` or `*.example.com`. Without it, `taito-go secret generate` asks for it in a terminal."
             },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Tells how `taito-go secret generate` makes a value: a random string, words or UUID, or a value that you type. Without it the command makes a random string of 40 characters for a secret that has no value, asks for the new value with `--replace`, and leaves the secret out with `--all`."
-        },
-        "google": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/GoogleSecretOverlay"
+            "file": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FileSecretOverlay"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Stores the value in a file of the project, such as one under the `secrets` directory that the Bash version of Taito CLI uses for the local environment. Keep the file out of Git."
             },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Stores the value in Google Secret Manager."
-        },
-        "kubernetes": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/KubernetesSecretOverlay"
+            "google": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GoogleSecretOverlay"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Stores the value in Google Secret Manager."
             },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Stores the value in a key of a Kubernetes secret in the namespace of the `kubernetes` section, or in its own `namespace`."
-        },
-        "plugin": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PluginSecretOverlay"
+            "kubernetes": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/KubernetesSecretOverlay"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Stores the value in a key of a Kubernetes secret in the namespace of the `kubernetes` section, or in its own `namespace`."
             },
-            {
-              "type": "null"
+            "length": {
+              "anyOf": [
+                {
+                  "maximum": 4096,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The number of characters of a string, from 1 to 4096, the number of words, from 1 to 256, or the shortest value that you may type for manual. The other types take none. It needs `type`."
+            },
+            "plugin": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PluginSecretOverlay"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Stores the value in a secret store that a plugin of `plugins` provides with `providers.secretStore` in its manifest, such as a company vault."
+            },
+            "subject": {
+              "anyOf": [
+                {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "propertyNames": {
+                    "enum": [
+                      "country",
+                      "province",
+                      "locality",
+                      "organization",
+                      "organizationalUnit",
+                      "email"
+                    ]
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Holds the other fields of the subject of the certificate signing request of a `csrkey` secret: `country`, `province`, `locality`, `organization`, `organizationalUnit` and `email`."
+            },
+            "type": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "string",
+                    "words",
+                    "uuid",
+                    "manual",
+                    "file",
+                    "htpasswd",
+                    "htpasswd-plain",
+                    "csrkey"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tells how `taito-go secret generate` makes a value: `string`, letters and digits with one symbol; `words`, words joined with hyphens; `uuid`; `manual`, a value that you type twice, without echo, in a terminal; `file`, the contents of a file that you name, such as a service account key; `htpasswd`, user names with bcrypt hashes of their passwords, one per line, as web servers read them for basic authentication; `htpasswd-plain`, the same with the passwords as they are, marked `{PLAIN}`; or `csrkey`, a new RSA private key, with its certificate signing request written to a file for the certificate authority. A secret that sets nothing else may be written as its type alone, such as `api-key: manual`. Without a type the command makes a random string of 40 characters for a secret that has no value, asks for the new value with `--replace`, and leaves the secret out with `--all`."
             }
-          ],
-          "description": "Stores the value in a secret store that a plugin of `plugins` provides with `providers.secretStore` in its manifest, such as a company vault."
+          },
+          "type": "object"
         }
-      },
-      "type": "object"
+      ],
+      "description": "Secret tells where the value of a secret is stored, and how `taito-go secret generate` makes a new one. Set at most one store: a secret that sets none is stored in `secretDefaults.store`, and the settings of its store that it does not set come from `secretDefaults`, so `{}` is a whole entry. The store settings may name the secret with `${secret.name}`, `${secret.group}` and `${secret.property}`. Google, Kubernetes, AWS and plugin stores are remote stores, which a command reaches only when `--env` is given; `file` is local."
     },
     "Step": {
       "additionalProperties": false,

@@ -70,7 +70,7 @@ func TestGenerateAllReplaceKeepsTheSecretsThatAnotherEnvironmentShares(t *testin
 		strings.ReplaceAll(
 			patternSharedFixture,
 			"name: shared-token}",
-			"name: shared-token}, generate: {type: string}",
+			"name: shared-token}, type: string",
 		),
 		"secret",
 		"generate",

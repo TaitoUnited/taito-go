@@ -425,3 +425,18 @@ func TestPartSchemas(t *testing.T) {
 		}
 	}
 }
+
+// A list of terminal help stays a list, and a wrapped line of prose that
+// starts like an item stays prose.
+func TestJoinItems(t *testing.T) {
+	for input, want := range map[string]string{
+		"Some prose that\nwraps here.":                      "Some prose that wraps here.",
+		"  - one item that\n    wraps\n  - another":         "- one item that wraps\n- another",
+		"  1. first\n  2. second":                           "1. first\n2. second",
+		"The mode is\n0700. It refuses others\n- as prose.": "The mode is 0700. It refuses others - as prose.",
+	} {
+		if got := joinItems(input); got != want {
+			t.Errorf("%q: got %q", input, got)
+		}
+	}
+}

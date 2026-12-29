@@ -1123,7 +1123,7 @@ func (m *migrator) checkSecrets(environment string, full map[string]string) {
 			"the kubectl plugin, but not where a secrets plugin and kubectl both kept them",
 		Do: "Write each secret under environments." + environment + ".secrets, or under secrets " +
 			"when no other environment has it, with the store that holds its value now (google, " +
-			"aws, kubernetes or file) and a generate setting. The kubectl plugin kept NAME.KEY as " +
+			"aws, kubernetes or file) and a type. The kubectl plugin kept NAME.KEY as " +
 			"the key KEY of the Kubernetes secret NAME in the namespace of the environment, such as " +
 			"kubernetes: {name: NAME, key: KEY}. '" + cliname.Command + " config migrate --check' " +
 			"lists the secrets as differences until they are there; then mark this as done.",

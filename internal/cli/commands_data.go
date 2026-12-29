@@ -1175,12 +1175,12 @@ func (app *App) holdTunnel(
 }
 
 // secretEnvHelp tells when the secret commands need --env.
-const secretEnvHelp = "Without --env, the command runs in local and refuses a secret in Google Secret Manager or\n" +
-	"Kubernetes: pass --env to reach it, or --env local for a local cluster. A secret in a file needs none."
+const secretEnvHelp = "Without --env, the command runs in local and refuses a secret in a remote store, such as Google\n" +
+	"Secret Manager or Kubernetes: pass --env, or --env local for a local cluster."
 
 // secretNameHelp tells how the secret commands read a name.
 const secretNameHelp = "A name may leave out what follows its last dot when one secret matches: 'api-key' is short for\n" +
-	"'api-key.secret'. When several match, the command fails and lists them.\n\n"
+	"'api-key.secret'.\n\n"
 
 func (app *App) secretCommands() []*cobra.Command {
 	var readFile, writeFile, writeFrom string
@@ -1192,11 +1192,11 @@ func (app *App) secretCommands() []*cobra.Command {
 		app.command(spec{
 			use:   "read TARGET",
 			short: "Print the value of a secret from its store",
-			long: "Read reads a secret of taito.yaml from its store, the latest version in Google Secret Manager, a\n" +
-				"key of a Kubernetes secret or a file of the project, and prints the value to stdout exactly as\n" +
-				"stored. --file writes it to a file that only you can read instead. A binary value is not printed\n" +
-				"to a terminal unless --force is given. --plan prints the provider command, or the file, without\n" +
-				"reading the secret.\n\n" + secretNameHelp + secretEnvHelp,
+			long: "Read prints the value of a secret to stdout, exactly as stored.\n\n" +
+				"  - --file writes the value to a file that only you can read instead.\n" +
+				"  - A binary value is not printed to a terminal unless --force is given.\n" +
+				"  - --plan prints the provider command, or the file, without reading the secret.\n\n" +
+				secretNameHelp + secretEnvHelp,
 			args:    cobra.ExactArgs(1),
 			targets: secretTargets,
 			plan:    true,
@@ -1219,17 +1219,20 @@ func (app *App) secretCommands() []*cobra.Command {
 		app.command(spec{
 			use:   "write TARGET",
 			short: "Store a new value of a secret",
-			long: "Write stores a value that you have as a secret of taito.yaml. It reads the value from stdin, or from\n" +
-				"a file with --file; in a terminal, without either, you type it twice, without echo. The value goes\n" +
-				"to a new version in Google Secret Manager, to the key of a Kubernetes secret, or to its file. The\n" +
-				"secret must exist already, unless --create is given: then a missing Secret Manager secret is\n" +
-				"created with automatic replication, a missing Kubernetes secret in its namespace, which must exist,\n" +
-				"and a missing file with mode 0600, in a directory that Taito creates with mode 0700.\n\n" +
+			long: "Write stores a value that you have. It reads the value from stdin, or from a file with --file.\n" +
+				"In a terminal, without either, you type it twice, without echo. To store a random value, use\n" +
+				"'" + rootName + " secret generate'.\n\n" +
+				"The secret must exist in its store, unless --create is given. It creates:\n\n" +
+				"  - a Google Secret Manager secret, with automatic replication\n" +
+				"  - a Kubernetes secret, in its namespace, which must exist\n" +
+				"  - a file with mode 0600, in a directory that Taito creates with mode 0700\n\n" +
 				"A value from stdin or a file is stored exactly as read, including a trailing newline, so pipe it\n" +
-				"with printf rather than echo. A typed value has no newline; use --file or a pipe for one of several\n" +
-				"lines or of more than 1000 characters. Write does not ask for confirmation. --plan prints the\n" +
-				"provider command that updates the secret, which gets the value on stdin, without reading the value\n" +
-				"or changing the secret. To store a random value, use '" + rootName + " secret generate'.\n\n" + secretNameHelp + secretEnvHelp,
+				"with printf rather than echo. A typed value has no newline: use --file or a pipe for a value of\n" +
+				"several lines or of more than 1000 characters.\n\n" +
+				"  - --from-env copies the value that the secret has in another environment.\n" +
+				"  - Write does not ask for confirmation.\n" +
+				"  - --plan prints the provider command, without reading the value or changing the secret.\n\n" +
+				secretNameHelp + secretEnvHelp,
 			args:    cobra.ExactArgs(1),
 			targets: secretTargets,
 			plan:    true,
@@ -1258,38 +1261,42 @@ func (app *App) secretCommands() []*cobra.Command {
 			use:   "generate [TARGET ...]",
 			short: "Store new values of secrets",
 			long: "Generate makes a new value for each secret that you name, or with --all for every secret with a\n" +
-				"generate setting in taito.yaml, and stores it without showing it. The generate setting of a secret\n" +
-				"tells how: a random string, words or UUID from a cryptographically secure source, or a value that\n" +
-				"you type twice, without echo, which needs a terminal. A secret without one gets a random string of\n" +
-				"40 characters; --type and --length override the setting for the secrets that you name. Generate\n" +
-				"creates a secret in its store when it is missing, like '" + rootName + " secret write --create'.\n\n" +
-				"Four types take their value from you rather than from a random source. file stores the contents\n" +
-				"of a file, such as a service account key: generate asks for its path, or reads the file of\n" +
-				"--from-file. htpasswd and htpasswd-plain store user names and passwords, one user per line, as web\n" +
-				"servers read them for basic authentication, with bcrypt hashes or, for htpasswd-plain, the passwords\n" +
-				"as they are after {PLAIN}: generate asks for each user and its password until an empty user name,\n" +
-				"or reads USER:PASSWORD lines from the file of --from-file, or from stdin with '--from-file -'.\n" +
-				"csrkey stores a new RSA private key of 2048 bits, and writes the certificate signing request of\n" +
-				"the key to TARGET.csr in the current directory, for the certificate authority; the domain and the\n" +
-				"subject come from generate.domain and generate.subject, and generate asks for them without a domain.\n" +
-				"Without a terminal and in CI/CD, a secret that needs an answer fails the command before anything is\n" +
-				"asked or stored. No value is ever shown.\n\n" +
-				"A secret that has a value is left alone: with --all generate goes on with the others, and a secret\n" +
-				"that you name fails the command before anything is stored. --replace stores new values in their\n" +
-				"place, to rotate the secrets; then restart or redeploy what reads the old values. A secret without\n" +
-				"a generate setting may hold a value that a person stored, such as a token, so --replace asks you to\n" +
-				"type its new value; pass --type string for a random one. With --all, --replace leaves out a secret\n" +
-				"that another environment, or a pattern such as pr-*, has in the same store, and says so; name it\n" +
-				"to replace it there too. Outside the local environment, replacing a value asks for confirmation\n" +
-				"unless --yes is given; without a terminal, --yes is required. --plan lists the secrets with their methods and stores, without\n" +
-				"reading or making a value.\n\n" + secretNameHelp + secretEnvHelp,
+				"type, and stores it without showing it. It creates a secret that is missing in its store.\n\n" +
+				"The type of a secret tells how the value is made. --type and --length override it for the\n" +
+				"secrets that you name.\n\n" +
+				"  - 'string', 'words', 'uuid': a random value from a cryptographically secure source. A secret without\n" +
+				"    a type gets a string of 40 characters.\n" +
+				"  - 'manual': you type the value twice, without echo.\n" +
+				"  - 'file': the contents of a file, such as a service account key. Generate asks for its path, or\n" +
+				"    reads the file of --from-file.\n" +
+				"  - 'htpasswd', 'htpasswd-plain': users and passwords for basic authentication, with bcrypt hashes\n" +
+				"    or, for 'htpasswd-plain', the passwords as they are after {PLAIN}. Generate asks for each user\n" +
+				"    until an empty user name, or reads USER:PASSWORD lines from the file of --from-file, or from\n" +
+				"    stdin with '--from-file -'.\n" +
+				"  - 'csrkey': a new RSA private key of 2048 bits. Its certificate signing request is written to\n" +
+				"    'TARGET.csr' in the current directory, with domain and subject of the secret. Without a\n" +
+				"    domain, generate asks for them.\n\n" +
+				"A secret that needs an answer needs a terminal. Without one, and in CI/CD, the command fails\n" +
+				"before anything is asked or stored.\n\n" +
+				"A secret that has a value is left alone: --all goes on with the others, and a secret that you\n" +
+				"name fails the command before anything is stored. --replace stores new values in their place, to\n" +
+				"rotate the secrets. Then restart or redeploy what reads the old values.\n\n" +
+				"  - A secret without a type may hold a value that a person stored, such as a token, so --replace\n" +
+				"    asks you to type its new value. Pass '--type string' for a random one.\n" +
+				"  - With --all, --replace leaves out a secret that another environment, or a pattern such as\n" +
+				"    pr-*, has in the same store, and says so. Name it to replace it there too.\n" +
+				"  - Outside the local environment, replacing a value asks for confirmation unless --yes is\n" +
+				"    given. Without a terminal, --yes is required.\n\n" +
+				"--from-env copies the values of another environment instead of making them. --plan lists the\n" +
+				"secrets with their methods and stores, without reading or making a value.\n\n" +
+				secretNameHelp + secretEnvHelp,
 			args:    cobra.ArbitraryArgs,
 			targets: secretTargets,
 			plan:    true,
 			example: examples(
 				"# Give a new secret a random password of 40 characters",
 				rootName+" secret generate --env dev database-password",
-				"# Store a value for every secret of dev with a generate setting that has none",
+				"# Store a value for every secret of dev with a type that has none",
 				rootName+" secret generate --env dev --all",
 				"# Rotate two secrets",
 				rootName+" secret generate --env dev --replace session-key api-token",
@@ -1325,7 +1332,8 @@ func (app *App) secretCommands() []*cobra.Command {
 					"copy the values from this environment instead of making new ones")
 				flags.BoolVar(&generating.replace, "replace", false,
 					"replace the values of secrets that have one")
-				flags.BoolVar(&generating.all, "all", false, "every secret with a generate setting")
+				flags.BoolVar(&generating.all, "all", false,
+					"every secret with a type, or with --from-env every secret")
 				flags.BoolVar(&generating.yes, "yes", false,
 					"confirm replacing values without asking")
 			},
@@ -1337,13 +1345,17 @@ func (app *App) secretCommands() []*cobra.Command {
 			use:   "remove [TARGET ...]",
 			short: "Delete secrets from their stores",
 			long: "Remove deletes the value of each secret that you name, or with --all of every secret of the\n" +
-				"environment, from its store: a Google Secret Manager secret with all of its versions, the key of a\n" +
-				"Kubernetes secret, which stays with its other keys, or empty without any, an AWS Secrets Manager secret, which AWS keeps for\n" +
-				"its recovery window of 30 days, a parameter of the SSM Parameter Store, or a file. A secret without\n" +
-				"a value is skipped. --all leaves out a secret that another environment, or a pattern such as\n" +
-				"pr-*, has in the same store, and a Kubernetes secret of another namespace, which Taito only reads,\n" +
-				"and says so. Remove asks for confirmation unless --yes is given; without a terminal, --yes is\n" +
-				"required. --plan lists the secrets and their stores without deleting anything.\n\n" + secretNameHelp + secretEnvHelp,
+				"environment, from its store. A secret without a value is skipped.\n\n" +
+				"  - Google Secret Manager: the secret with all of its versions.\n" +
+				"  - Kubernetes: the key of the secret, which stays with its other keys, or empty without any.\n" +
+				"  - AWS Secrets Manager: the secret, which AWS keeps for its recovery window of 30 days.\n" +
+				"  - SSM Parameter Store: the parameter.\n" +
+				"  - File: the file.\n\n" +
+				"--all leaves out a secret that another environment, or a pattern such as pr-*, has in the same\n" +
+				"store, and a Kubernetes secret of another namespace, which Taito only reads, and says so.\n\n" +
+				"Remove asks for confirmation unless --yes is given. Without a terminal, --yes is required.\n" +
+				"--plan lists the secrets and their stores without deleting anything.\n\n" +
+				secretNameHelp + secretEnvHelp,
 			args:    cobra.ArbitraryArgs,
 			targets: secretTargets,
 			plan:    true,
@@ -1540,7 +1552,22 @@ func (app *App) writeSecret(cmd *cobra.Command, alias, source, from string, crea
 		}
 	}
 
+	if from != "" && project.SameSecret(copied, config, alias) {
+		return fmt.Errorf(
+			"secret %q of %s is the same secret in the same store as that of %s; there is nothing to copy",
+			alias,
+			config.Environment,
+			from,
+		)
+	}
+
 	// A plan does not wait for a value on stdin.
+	if app.plan && from != "" {
+		item := secretMethod{alias: alias, ref: config.Secrets[alias]}
+
+		return app.writeSecretListPlan(config, "copy:"+from, []secretMethod{item}, true)
+	}
+
 	if app.plan {
 		return app.planSecret(config, alias, secretPlanOptions{write: true, create: create})
 	}

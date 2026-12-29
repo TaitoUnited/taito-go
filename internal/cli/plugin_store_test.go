@@ -33,7 +33,7 @@ func TestPluginStoreGeneratesAndRemovesSecrets(t *testing.T) {
 	config := strings.Replace(
 		pluginConfig,
 		"      store: files\n",
-		"      store: files\n    generate: {type: string, length: 16}\n",
+		"      store: files\n    type: string\n    length: 16\n",
 		1,
 	) +
 		"  lifecycle:\n    destroy: app\n"

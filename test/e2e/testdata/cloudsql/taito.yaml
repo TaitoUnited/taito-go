@@ -78,11 +78,14 @@ secretDefaults:
 
 secrets:
   db-manager-password:
-    generate: {type: string, length: 32}
+    type: string
+    length: 32
   db-app-password:
-    generate: {type: string, length: 32}
+    type: string
+    length: 32
   db-viewer-password:
-    generate: {type: string, length: 32}
+    type: string
+    length: 32
   # No test creates it.
   absent: {}
   pg-master:

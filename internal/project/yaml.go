@@ -21,6 +21,7 @@ func merge(base, overlay *yaml.Node) *yaml.Node {
 	}
 
 	merged := *base
+	merged.Value = ""
 	merged.Content = slices.Clone(base.Content)
 
 	for index := 0; index+1 < len(overlay.Content); index += 2 {
@@ -106,6 +107,130 @@ func expandMergeKeys(node *yaml.Node, seen map[*yaml.Node]bool) {
 	}
 
 	node.Content = content.Content
+}
+
+// shorthandSecret marks the mapping that expandSecretTypes wrote in place
+// of a secret given as its type alone. A mapping node has no value of its
+// own, so the encoder never writes the mark.
+const shorthandSecret = "secret given as its type"
+
+// expandSecretTypes writes a secret that is given as its type alone, such
+// as `api-key: manual`, as the mapping that it stands for, in the secrets
+// of root and of its environments. The configuration merges and checks
+// mappings, so an environment may then add a store to such a secret. The
+// type alone says all of how the value is made: the mapping sets length,
+// domain and subject to null, so that the length of an entry under it,
+// such as the base entry of an environment, does not stay with another
+// type. collapseSecretTypes undoes it for config print.
+func expandSecretTypes(root *yaml.Node) error {
+	sections := []*yaml.Node{root}
+
+	if environments := child(root, "environments"); environments != nil {
+		for index := 1; index < len(environments.Content); index += 2 {
+			sections = append(sections, environments.Content[index])
+		}
+	}
+
+	var problems []error
+
+	for _, section := range sections {
+		secrets := child(section, "secrets")
+
+		if secrets == nil || secrets.Kind != yaml.MappingNode {
+			continue
+		}
+
+		for index := 1; index < len(secrets.Content); index += 2 {
+			value := dereference(secrets.Content[index])
+
+			switch {
+			case isNull(value):
+			case value.Kind == yaml.SequenceNode,
+				value.Kind == yaml.ScalarNode && strings.TrimSpace(value.Value) == "":
+				problems = append(problems, positioned(value, fmt.Errorf(
+					"secrets entry %q must be a type, such as manual, or a mapping of settings; "+
+						"write {} for a secret without settings",
+					secrets.Content[index-1].Value,
+				)))
+			case value.Kind == yaml.ScalarNode:
+				secrets.Content[index] = shorthandMapping(value)
+			case value.Kind == yaml.MappingNode:
+				if at := keyIndex(value, "generate"); at >= 0 {
+					problems = append(problems, positioned(
+						value.Content[at],
+						errors.New(
+							"a secret has no generate: set type and length on the secret itself, "+
+								"such as `type: manual`, or write the secret as its type alone",
+						),
+					))
+				}
+			}
+		}
+	}
+
+	return errors.Join(problems...)
+}
+
+// shorthandMapping returns the mapping that a secret given as the type
+// kind stands for, at the position of kind.
+func shorthandMapping(kind *yaml.Node) *yaml.Node {
+	scalar := func(value, tag string) *yaml.Node {
+		return &yaml.Node{
+			Kind: yaml.ScalarNode, Tag: tag, Value: value, Line: kind.Line, Column: kind.Column,
+		}
+	}
+
+	content := []*yaml.Node{scalar("type", "!!str"), kind}
+
+	for _, name := range []string{"length", "domain", "subject"} {
+		content = append(content, scalar(name, "!!str"), scalar("null", "!!null"))
+	}
+
+	return &yaml.Node{
+		Kind:    yaml.MappingNode,
+		Tag:     "!!map",
+		Value:   shorthandSecret,
+		Line:    kind.Line,
+		Column:  kind.Column,
+		Content: content,
+	}
+}
+
+// collapseSecretTypes returns node with every secret that
+// expandSecretTypes expanded as it was written, without changing node.
+func collapseSecretTypes(node *yaml.Node) *yaml.Node {
+	if node == nil || node.Kind == yaml.AliasNode || len(node.Content) == 0 {
+		return node
+	}
+
+	if node.Kind == yaml.MappingNode && node.Value == shorthandSecret {
+		return node.Content[1]
+	}
+
+	collapsed := *node
+	collapsed.Content = make([]*yaml.Node, len(node.Content))
+
+	for index, item := range node.Content {
+		collapsed.Content[index] = collapseSecretTypes(item)
+	}
+
+	return &collapsed
+}
+
+// child returns the value of name in a mapping, or nil when node is no
+// mapping or has no such key.
+func child(node *yaml.Node, name string) *yaml.Node {
+	node = dereference(node)
+
+	if node == nil || node.Kind != yaml.MappingNode {
+		return nil
+	}
+
+	if index := keyIndex(node, name); index >= 0 {
+		return dereference(node.Content[index+1])
+	}
+
+	return nil
 }
 
 func keyIndex(mapping *yaml.Node, name string) int {

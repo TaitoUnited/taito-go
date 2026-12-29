@@ -63,9 +63,9 @@ environments:
   dev:
     secrets:
       master-password: {file: {path: secrets/dev/master}}
-      manager-password: {file: {path: secrets/dev/manager}, generate: {type: string, length: 24}}
-      app-password: {file: {path: secrets/dev/app}, generate: {type: string, length: 24}}
-      session-key: {file: {path: secrets/dev/session}, generate: {type: words}}
+      manager-password: {file: {path: secrets/dev/manager}, type: string, length: 24}
+      app-password: {file: {path: secrets/dev/app}, type: string, length: 24}
+      session-key: {file: {path: secrets/dev/session}, type: words}
     databases:
       database:
         dialect: postgres
@@ -315,11 +315,11 @@ func TestSecretFilesAndExport(t *testing.T) {
 	p := newProject(t, `version: 1
 name: shop
 secrets:
-  api-key: {file: {path: secrets/api-key}, generate: {type: string, length: 32}}
-  service-account: {file: {path: secrets/service-account}, generate: {type: file}}
-  basic-auth: {file: {path: secrets/basic-auth}, generate: {type: htpasswd}}
-  plain-auth: {file: {path: secrets/plain-auth}, generate: {type: htpasswd-plain}}
-  signing: {file: {path: secrets/signing}, generate: {type: csrkey, domain: shop.example.com}}
+  api-key: {file: {path: secrets/api-key}, type: string, length: 32}
+  service-account: {file: {path: secrets/service-account}, type: file}
+  basic-auth: {file: {path: secrets/basic-auth}, type: htpasswd}
+  plain-auth: {file: {path: secrets/plain-auth}, type: htpasswd-plain}
+  signing: {file: {path: secrets/signing}, type: csrkey, domain: shop.example.com}
 tasks:
   show:
     command: [sh, -c, 'echo "$TAITO_SECRET_FILES" > directory.txt; ls -l "$TAITO_SECRET_FILES" > listing.txt; cat "$TAITO_SECRET_FILES/key.txt" > /dev/null; exit 3']

@@ -152,8 +152,8 @@ or the module's `applyOptions` include `-auto-approve`.
 Before its workflow, `environment apply` prepares what the workflow and the
 deployments need, in this order:
 
-1. **Secrets.** It stores a value for each secret that has a `generate`
-   setting and no value yet, like `taito-go secret generate --env dev --all`.
+1. **Secrets.** It stores a value for each secret that has a `type`
+   and no value yet, like `taito-go secret generate --env dev --all`.
    It never changes a value that exists.
 2. **Databases.** For each database with `create: true`, it creates the
    database when the server does not have it, like
@@ -168,10 +168,12 @@ them:
 secrets:
   manager-db-password:
     google: { project: acme-dev, name: acme-dev-manager-db-password }
-    generate: { type: string, length: 32 }
+    type: string
+    length: 32
   app-db-password:
     google: { project: acme-dev, name: acme-dev-app-db-password }
-    generate: { type: string, length: 32 }
+    type: string
+    length: 32
 
 databases:
   database:
@@ -277,7 +279,7 @@ See [How CI pipelines call Taito](/guides/ci-cd/overview/).
 - **`configure deployments.lifecycle.destroy in …/taito.yaml`** The command
   has no workflow. Add the key under `deployments.lifecycle`.
 - **`taito-go environment apply has nothing to apply in dev`** The environment
-  has no `apply` workflow, no secret with `generate` and no database with
+  has no `apply` workflow, no secret with a `type` and no database with
   `create`, or the options skipped them. Without a workflow, apply only
   generates the secrets and creates the databases.
 - **Terraform cannot find a backend file.** `state` and `backendConfigs` are

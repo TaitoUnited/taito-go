@@ -61,7 +61,7 @@ secretDefaults:
 secrets:
   api-key: {}
   storage.accessKeyId:
-    generate: {type: words}
+    type: words
   explicit:
     kubernetes: {name: shop, key: EXPLICIT}
   literal:
@@ -149,7 +149,7 @@ func TestSecretDefaults(t *testing.T) {
 		ref := config.Secrets["storage.accessKeyId"]
 
 		if ref.Google == nil || ref.Google.Project+" "+ref.Google.Name != want ||
-			ref.Generate == nil || ref.Generate.Type != "words" {
+			ref.Generate() == nil || ref.Generate().Type != "words" {
 			t.Errorf("%s: storage.accessKeyId %+v", name, ref)
 		}
 

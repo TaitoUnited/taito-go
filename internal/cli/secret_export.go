@@ -33,17 +33,20 @@ func (app *App) secretExportCommand() *cobra.Command {
 	return app.command(spec{
 		use:   "export [TARGET ...]",
 		short: "Write secrets to files in a directory",
-		long: "Export reads each secret that you name, or with --all every secret of the environment that has a\n" +
-			"value, from its store and writes it to a file named after the secret in the directory of --dir, for\n" +
-			"a job that reads secrets from files, such as a CI/CD job whose Compose file mounts them. The files\n" +
-			"get mode 0600 and hold the values exactly as stored. Export creates the directory with mode 0700,\n" +
-			"and refuses one that other users can read, and one inside a Git working tree that Git does not\n" +
-			"ignore, where the files could be committed. Nothing is written unless every secret is read: a\n" +
-			"secret that you name must have a value, and --all leaves out the ones that have none, and says so.\n\n" +
-			"The files stay until you remove them. Remove the directory when the job is done, also when the\n" +
-			"job fails, such as with 'trap \"rm -rf DIR\" EXIT' in a script. For one command that needs secret\n" +
+		long: "Export writes each secret that you name, or with --all every secret of the environment that has a\n" +
+			"value, to a file named after the secret in the directory of --dir. It is for a job that reads\n" +
+			"secrets from files, such as a CI/CD job whose Compose file mounts them.\n\n" +
+			"  - The files get mode 0600 and hold the values exactly as stored.\n" +
+			"  - Export creates the directory with mode 0700. It refuses one that other users can read, and\n" +
+			"    one inside a Git working tree that Git does not ignore, where the files could be committed.\n" +
+			"  - Nothing is written unless every secret is read. A secret that you name must have a value.\n" +
+			"    --all leaves out the ones that have none, and says so.\n" +
+			"  - --plan lists the secrets and their files without reading a value.\n\n" +
+			"The files stay until you remove them. Remove the directory when the job is done, also when it\n" +
+			"fails, such as with 'trap \"rm -rf DIR\" EXIT' in a script. For one command that needs secret\n" +
 			"files, the secretFiles setting of a task writes them to a private directory and removes them\n" +
-			"when the task ends. --plan lists the secrets and their files without reading a value.\n\n" + secretNameHelp + secretEnvHelp,
+			"when the task ends.\n\n" +
+			secretNameHelp + secretEnvHelp,
 		args:    cobra.ArbitraryArgs,
 		targets: secretTargets,
 		plan:    true,

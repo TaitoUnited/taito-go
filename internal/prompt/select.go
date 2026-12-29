@@ -110,9 +110,14 @@ func selectKeys(ctx context.Context, file *os.File, out io.Writer, choices Choic
 
 	draw(choices.Render(cursor))
 
+	// pending holds what was read and is not a whole key yet: the keys of
+	// one read are taken one by one, and an arrow key may come in parts.
+	pending := ""
+	last := len(choices.Options) - 1
+
 	for {
 		pressed, err := readContext(ctx, func() (string, error) {
-			var buffer [8]byte
+			var buffer [16]byte
 
 			n, err := file.Read(buffer[:])
 
@@ -123,28 +128,57 @@ func selectKeys(ctx context.Context, file *os.File, out io.Writer, choices Choic
 			return 0, err
 		}
 
-		last := len(choices.Options) - 1
+		pending += pressed
 
-		switch pressed {
-		case "\r", "\n":
-			draw([]string{choices.Answered(cursor)})
+		for pending != "" {
+			key, rest, whole := nextKey(pending)
 
-			return cursor, nil
-		case "\x03", "\x04":
-			draw(nil)
+			if !whole {
+				break
+			}
 
-			return 0, ErrInterrupted
-		case "\x1b[A", "\x1bOA", "k":
-			cursor = (cursor + last) % (last + 1)
-		case "\x1b[B", "\x1bOB", "j", "\t":
-			cursor = (cursor + 1) % (last + 1)
-		default:
-			if number, err := strconv.Atoi(pressed); err == nil && number >= 1 &&
-				number <= last+1 {
-				cursor = number - 1
+			pending = rest
+
+			switch key {
+			case "\r", "\n":
+				draw([]string{choices.Answered(cursor)})
+
+				return cursor, nil
+			case "\x03", "\x04":
+				draw(nil)
+
+				return 0, ErrInterrupted
+			case "\x1b[A", "\x1bOA", "k":
+				cursor = (cursor + last) % (last + 1)
+			case "\x1b[B", "\x1bOB", "j", "\t":
+				cursor = (cursor + 1) % (last + 1)
+			default:
+				if number, err := strconv.Atoi(key); err == nil && number >= 1 &&
+					number <= last+1 {
+					cursor = number - 1
+				}
 			}
 		}
 
 		draw(choices.Render(cursor))
 	}
+}
+
+// nextKey takes the first key of input: one character, or the three of an
+// arrow key. whole is false when input may be the start of an arrow key
+// whose rest has not been read.
+func nextKey(input string) (key, rest string, whole bool) {
+	if input[0] != '\x1b' {
+		return input[:1], input[1:], true
+	}
+
+	switch {
+	case len(input) == 1, len(input) == 2 && (input[1] == '[' || input[1] == 'O'):
+		return "", input, false
+	case input[1] == '[' || input[1] == 'O':
+		return input[:3], input[3:], true
+	}
+
+	// An escape that starts no arrow key is dropped.
+	return input[:1], input[1:], true
 }

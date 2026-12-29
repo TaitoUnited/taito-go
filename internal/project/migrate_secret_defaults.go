@@ -119,7 +119,7 @@ func (m *migrator) compactSecrets(
 	delete(compact, "secretDefaults")
 
 	if len(base.entries) > 0 {
-		compact["secrets"] = base.entries
+		compact["secrets"] = shortSecrets(base.entries)
 	}
 
 	if defaults := base.defaults(
@@ -159,7 +159,7 @@ func (m *migrator) compactSecrets(
 		form := forms[name]
 
 		if changes := difference(form.entries, parent.entries); len(changes) > 0 {
-			override["secrets"] = changes
+			override["secrets"] = shortSecrets(changes)
 		}
 
 		if changes, changed := form.defaultsOverride(parent); changed {
@@ -233,7 +233,7 @@ func extendsDepth(file File, name string) int {
 }
 
 // sameSecrets compares the secrets of environment name in two
-// configurations: their stores and generate settings, which of them are
+// configurations: their stores and types, which of them are
 // shared with other environments, and in local which of them count as
 // inherited from the base settings.
 func sameSecrets(explicit, compact File, name string) string {
@@ -362,14 +362,12 @@ func secretsForm(secrets map[string]Secret, name string, literal func(string) st
 	for alias, ref := range secrets {
 		entry := map[string]any{}
 
-		if generate := ref.Generate; generate != nil {
-			settings := map[string]any{"type": generate.Type}
+		if generate := ref.Generate(); generate != nil {
+			entry["type"] = generate.Type
 
 			if generate.Length != 0 {
-				settings["length"] = generate.Length
+				entry["length"] = generate.Length
 			}
-
-			entry["generate"] = settings
 		}
 
 		if form.store == "" || !slices.Contains(follow, alias) {
@@ -390,6 +388,22 @@ func secretsForm(secrets map[string]Secret, name string, literal func(string) st
 	}
 
 	return form
+}
+
+// shortSecrets returns entries with each secret that sets its type and
+// nothing else written as the type alone, as `api-key: manual`.
+func shortSecrets(entries map[string]any) map[string]any {
+	short := maps.Clone(entries)
+
+	for alias, value := range short {
+		entry, isEntry := value.(map[string]any)
+
+		if kind, isType := entry["type"].(string); isEntry && isType && len(entry) == 1 {
+			short[alias] = kind
+		}
+	}
+
+	return short
 }
 
 // escapeSecretVariables escapes value so that the store settings of a

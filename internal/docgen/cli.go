@@ -723,12 +723,39 @@ func paragraphs(text string) []string {
 	var list []string
 
 	for paragraph := range strings.SplitSeq(text, "\n\n") {
-		if joined := joinLines(paragraph); joined != "" {
+		if joined := joinItems(paragraph); joined != "" {
 			list = append(list, joined)
 		}
 	}
 
 	return list
+}
+
+// listItem matches the start of an item of a list in terminal help.
+var listItem = regexp.MustCompile(`^(- |\d+\. )`)
+
+// joinItems joins the lines of a paragraph of terminal help into one, and
+// those of an indented list into one line for each item, so that the page
+// shows a list as a list.
+func joinItems(paragraph string) string {
+	var lines []string
+
+	for raw := range strings.SplitSeq(paragraph, "\n") {
+		line := joinLines(raw)
+		// Help indents its lists, so a wrapped line of prose that happens
+		// to start like an item is none.
+		indented := strings.HasPrefix(raw, " ") || strings.HasPrefix(raw, "\t")
+
+		switch {
+		case line == "":
+		case len(lines) == 0 || indented && listItem.MatchString(line):
+			lines = append(lines, line)
+		default:
+			lines[len(lines)-1] += " " + line
+		}
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 // helpPattern finds what terminal help writes plainly and pages show as

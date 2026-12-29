@@ -35,6 +35,9 @@ type generateOptions struct {
 	// skipHint is added to the error of a secret that needs a person, such
 	// as the option of environment apply that leaves the secrets out.
 	skipHint string
+	// missing tells that the caller has looked the secrets up and that
+	// none of them has a value.
+	missing bool
 }
 
 // generated is a new value of a secret, with the certificate signing
@@ -55,7 +58,7 @@ type secretMethod struct {
 }
 
 // generateSecrets stores new values of the secrets that aliases name, or
-// with --all of every secret with a generate setting. It never prints a
+// with --all of every secret with a type. It never prints a
 // value.
 func (app *App) generateSecrets(
 	cmd *cobra.Command,
@@ -71,7 +74,7 @@ func (app *App) generateSecrets(
 	case !options.all && len(aliases) == 0:
 		return usageErrorf(
 			cmd,
-			"name the secrets to generate, or pass --all for every secret with a generate setting",
+			"name the secrets to generate, or pass --all for every secret with a type",
 		)
 	case options.all && override:
 		return usageErrorf(
@@ -132,9 +135,12 @@ func (app *App) generateSecrets(
 			return err
 		}
 
-		// Every secret can be copied, with a generate setting or without.
+		// Every secret can be copied, with a type or without, except one
+		// that Taito only reads.
 		if options.all {
-			aliases = slices.Sorted(maps.Keys(config.Secrets))
+			if aliases, err = app.writableSecrets(config); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -150,6 +156,14 @@ func (app *App) generateSecrets(
 	}
 
 	if options.fromEnv != "" {
+		// --all --replace replaces only the values of the environment
+		// itself, wherever the new ones come from.
+		if options.all && options.replace {
+			if selected, err = app.unsharedSecrets(selected); err != nil {
+				return err
+			}
+		}
+
 		if app.plan {
 			plan := app.writeSecretListPlan
 
@@ -176,7 +190,7 @@ func (app *App) generateSecrets(
 			method.Type != "file" && !method.Htpasswd() {
 			return usageErrorf(
 				cmd,
-				"--from-file is for a secret with the generate type file, htpasswd or htpasswd-plain; "+
+				"--from-file is for a secret with the type file, htpasswd or htpasswd-plain; "+
 					"give secret %q one, or pass --type",
 				selected[0].alias,
 			)
@@ -194,6 +208,30 @@ func (app *App) generateSecrets(
 	}
 
 	return app.storeGenerated(cmd, config, selected, options, nil)
+}
+
+// writableSecrets returns the secrets of config that Taito can write, in
+// name order, and names the others on stderr: a copy of every secret
+// leaves out the ones that the environment only reads.
+func (app *App) writableSecrets(config project.Effective) ([]string, error) {
+	var aliases []string
+
+	for _, alias := range slices.Sorted(maps.Keys(config.Secrets)) {
+		problem := ops.CheckSecretFor(config, alias, "write it")
+
+		if problem == nil {
+			aliases = append(aliases, alias)
+			continue
+		}
+
+		note := fmt.Sprintf("Left out secret %q: %v", alias, problem)
+
+		if err := ui.Write(app.Stderr, ui.Text(note)); err != nil {
+			return nil, err
+		}
+	}
+
+	return aliases, nil
 }
 
 // unsharedSecrets leaves out of selected the secrets that another
@@ -259,8 +297,8 @@ func randomSize(method *project.SecretGenerate) []string {
 }
 
 // selectSecrets returns the secrets to generate in alias order, with their
-// methods: forced, or the generate setting of the secret, or none. With
-// all, the secrets with a generate setting.
+// methods: forced, or the type of the secret, or none. With
+// all, the secrets with a type.
 func selectSecrets(
 	config project.Effective,
 	aliases []string,
@@ -273,14 +311,14 @@ func selectSecrets(
 		aliases = nil
 
 		for _, alias := range slices.Sorted(maps.Keys(config.Secrets)) {
-			if config.Secrets[alias].Generate != nil {
+			if config.Secrets[alias].Generate() != nil {
 				aliases = append(aliases, alias)
 			}
 		}
 
 		if len(aliases) == 0 {
 			return nil, fmt.Errorf(
-				"no secret of %s has a generate setting; add generate to the secrets, or name them",
+				"no secret of %s has a type; set type on the secrets, or name them",
 				config.Path,
 			)
 		}
@@ -296,7 +334,7 @@ func selectSecrets(
 		}
 
 		ref := config.Secrets[alias]
-		method := ref.Generate
+		method := ref.Generate()
 
 		if forced != nil {
 			method = forced
@@ -304,7 +342,7 @@ func selectSecrets(
 
 		if method != nil {
 			if err := checkMethod(method); err != nil {
-				return nil, fmt.Errorf("secret %q: generate: %w", alias, err)
+				return nil, fmt.Errorf("secret %q: %w", alias, err)
 			}
 		}
 
@@ -328,10 +366,21 @@ func (app *App) storeGenerated(
 	ctx := cmd.Context()
 	providers := app.providers()
 
-	existing, missing, _, err := app.secretsWithValues(ctx, config, selected, "")
+	// The caller that has checked the secrets passes the ones without a
+	// value, which are not looked up again.
+	existing, missing := []secretMethod(nil), selected
 
-	if err != nil {
-		return err
+	if !options.missing {
+		var err error
+
+		if existing, missing, _, err = app.secretsWithValues(
+			ctx,
+			config,
+			selected,
+			"",
+		); err != nil {
+			return err
+		}
 	}
 
 	targets := missing
@@ -361,10 +410,14 @@ func (app *App) storeGenerated(
 	}
 
 	if len(targets) == 0 {
-		return ui.Write(
-			app.Stderr,
-			ui.Text("Every selected secret has a value; nothing to generate."),
-		)
+		nothing := "Every selected secret has a value; nothing to generate."
+
+		if source != nil {
+			nothing = "Every selected secret has a value; nothing to copy. " +
+				"Pass --replace to copy over them."
+		}
+
+		return ui.Write(app.Stderr, ui.Text(nothing))
 	}
 
 	// Replacing a value outside local is confirmed: what reads the old one
@@ -395,7 +448,13 @@ func (app *App) storeGenerated(
 	if source != nil {
 		var err error
 
-		if targets, values, err = app.copiedValues(ctx, *source, targets, options.all); err != nil {
+		if targets, values, err = app.copiedValues(
+			ctx,
+			*source,
+			config,
+			targets,
+			options.all,
+		); err != nil {
 			return err
 		}
 	} else {
@@ -456,7 +515,7 @@ func (app *App) storeGenerated(
 // is stored.
 func (app *App) copiedValues(
 	ctx context.Context,
-	source project.Effective,
+	source, config project.Effective,
 	targets []secretMethod,
 	all bool,
 ) ([]secretMethod, []generated, error) {
@@ -467,6 +526,27 @@ func (app *App) copiedValues(
 
 	for _, item := range targets {
 		if _, declared := source.Secrets[item.alias]; !declared && all {
+			continue
+		}
+
+		// A secret that both environments have in one place has the value
+		// already: storing it again would only add a version.
+		if project.SameSecret(source, config, item.alias) {
+			if !all {
+				return nil, nil, fmt.Errorf(
+					"secret %q of %s is the same secret in the same store as that of %s; "+
+						"there is nothing to copy",
+					item.alias, config.Environment, source.Environment,
+				)
+			}
+
+			if err := ui.Write(app.Stderr, ui.Text(fmt.Sprintf(
+				"Left out secret %q, which %s and %s have in the same store.",
+				item.alias, source.Environment, config.Environment,
+			))); err != nil {
+				return nil, nil, err
+			}
+
 			continue
 		}
 
@@ -503,23 +583,23 @@ func needsPerson(item secretMethod, options generateOptions) string {
 
 	switch {
 	case item.unset:
-		return "has no generate setting, so its new value is typed by hand"
+		return "has no type, so its new value is typed by hand"
 	case method.Random():
 		return ""
 	case method.Manual():
-		return "is typed by hand (generate type manual)"
+		return "is typed by hand (type manual)"
 	case method.Type == "csrkey":
 		if method.Domain != "" {
 			return ""
 		}
 
-		return "needs the domain of its certificate request (generate.domain)"
+		return "needs the domain of its certificate request (domain)"
 	case options.fromFile != "":
 		return ""
 	case method.Type == "file":
-		return "is the contents of a file (generate type file)"
+		return "is the contents of a file (type file)"
 	default:
-		return "is a list of users and passwords (generate type " + method.Type + ")"
+		return "is a list of users and passwords (type " + method.Type + ")"
 	}
 }
 
@@ -555,7 +635,7 @@ func (app *App) checkInteractive(targets []secretMethod, options generateOptions
 				item.alias,
 			)
 		case item.generate.Type == "csrkey":
-			fix = "set generate.domain of the secret in taito.yaml"
+			fix = "set domain of the secret in taito.yaml"
 		}
 
 		return fmt.Errorf(

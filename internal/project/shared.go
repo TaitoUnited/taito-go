@@ -319,6 +319,22 @@ func secretLocation(config Effective, alias string, ref Secret) string {
 	return ""
 }
 
+// SameSecret tells whether the secret alias is one value in one store in
+// the environments of a and b, so that a copy between them changes
+// nothing.
+func SameSecret(a, b Effective, alias string) bool {
+	first, declared := a.Secrets[alias]
+	second, also := b.Secrets[alias]
+
+	if !declared || !also {
+		return false
+	}
+
+	location := secretLocation(a, alias, first)
+
+	return location != "" && location == secretLocation(b, alias, second)
+}
+
 // fileLocation identifies the file at path, relative to the project
 // directory, with its symbolic links followed as far as it exists: two
 // paths through a linked directory are one file. A path that cannot be

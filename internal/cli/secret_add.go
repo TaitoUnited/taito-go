@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -43,25 +45,24 @@ func (app *App) secretAddCommand() *cobra.Command {
 	return app.command(spec{
 		use:   "add [NAME]",
 		short: "Declare a new secret and set its value",
-		long: "Add declares a secret under secrets in the configuration and sets its value, which otherwise\n" +
-			"takes an edit of taito.yaml and then '" + rootName + " secret generate' or 'write'. It adds the\n" +
-			"entry after the last secret of the section, in the part .taito/secrets.yaml when the project has\n" +
-			"one and otherwise in taito.yaml, and changes no other line of the file.\n\n" +
-			"In a terminal add asks what it needs: the name, how the value is made, and the details of that.\n" +
-			"It shows the declaration before it writes it, sets the value in the selected environment, local\n" +
-			"without --env, and then offers the other environments one by one, where the value can be typed,\n" +
-			"made anew or copied from an environment that has it. At the end it lists what is left for you:\n" +
-			"the settings that give the secret to what reads it, and the environments without a value.\n\n" +
-			"Every answer has an option, so that add also runs without a terminal: --type and --length say\n" +
-			"how the value is made, as the generate setting does, --from-file gives the file of a file or\n" +
-			"htpasswd secret, --from-env copies the value from another environment, and --declare-only\n" +
-			"writes the declaration and sets no value. Without a terminal a value of the type manual is read\n" +
-			"from stdin, and add sets the value in one environment.\n\n" +
-			"NAME is the name of the entry. Where the stores of the project name a secret by the parts of the\n" +
-			"name, with ${secret.property}, a name without a dot gets the suffix that most secrets of the\n" +
-			"project have, such as '.secret'; in a terminal add asks for it. When the value cannot be set,\n" +
-			"the declaration stays and add says which command sets the value. No value is ever shown.\n" +
-			"--plan prints the declaration and its file without writing anything.",
+		long: "Add declares a secret under secrets in the configuration and sets its value. It adds the entry\n" +
+			"after the last secret, in .taito/secrets.yaml when the project has that part and otherwise in\n" +
+			"taito.yaml, and changes no other line of the file. No value is ever shown.\n\n" +
+			"In a terminal, add asks for the name and for how the value is made, and shows the declaration\n" +
+			"before it writes it. It sets the value in the selected environment, local without --env, and\n" +
+			"then offers the other environments one by one. At the end it lists what is left for you: the\n" +
+			"settings that give the secret to what reads it, and the environments without a value.\n\n" +
+			"Every answer has an option, so that add also runs without a terminal, where it sets the value in\n" +
+			"one environment:\n\n" +
+			"  - --type and --length say how the value is made. A value of the type manual is read from stdin.\n" +
+			"  - --from-file gives the file of a file or htpasswd secret.\n" +
+			"  - --from-env copies the value from another environment.\n" +
+			"  - --declare-only writes the declaration and sets no value.\n" +
+			"  - --plan prints the declaration and its file without writing anything.\n\n" +
+			"NAME is the name of the entry. Where the stores of the project name a secret with\n" +
+			"${secret.property}, a name without a dot gets the suffix that most secrets of the project have,\n" +
+			"such as '.secret'. In a terminal, add asks for it.\n\n" +
+			"When the value cannot be set, the declaration stays and add says which command sets the value.",
 		args: cobra.MaximumNArgs(1),
 		plan: true,
 		example: examples(
@@ -167,6 +168,17 @@ func (app *App) addSecret(cmd *cobra.Command, args []string, options addOptions)
 		return err
 	}
 
+	// A value from stdin is piped: a terminal that is not asked, as in
+	// CI/CD mode, would wait for it without a word.
+	if method.Manual() && !asks && !options.declareOnly && options.fromEnv == "" &&
+		stdinIsTerminal(app.Stdin) {
+		return usageErrorf(
+			cmd,
+			"the value of a manual secret is typed in a terminal, which this run does not ask; "+
+				"pipe the value on stdin, or pass --declare-only",
+		)
+	}
+
 	edit, err := project.DeclareSecret(file.Path, name, method)
 
 	if err != nil {
@@ -204,8 +216,8 @@ func (app *App) addSecret(cmd *cobra.Command, args []string, options addOptions)
 
 		adding.setValue(ctx, app, config, how)
 
-		if asks {
-			if err := adding.others(ctx, app, file); err != nil {
+		if asks && ctx.Err() == nil {
+			if err := adding.others(ctx, app, file); err != nil && ctx.Err() == nil {
 				return err
 			}
 		}
@@ -213,6 +225,11 @@ func (app *App) addSecret(cmd *cobra.Command, args []string, options addOptions)
 
 	if err := app.writeLeft(file, config, adding); err != nil {
 		return err
+	}
+
+	// An interrupted run ends as one, after it has said what is left.
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
 	}
 
 	if len(adding.failed) > 0 {
@@ -298,7 +315,11 @@ func (app *App) addName(
 	name += "." + suffix
 
 	if _, found := config.Secrets[name]; found {
-		return "", fmt.Errorf("secret %q is already declared in %s", name, config.Path)
+		return "", fmt.Errorf(
+			"secret %q is already declared in %s; give the whole name of the new secret, "+
+				"with the part after the dot",
+			name, config.Path,
+		)
 	}
 
 	if asks {
@@ -344,7 +365,7 @@ func commonSuffix(config project.Effective) string {
 }
 
 // addChoices are the ways to make the value that add offers, the most
-// common first, with the generate type of each.
+// common first, with the type of each.
 var addChoices = []struct{ label, kind string }{
 	{"I type or paste it", "manual"},
 	{"Random string", "string"},
@@ -406,6 +427,15 @@ func (app *App) addMethod(
 
 	if !method.Random() && !method.Manual() && !flags.Changed("length") {
 		method.Length = 0
+	}
+
+	if options.fromFile != "" && method.Type != "file" && !method.Htpasswd() {
+		return nil, usageErrorf(
+			cmd,
+			"--from-file gives the value of a secret of the type file, htpasswd or htpasswd-plain, "+
+				"not %s; pipe the value of a manual secret on stdin",
+			method.Type,
+		)
 	}
 
 	if err := checkMethod(method); err != nil {
@@ -630,7 +660,7 @@ func (adding *secretAdding) setValue(
 	}
 
 	switch {
-	case errors.Is(err, errCancelled) || errors.Is(err, context.Canceled):
+	case err != nil && (errors.Is(err, errCancelled) || ctx.Err() != nil):
 		adding.failed = append(adding.failed, environment)
 		adding.outcomes[environment] = ui.Warn.Mark() + " No value: cancelled"
 	case err != nil:
@@ -659,8 +689,34 @@ func (adding *secretAdding) setValue(
 		adding.outcomes[environment] = ui.Good.Mark() + " " + strings.TrimSuffix(
 			strings.TrimSuffix(done, " in "+environment), " to "+environment)
 
+		// The environment that the value was copied from has it.
+		if from := how.copyFrom; from != "" && !slices.Contains(adding.environments(), from) {
+			adding.kept = append(adding.kept, from)
+			adding.outcomes[from] = ui.Good.Mark() + " Has the value that was copied"
+		}
+
 		_ = ui.Write(app.Stderr, ui.Status{Tone: ui.Good, Text: done})
 	}
+}
+
+// environments are the environments that add has dealt with, in order.
+func (adding *secretAdding) environments() []string {
+	return slices.Concat(adding.set, adding.kept, adding.failed)
+}
+
+// rows are the environments of the summary: those that the configuration
+// defines by name, local first, and then the others that add dealt with,
+// such as one that matches a pattern.
+func (adding *secretAdding) rows(file project.File) []string {
+	rows := environmentsWithLocal(file)
+
+	for _, environment := range adding.environments() {
+		if !slices.Contains(rows, environment) {
+			rows = append(rows, environment)
+		}
+	}
+
+	return rows
 }
 
 // valueCommand is the command that sets the value of the secret alias in
@@ -719,9 +775,15 @@ func (adding *secretAdding) store(
 
 		done = "Copied the value from " + how.copyFrom + " to " + config.Environment
 	case how.typed || adding.method.Manual() && adding.asks:
-		question := "Value"
+		// The length of a random secret is that of a generated value, not
+		// the least that a person may type.
+		question, minimum := "Value", (*project.SecretGenerate)(nil).ManualLength()
 
-		if minimum := adding.method.ManualLength(); minimum > 1 {
+		if adding.method.Manual() {
+			minimum = adding.method.ManualLength()
+		}
+
+		if minimum > 1 {
 			question = fmt.Sprintf("Value (at least %d characters)", minimum)
 		}
 
@@ -729,7 +791,7 @@ func (adding *secretAdding) store(
 			return ui.Write(app.Stderr, ui.Status{Tone: ui.Warn, Text: problem})
 		}
 
-		typed, err := app.typedValueAsked(ctx, alias, adding.method.ManualLength(), question,
+		typed, err := app.typedValueAsked(ctx, alias, minimum, question,
 			"The same value again", app.askHiddenField, warn)
 
 		if err != nil {
@@ -748,6 +810,17 @@ func (adding *secretAdding) store(
 
 		if len(data) == 0 {
 			return "", errors.New("no value on stdin")
+		}
+
+		length := utf8.RuneCount(bytes.TrimRight(data, "\r\n"))
+
+		// A piped value is a person's own, like that of secret write: only
+		// a length that the declaration sets is held against it.
+		if minimum := adding.method.Length; length < minimum {
+			return "", fmt.Errorf(
+				"the value on stdin has %d characters, and the secret needs at least %d",
+				length, minimum,
+			)
 		}
 
 		value, done = data, "Stored the value in "+config.Environment
@@ -785,10 +858,7 @@ func (adding *secretAdding) others(ctx context.Context, app *App, file project.F
 		var remaining []string
 
 		for _, environment := range environmentsWithLocal(file) {
-			if !slices.Contains(
-				slices.Concat(adding.set, adding.kept, adding.failed),
-				environment,
-			) {
+			if !slices.Contains(adding.environments(), environment) {
 				remaining = append(remaining, environment)
 			}
 		}
@@ -905,7 +975,7 @@ func (app *App) writeLeft(file project.File, config project.Effective, adding se
 				"other secrets of the project are.")
 	}
 
-	for _, environment := range environmentsWithLocal(file) {
+	for _, environment := range adding.rows(file) {
 		if !slices.Contains(slices.Concat(adding.set, adding.kept), environment) {
 			items = append(items, "Set the value in "+environment+":\n  "+
 				ui.Accent.Render(valueCommand(adding.name, environment)))
@@ -919,7 +989,7 @@ func (app *App) writeLeft(file project.File, config project.Effective, adding se
 		Tones:  []ui.Tone{ui.Accent},
 	}
 
-	for _, environment := range environmentsWithLocal(file) {
+	for _, environment := range adding.rows(file) {
 		table.Row(
 			environment,
 			cmp.Or(adding.outcomes[environment], ui.Muted.Render("- No value yet")),

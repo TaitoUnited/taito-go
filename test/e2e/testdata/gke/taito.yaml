@@ -20,7 +20,8 @@ kubernetes:
 
 secrets:
   session:
-    generate: {type: string, length: 32}
+    type: string
+    length: 32
     kubernetes:
       name: web-secrets
       key: SESSION_KEY

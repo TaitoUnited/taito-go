@@ -79,7 +79,15 @@ images:
 
 Where the image goes depends on the Bake target. With the default `docker`
 driver and no `output`, it is loaded into the local Docker engine. To push it
-to the registry, add `output = ["type=registry"]` to the target.
+to the registry, pass `--push`, so that one Bake file serves a local build and
+the pipeline:
+
+```sh
+taito-go image bake --push web
+```
+
+`bakeTarget` may name a group of the Bake file, which builds its targets in
+one build, such as an image and the build stage that its tests run in.
 
 ## Pass a tag or other values to the build
 
@@ -110,15 +118,79 @@ so Taito refuses `--image-tag` when the file has no `variable "TAG"` block.
 In a Compose file used as a Bake file, the file must use the variable, as in
 `${TAG}`.
 
-Bake reads its other variables from environment variables of the same name,
-and Taito passes its environment to Docker:
-
-```sh
-REGISTRY=europe-docker.pkg.dev/acme/app taito-go image bake --image-tag 1.4.2 web
-```
+Bake reads its other variables from environment variables of the same name.
+Taito gives the build the [variables](/concepts/variables/) of the
+project and the `TAITO_*` values, next to its own environment, so a Bake file
+that declares `variable "IMAGE_REGISTRY" {}` reads `variables.IMAGE_REGISTRY`
+of `taito.yaml`.
 
 To deploy that same tag, pass it to `taito-go deploy --image-tag`; see
 [Versioning and semantic release](/guides/build-and-release/versioning/).
+
+## Tell Taito where the image is
+
+Set `repository` to the repository of the image in its registry, without a
+tag:
+
+```yaml title="taito.yaml" {8}
+variables:
+  IMAGE_REGISTRY: europe-docker.pkg.dev/acme/app
+
+images:
+  web:
+    bakeFile: docker-bake.hcl
+    bakeTarget: runtime
+    repository: ${var.IMAGE_REGISTRY}/web
+```
+
+With it and `--image-tag`, Taito knows the reference of the image, here
+`europe-docker.pkg.dev/acme/app/web:TAG`:
+
+- The build, tasks, Compose files, rendered files and Terraform (as the
+  variable `taito_image_web`) get it as `TAITO_IMAGE_WEB`: `TAITO_IMAGE_` and the name of the image in upper case,
+  with `_` for other characters. A Bake file that declares the variable can
+  use it as its tag, `tags = [TAITO_IMAGE_WEB]`, and then needs no
+  `imageTagVariable`. A Compose file with `image: ${TAITO_IMAGE_WEB}` pulls
+  the image of the pipeline run by itself.
+- `taito-go image exists` and `--unless-exists` look the image up.
+- A [promotion](/guides/build-and-release/promote-images/) reads it as
+  `${image.repository}`.
+
+## Build an image only once
+
+A pipeline that builds an image once and promotes it must not build it again
+when a run is repeated: that would replace an image that was tested. With
+`--unless-exists`, `image bake` builds nothing when the registry has the
+image with the tag:
+
+```sh
+taito-go image bake --image-tag "$GITHUB_SHA" --push --unless-exists web
+```
+
+```text
+Built nothing: the registry has europe-docker.pkg.dev/acme/app/web:0d1f3a9.
+```
+
+To require an image instead, such as before a production deployment that
+builds nothing, use `image exists`. Its exit status is 0 when the registry
+has the image and 1 when it does not:
+
+```sh
+taito-go image exists --env prod --image-tag "$GITHUB_SHA" web
+```
+
+Both ask the registry three times when it refuses or does not answer, and
+then fail: an error never counts as a missing image. `image exists` then ends
+with the status 3, as it does when it cannot ask at all, such as for an image
+without a `repository`.
+
+Some registries refuse a repository that does not exist yet instead of
+answering that the image is missing. Create the repository first, or push
+the first image without `--unless-exists`.
+
+A variable of the project wins over one of the same name in the shell, in
+the Bake file as elsewhere: `IMAGE_REGISTRY=other taito-go image bake` builds
+with the `IMAGE_REGISTRY` of `taito.yaml`.
 
 ## Use a specific Buildx builder
 
@@ -239,6 +311,10 @@ every month.
 - **`docker-bake.hcl does not declare variable TAG, so Docker Bake would ignore --image-tag`**
   Add `variable "TAG" {}` to the Bake file, or set `imageTagVariable` to the
   variable that it declares.
+- **`set images.web.repository, the repository of the image without a tag`**
+  `image exists` and `--unless-exists` need `repository` on the image.
+- **`ask the registry for …`** The registry refused or did not answer three
+  times. Log in to the registry, and check the repository.
 - **`ERROR: Cache export is not supported for the docker driver`** Create a
   builder with the `docker-container` driver and set it as `builder`.
 

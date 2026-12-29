@@ -60,6 +60,13 @@ var TaitoValues = []TaitoValue{
 			"without it, a Terraform destroy gets `" + DestroyImageTag + "`.",
 	},
 	{
+		"TAITO_IMAGE_<IMAGE>",
+		"`images.IMAGE.repository`",
+		"The reference of an image with the tag of `--image-tag`, such as " +
+			"`registry.example.com/shop/server:1.4.2` in `TAITO_IMAGE_SERVER`, for each image that has " +
+			"a `repository`. `<IMAGE>` is formed as `<DATABASE>` is. Set only with `--image-tag`.",
+	},
+	{
 		TaitoComposeProject,
 		"`compose.projectName`",
 		"The name of the Docker Compose project. Set when the environment sets `compose.projectName`.",
@@ -160,7 +167,8 @@ func (config Effective) TaitoValues() map[string]string {
 
 // ProjectValues returns the variables of the environment and the values
 // that Taito provides, by name: what project files read. imageTag adds
-// TAITO_IMAGE_TAG when it is not empty.
+// TAITO_IMAGE_TAG when it is not empty, and the reference of each image
+// with a repository, such as TAITO_IMAGE_SERVER.
 func (config Effective) ProjectValues(imageTag string) map[string]string {
 	values := maps.Clone(config.Variables)
 
@@ -172,6 +180,12 @@ func (config Effective) ProjectValues(imageTag string) map[string]string {
 
 	if imageTag != "" {
 		values[TaitoImageTag] = imageTag
+
+		for name, image := range config.Images {
+			if reference := image.Reference(imageTag); reference != "" {
+				values[TaitoImageVariable(name)] = reference
+			}
+		}
 	}
 
 	return values

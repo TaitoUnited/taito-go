@@ -125,10 +125,65 @@
       },
       "type": "object"
     },
+    "CloudRunJobOverlay": {
+      "additionalProperties": false,
+      "description": "CloudRunJob is a Cloud Run job that Taito executes.",
+      "properties": {
+        "image": {
+          "anyOf": [
+            {
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The entry of `images` that the job runs. With it and `--image-tag`, `taito-go cloud-run execute` sets the image of the job to the reference of that image before it executes it, so that the job runs the image of the deployment. The image needs a `repository`."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the job in Cloud Run."
+        }
+      },
+      "type": "object"
+    },
     "CloudRunOverlay": {
       "additionalProperties": false,
       "description": "CloudRun selects the Google Cloud Run services of a project.",
       "properties": {
+        "jobs": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/CloudRunJobOverlay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Cloud Run jobs that `taito-go cloud-run execute` runs, by the names that the command takes, such as a job that migrates the database next to it. Taito does not create a job: define it with Terraform, next to the service whose settings it shares."
+        },
         "project": {
           "anyOf": [
             {
@@ -1478,7 +1533,7 @@
     },
     "ImageOverlay": {
       "additionalProperties": false,
-      "description": "Image is a container image that `taito-go image bake` builds with Docker Bake and `taito-go image promote` copies to a release reference. Set `bakeFile`, `promote` or both.",
+      "description": "Image is a container image that `taito-go image bake` builds with Docker Bake and `taito-go image promote` copies to a release reference. Set `bakeFile`, `promote`, `repository`, or several of them.",
       "properties": {
         "bakeFile": {
           "anyOf": [
@@ -1538,13 +1593,25 @@
             }
           ],
           "description": "Copies a built image to another reference."
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The repository of the image in its registry, without a tag, such as `europe-north1-docker.pkg.dev/acme/shop/server`. With it and an image tag, Taito knows the reference of the image: `taito-go image exists` looks it up, `image bake --unless-exists` skips a build that the registry has, `promote` reads it as `${image.repository}`, and tasks, Compose files and rendered files get the reference as `TAITO_IMAGE_NAME`, with the name of the image in upper case."
         }
       },
       "type": "object"
     },
     "ImagePromotionOverlay": {
       "additionalProperties": false,
-      "description": "ImagePromotion copies an image from one reference to another.",
+      "description": "ImagePromotion copies an image from one reference to another. Both references may use `${image.repository}`, the `repository` of the image, and `${image.tag}`, the `--image-tag` of `taito-go image promote`, as in `${image.repository}:${image.tag}-untested`.",
       "properties": {
         "from": {
           "anyOf": [

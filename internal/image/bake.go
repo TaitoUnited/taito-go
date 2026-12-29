@@ -145,13 +145,15 @@ func (options Bake) Run(ctx context.Context, targets []string) error {
 		return fmt.Errorf("write Bake manifest: %w", err)
 	}
 
-	step := BakeFile("", file.Name(), options.Builder, targets...)
+	step := BakeFile("", file.Name(), options.Builder, false, targets...)
 	step.Inherited = options.Inherited
 
 	return process.Use(options.Runner).Run(ctx, step, options.Streams)
 }
 
-func BakeFile(directory, file, builder string, targets ...string) process.Command {
+// BakeFile builds targets of a Bake file. With push, it pushes what the
+// build produced, whatever output the file sets.
+func BakeFile(directory, file, builder string, push bool, targets ...string) process.Command {
 	args := []string{"buildx", "bake"}
 
 	if builder != "" {
@@ -159,6 +161,10 @@ func BakeFile(directory, file, builder string, targets ...string) process.Comman
 	}
 
 	args = append(args, "-f", file)
+
+	if push {
+		args = append(args, "--push")
+	}
 
 	return process.New(directory, "docker").With(append(args, targets...)...)
 }

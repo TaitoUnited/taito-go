@@ -21,6 +21,7 @@ see [Google Cloud](/providers/google-cloud/).
 | Promote images                | Go command     | `image promote`                                                                               |
 | Kubernetes workloads and Helm | Not applicable | Cloud Run has no cluster                                                                      |
 | Cloud Run services            | Go command     | `cloud-run status`, `restart`, `logs`, `shell`                                                |
+| Cloud Run jobs                | Go command     | `cloud-run execute` runs a job that Terraform defines                                         |
 | Terraform                     | Go command     | `deploy`, `terraform module`: deploys the services                                            |
 | Docker Compose                | Not applicable | Run the same images locally with [Docker Compose](/providers/docker-compose/)                 |
 | Databases                     | Go command     | Cloud SQL through a `cloudSQL` proxy; see [Google Cloud](/providers/google-cloud/)            |
@@ -99,6 +100,9 @@ taito-go cloud-run logs --env dev web
 
 # Open a shell in an instance of the serving revision
 taito-go cloud-run shell --env dev web
+
+# Run a job, such as the database migrations, and wait for it
+taito-go cloud-run execute --env dev migrate
 ```
 
 See [Cloud Run services](/guides/deploy/cloud-run/) for the output and
@@ -116,7 +120,9 @@ stay pinned.
 
 ## Limits and troubleshooting
 
-- Instance indexes, Cloud Run jobs and Cloud Run functions are not supported.
+- Instance indexes and Cloud Run functions are not supported. Taito runs a
+  Cloud Run job and does not create one; see
+  [Run a job](/guides/deploy/cloud-run/#run-a-job).
 - `restart` sets `TAITO_RESTART_NONCE` on the service, pins the image to its
   digest and names the revision. Cloud Run has no restart of its own, so this
   is by design. The next Terraform apply of the service returns it to what

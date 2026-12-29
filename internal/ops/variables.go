@@ -115,6 +115,11 @@ func terraformVariables(
 
 	if imageTag != "" {
 		taito[project.TaitoImageTag] = imageTag
+
+		for _, entry := range imageReferences(config, imageTag) {
+			name, reference, _ := strings.Cut(entry, "=")
+			taito[name] = reference
+		}
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(taito)) {
@@ -169,19 +174,24 @@ func renderedFile(
 		}
 	}
 
-	needsTag := false
+	// The value that the files read and only --image-tag sets.
+	needsTag := ""
 	merged, read, err := render.Values(func(name string) (string, bool) {
 		value, found := values[name]
-		needsTag = needsTag || !found && name == project.TaitoImageTag
+
+		if !found && needsTag == "" &&
+			(name == project.TaitoImageTag || isImageReference(config, name)) {
+			needsTag = name
+		}
 
 		return value, found
 	}, sources...)
 
-	if needsTag {
+	if needsTag != "" {
 		return process.File{}, fmt.Errorf(
 			"the files read %s, which is set only with --image-tag: pass --image-tag TAG, the tag "+
 				"of the images to deploy, to the deploy or environment command",
-			project.TaitoImageTag,
+			needsTag,
 		)
 	}
 

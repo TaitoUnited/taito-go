@@ -83,7 +83,9 @@ The action does three things for the later steps of the job:
 `TAG` is a variable of the Bake file, which Bake reads from the environment.
 With `imageTagVariable: TAG` on the image,
 `taito-go image bake --image-tag "$GITHUB_SHA" web` sets it too; see
-[Build and bake images](/guides/build-and-release/build-images/#pass-a-tag-or-other-values-to-the-build). If the
+[Build and bake images](/guides/build-and-release/build-images/#pass-a-tag-or-other-values-to-the-build).
+[A typical pipeline](/guides/ci-cd/overview/#a-typical-pipeline) shows the steps that build
+an image only once and wait for the release to answer. If the
 database is reachable only through a proxy, the migration starts the proxy
 itself; see
 [Databases behind a proxy](/guides/ci-cd/overview/#databases-behind-a-proxy).
@@ -365,6 +367,37 @@ cache. See
   build caches; see [CI secrets and image
   registries](/guides/ci-cd/secrets-and-registries/#keep-untrusted-builds-away-from-shared-caches).
 </Aside>
+
+## Stop a stale run from deploying
+
+A run that is started again keeps the commit of its first run. Rerunning an
+old run of a branch deploys older code over a newer release, and rerunning
+the run of a closed pull request creates its environment again. A
+`concurrency` group stops runs that overlap, not runs that are stale.
+
+Set `require-head` in the job that deploys:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: read
+
+steps:
+  - uses: actions/checkout@v4
+  - uses: TaitoUnited/taito-go@v1.0.0-preview.10
+    with:
+      require-head: true
+  - run: taito-go deploy --env "$ENV" --image-tag "$GITHUB_SHA" app
+```
+
+The action then fails unless the commit of the run is still the head of its
+pull request, which must be open, or of its branch. A run for a tag passes.
+A first run fails too when a newer push overtook it before the step ran: the
+run of the newer commit deploys instead.
+
+Keep `require-head` out of the job that removes the environment of a closed
+pull request, which would always fail. It reads GitHub with the token of the
+workflow, not with the `token` input.
 
 ## Destroy an environment
 

@@ -86,6 +86,7 @@ var effects = map[string]string{
 
 	"links": effectRead,
 	"open":  effectRead,
+	"wait":  effectRead,
 
 	"kubernetes status":    effectRead,
 	"kubernetes exec":      effectChange,
@@ -102,6 +103,7 @@ var effects = map[string]string{
 
 	"cloud-run status":  effectRead,
 	"cloud-run restart": effectChange,
+	"cloud-run execute": effectChange,
 	"cloud-run logs":    effectRead,
 	"cloud-run shell":   effectChange,
 
@@ -112,10 +114,12 @@ var effects = map[string]string{
 	"environment init":    effectChange,
 	"environment output":  effectRead,
 	"environment info":    effectRead,
+	"environment list":    effectRead,
 	"auth":                effectLocal,
 	"promote":             effectChange,
 
 	"image bake":    effectLocal,
+	"image exists":  effectRead,
 	"image promote": effectChange,
 	"image load":    effectLocal,
 

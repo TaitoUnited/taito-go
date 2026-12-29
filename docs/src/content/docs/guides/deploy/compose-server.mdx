@@ -114,6 +114,10 @@ files and `.env` stay on your computer.
 
 ## Mount the secrets
 
+With `repository` on an image of `images`, a Compose file can read the whole
+reference instead, as `image: ${TAITO_IMAGE_WEB}` for the image `web`; see
+[Build and bake images](/guides/build-and-release/build-images/).
+
 Taito writes each secret to `DIRECTORY/NAME`, where `NAME` is its name under
 `secrets`. Mount the directory into the containers that need it:
 

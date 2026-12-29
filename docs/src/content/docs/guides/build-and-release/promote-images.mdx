@@ -42,8 +42,8 @@ environments:
   dev: {}
 ```
 
-An image target needs `bakeFile`, `promote` or both. You can leave `bakeFile`
-out for an image that another tool builds.
+An image target needs `bakeFile`, `promote` or `repository`. You can leave
+`bakeFile` out for an image that another tool builds.
 
 ## Promote the image
 
@@ -77,8 +77,8 @@ source. Multi-platform images keep all their platforms.
 
 ## Promote per environment
 
-`from` and `to` are literal references: Taito does not insert tags or
-environment names into them. Set them per environment with
+Taito does not insert environment names into `from` and `to`. Set them per
+environment with
 [environment overrides](/guides/configure/environment-overrides/):
 
 ```yaml title="taito.yaml" {7-13}
@@ -103,17 +103,43 @@ taito-go image promote --env prod web
 
 ## Promote a commit-specific tag
 
-For a tag that changes on every build, such as the commit SHA, you have two
-options:
+For a tag that changes on every build, such as the commit SHA, use
+`${image.tag}` in the references, which is the tag of `--image-tag`, and
+`${image.repository}`, which is the `repository` of the image:
 
-- Keep a stable tag, such as `tested`, that the pipeline moves after the
-  tests pass, and promote that.
-- Run `docker buildx imagetools create` yourself.
+```yaml title="taito.yaml" {5-8}
+images:
+  web:
+    bakeFile: docker-bake.hcl
+    bakeTarget: runtime
+    repository: europe-docker.pkg.dev/acme/app/web
+    promote:
+      from: ${image.repository}:${image.tag}-untested
+      to: ${image.repository}:${image.tag}
+```
+
+The pipeline builds and deploys `0d1f3a9-untested`, and releases the image
+once its tests passed:
+
+```sh
+taito-go image promote --env dev --image-tag "$GITHUB_SHA" --all --unless-exists
+```
+
+- `--all` promotes every image that has a `promote` section. With
+  `--image-tag` it leaves out an image whose promotion does not use
+  `${image.tag}`, and tells so.
+- `--unless-exists` leaves a destination that exists as it is. Use it when
+  the registry has immutable tags or the pipeline may not delete a tag, and
+  so that a repeated run finds its release untouched.
+
+Production then deploys the plain tag, which exists only for a commit that
+passed. Require it before the deployment with
+[`image exists`](/guides/build-and-release/build-images/#build-an-image-only-once).
 
 <Aside type="caution">
-  Promotion copies whatever the `from` tag points to when the command runs. If
-  several pipelines can move the tag at the same time, promote by digest
-  instead, outside Taito.
+  Promotion copies whatever the `from` tag points to when the command runs. A
+  tag that several pipelines move, such as `tested`, can change between the
+  tests and the promotion. A tag with the commit does not.
 </Aside>
 
 ## Troubleshooting
@@ -122,6 +148,8 @@ options:
   `promote` section in the selected environment.
 - **`images entry "web" needs distinct source and destination image references`**
   `from` and `to` are missing, equal, contain whitespace or start with `-`.
+- **`images.web.promote.from uses ${image.tag}: give the tag with --image-tag`**
+  The references use the tag of the run. Pass `--image-tag`.
 - **`ERROR: … unauthorized` or `denied`** The credentials can read the source
   but not write the destination, or the other way round. Log in to both
   registries.

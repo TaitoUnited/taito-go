@@ -11,7 +11,7 @@
 #       tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.10
 #   - run: taito-go doctor --strict --env dev
 #
-# The work is done by action/install and action/run, which
+# The work is done by action/install, action/require-head and action/run, which
 # test/github-action and test/go-preview also run outside GitHub Actions.
 # See docs/src/content/docs/guides/ci-cd/github-actions.mdx.
 name: "Taito Go"
@@ -61,6 +61,19 @@ inputs:
       image of its own version.
     required: false
     default: ""
+  require-head:
+    description: >-
+      With true, the action fails unless the commit of the run is still the
+      head of its pull request, which must be open, or of its branch. A rerun
+      keeps the commit of its first run, so this stops an old run from
+      deploying over a newer one, and the run of a closed pull request from
+      creating its environment again. A first run that a newer push overtook
+      fails too. Use it in the job that deploys, not in one that removes the
+      environment of a closed pull request. It reads GitHub with gh and the
+      token of the workflow, which needs the permissions contents: read and
+      pull-requests: read. A run for a tag passes.
+    required: false
+    default: "false"
   release-url:
     description: >-
       Where to download the release from, for mirrors and tests: a base URL
@@ -105,6 +118,16 @@ runs:
         INPUT_TOKEN: ${{ inputs.token }}
         TAITO_ACTION_REF: ${{ github.action_ref }}
       run: bash "${GITHUB_ACTION_PATH}/action/install"
+
+    # Before the command: a stale run must change nothing.
+    - if: inputs.require-head == 'true'
+      shell: bash
+      env:
+        # The token input is for the releases of the action, and stays there.
+        GH_TOKEN: ${{ github.token }}
+        TAITO_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        TAITO_PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: bash "${GITHUB_ACTION_PATH}/action/require-head"
 
     - if: inputs.args != ''
       shell: bash

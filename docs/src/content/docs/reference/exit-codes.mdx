@@ -13,15 +13,16 @@ summarizes them.
 
 ## Exit statuses
 
-| Status       | Meaning                                                                                                                                |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`          | The command succeeded.                                                                                                                 |
-| `1`          | The command failed: invalid configuration, a missing target or setting, a provider error, or a failed check such as `taito-go doctor`. |
-| `2`          | Invalid arguments or options. The message is followed by `Run 'taito-go COMMAND --help' for usage.`                                    |
-| `77`         | The policy for AI agents refused the command; see [Limit what an agent may change](/ai/agent-policy/).                                 |
-| `130`        | You declined a confirmation, and Taito printed `Cancelled`. Also Ctrl-C (SIGINT).                                                      |
-| `128 + N`    | A signal ended Taito or the command it ran: `130` for SIGINT (Ctrl-C), `143` for SIGTERM, `129` for SIGHUP.                            |
-| Other values | An external command failed, and Taito exits with its status: `taito-go task run` of a script that exits with `7` exits with `7` too.   |
+| Status       | Meaning                                                                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`          | The command succeeded.                                                                                                                         |
+| `1`          | The command failed: invalid configuration, a missing target or setting, a provider error, or a failed check such as `taito-go doctor`.         |
+| `2`          | Invalid arguments or options. The message is followed by `Run 'taito-go COMMAND --help' for usage.`                                            |
+| `3`          | `taito-go image exists` could not find out whether the image exists: the registry refused or did not answer, or the image has no `repository`. |
+| `77`         | The policy for AI agents refused the command; see [Limit what an agent may change](/ai/agent-policy/).                                         |
+| `130`        | You declined a confirmation, and Taito printed `Cancelled`. Also Ctrl-C (SIGINT).                                                              |
+| `128 + N`    | A signal ended Taito or the command it ran: `130` for SIGINT (Ctrl-C), `143` for SIGTERM, `129` for SIGHUP.                                    |
+| Other values | An external command failed, and Taito exits with its status: `taito-go task run` of a script that exits with `7` exits with `7` too.           |
 
 An interrupt and a declined confirmation both exit with `130`. Scripts tell
 them apart by the message, or by the `kind` of the [error as JSON](#errors-as-json).

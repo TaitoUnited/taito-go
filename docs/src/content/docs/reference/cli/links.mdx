@@ -15,6 +15,7 @@ Links are URLs of a project that the `links` section of `taito.yaml` names. Envi
 | --- | --- | --- |
 | [`taito-go links`](#taito-go-links) | List the links of the project. | JSON |
 | [`taito-go open`](#taito-go-open) | Open a link of the project in the browser. | plan |
+| [`taito-go wait`](#taito-go-wait) | Wait until links of the project answer. | plan |
 
 Every command also takes the [global options](/reference/cli/global-options/).
 
@@ -69,6 +70,56 @@ Runs the hooks of plugins that name `open`; see [Add a hook](/extend/plugins/#ad
 taito-go open --env dev app
 # Print the browser command instead of running it
 taito-go open --env prod --plan admin
+```
+
+## taito-go wait
+
+Wait until links of the project answer.
+
+```sh
+taito-go wait LINK [LINK ...]
+```
+
+Wait asks the URL of each link of `taito.yaml`, as the selected environment overrides it, until every one answers with a status from 200 to 299, and fails when they do not in time. Use it after a deployment, before tests that need the environment: a new host name behind a load balancer answers only once its certificate and routing are in place.
+
+A redirect is not followed and does not count as an answer, so a link must name the address that answers itself.
+
+Options:
+
+- `--path` asks a path under each URL, such as `/healthz`, which may have a query.
+- `--contains` also needs the text in the first megabyte of the answer, such as the commit that a version endpoint reports, so that the previous release does not pass for the new one.
+- `--timeout` and `--interval` take durations such as 90s and 10m.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
+
+Runs the hooks of plugins that name `wait`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `LINK` | yes | A link of `links` in taito.yaml. `taito-go links` lists them. |
+| `[LINK ...]` | no | More links to wait for. |
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--contains` | - | string | - | Text that the answer must contain. |
+| `--interval` | - | duration | `5s` | The pause between two rounds of requests. |
+| `--path` | - | string | - | A path under the URL of each link. |
+| `--timeout` | - | duration | `10m0s` | How long to wait before failing. |
+
+**Examples**
+
+```sh
+taito-go wait --env dev app
+# Wait until the server reports the commit of the deployment
+taito-go wait --env prod --path /api/version --contains "$GITHUB_SHA" --timeout 15m app
+# Print what it would ask
+taito-go wait --env dev --plan app admin
 ```
 
 ## Related

@@ -12,6 +12,7 @@ sidebar:
 | Command | What it does | Supports |
 | --- | --- | --- |
 | [`taito-go image bake`](#taito-go-image-bake) | Build an image with Docker Bake. | plan |
+| [`taito-go image exists`](#taito-go-image-exists) | Tell whether the registry has an image with a tag. | plan, JSON |
 | [`taito-go image promote`](#taito-go-image-promote) | Copy a built image to its release reference. | plan |
 | [`taito-go image load`](#taito-go-image-load) | Load image archives into the local Docker engine. | plan |
 
@@ -25,9 +26,15 @@ Build an image with Docker Bake.
 taito-go image bake TARGET
 ```
 
-Bake builds an image with `docker buildx bake`: the `bakeTarget` of its `bakeFile`, with its builder when it sets one. The Bake file decides the tags and whether the image is pushed.
+Bake builds an image with `docker buildx bake`: the `bakeTarget` of its `bakeFile`, which may be a group of the file, with its builder when it sets one. The Bake file decides the tags.
 
-`--image-tag` passes a tag in the environment variable that `imageTagVariable` of the image names, such as TAG. Docker Bake reads it only for a variable that the Bake file declares, as in variable "TAG" \{\}, so bake refuses a file that does not declare it.
+The Bake file gets the variables section of the project and the TAITO\_\* values in the environment. Docker Bake reads one only for a variable that the file declares, as in variable "IMAGE\_REGISTRY" \{\}. A variable of the project wins over one of the same name in the environment of the shell.
+
+Options:
+
+- `--image-tag` passes a tag in the variable that `imageTagVariable` of the image names, such as TAG, and bake refuses a file that does not declare it. An image with a repository gets its whole reference too, such as `TAITO_IMAGE_SERVER` for the image server.
+- `--push` pushes what the build produced. Without it, the Bake file decides.
+- `--unless-exists` builds nothing when the registry already has the image with the tag, so that a rerun of a pipeline does not replace an image that was tested. It needs `--image-tag` and a repository.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -46,15 +53,56 @@ Runs the hooks of plugins that name `image bake`; see [Add a hook](/extend/plugi
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
 | `--image-tag` | - | string | - | Pass an image tag in the Bake variable that `imageTagVariable` names. |
+| `--push` | - | boolean | - | Push what the build produced. |
+| `--unless-exists` | - | boolean | - | Build nothing when the registry has the image with the tag. |
 
 **Examples**
 
 ```sh
 taito-go image bake app
-# Build with the tag 1.4.2 in the variable that imageTagVariable names
-taito-go image bake --image-tag 1.4.2 app
+# Build and push the image of a commit, unless the registry has it
+taito-go image bake --image-tag "$GITHUB_SHA" --push --unless-exists app
 # Print the docker buildx bake command
 taito-go image bake --plan app
+```
+
+## taito-go image exists
+
+Tell whether the registry has an image with a tag.
+
+```sh
+taito-go image exists TARGET
+```
+
+Exists asks the registry whether it has an image with a tag, with `docker` buildx imagetools inspect, and pulls nothing. The reference of an image is its repository and the tag: images.TARGET.repository with `--image-tag`.
+
+The exit status is 0 when the image exists and 1 when it does not, so a pipeline can require an image before it deploys it. A registry that refuses or does not answer is asked three times, and then the status is 3, as it is for an image without a repository or a tag: only the answer of the registry is taken as a missing image.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
+
+Runs the hooks of plugins that name `image exists`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `TARGET` | yes | An image of `images` in taito.yaml. |
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--image-tag` | - | string | - | The tag of the image, such as the commit of the build. |
+
+**Examples**
+
+```sh
+# Deploy to production only what was released
+taito-go image exists --env prod --image-tag "$GITHUB_SHA" server
+# Print the docker command
+taito-go image exists --image-tag 1.4.2 --plan server
 ```
 
 ## taito-go image promote
@@ -62,10 +110,18 @@ taito-go image bake --plan app
 Copy a built image to its release reference.
 
 ```sh
-taito-go image promote TARGET
+taito-go image promote [TARGET]
 ```
 
-Promote copies the image at `promote.from` to `promote.to` with `docker buildx imagetools create`, without pulling or rebuilding it, such as to release an image that was tested in another environment. It changes the registry and does not ask for confirmation.
+Promote copies the image at `promote.from` to `promote.to` with `docker buildx imagetools create`, without pulling or rebuilding it, such as to release an image that passed its tests. It changes the registry and does not ask for confirmation.
+
+Both references may use $\{image.repository\}, the repository of the image, and $\{image.tag\}, the tag of `--image-tag`, as in $\{image.repository\}:$\{image.tag\}-untested.
+
+Options:
+
+- `--image-tag` gives the tag of $\{image.tag\}.
+- `--all` promotes every image that has a promote section, in the order of their names. With `--image-tag` it leaves out a promotion that does not use $\{image.tag\}.
+- `--unless-exists` leaves a destination that exists as it is, for a registry with immutable tags and for a rerun of a pipeline.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -79,12 +135,22 @@ Runs the hooks of plugins that name `image promote`; see [Add a hook](/extend/pl
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `TARGET` | yes | An image of `images` in taito.yaml. |
+| `[TARGET]` | no | An image of `images` in taito.yaml that has a `promote` section. Leave it out with `--all`. |
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--all` | - | boolean | - | Promote every image that has a promote section. |
+| `--image-tag` | - | string | - | The tag of the image, such as the commit of the build, for $\{image.tag\}. |
+| `--unless-exists` | - | boolean | - | Leave a destination that exists as it is. |
 
 **Examples**
 
 ```sh
 taito-go image promote --env prod app
+# Release the images that a commit built, once its tests passed
+taito-go image promote --env dev --image-tag "$GITHUB_SHA" --all --unless-exists
 # Print the docker buildx imagetools command
 taito-go image promote --env prod --plan app
 ```

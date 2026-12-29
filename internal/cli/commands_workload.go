@@ -666,6 +666,7 @@ func (app *App) cloudRunCommand() *cobra.Command {
 				rootName+" cloud-run logs --env dev --since 30m --no-follow web",
 			)),
 		),
+		app.cloudRunExecute(),
 		described(
 			"Shell opens an SSH session to the revision that serves a service, with gcloud. The service must\n"+
 				"have Cloud Run SSH enabled and serve all traffic from one second-generation, single-container\n"+
@@ -680,6 +681,97 @@ func (app *App) cloudRunCommand() *cobra.Command {
 			),
 		),
 	)
+}
+
+func (app *App) cloudRunExecute() *cobra.Command {
+	var (
+		imageTag string
+		timeout  = 30 * time.Minute
+	)
+
+	return app.command(spec{
+		use:   "execute JOB",
+		short: "Run a Cloud Run job and wait for it",
+		long: "Execute starts an execution of a job of cloudRun.jobs, prints its log as it runs, and waits\n" +
+			"until it ends. It fails when the execution fails, or does not end before --timeout; the\n" +
+			"execution then keeps running. Use it for work that must run next to the database, such as\n" +
+			"migrations, which are slow through a proxy from a CI runner.\n\n" +
+			"Taito does not create the job: define it with Terraform, next to the service whose\n" +
+			"settings it shares.\n\n" +
+			"With --image-tag, execute first sets the image of the job to the image of its 'image'\n" +
+			"setting with that tag, so that a migration runs in the image that is deployed next. Cloud\n" +
+			"Run cannot run one execution with another image, so this changes the job itself. It does\n" +
+			"not ask for confirmation.",
+		example: examples(
+			rootName+" cloud-run execute --env dev migrate",
+			"# Migrate with the image of the commit, before deploying it",
+			rootName+" cloud-run execute --env dev --image-tag \"$GITHUB_SHA\" migrate",
+			"# Show the job and the image that it would get",
+			rootName+" cloud-run execute --env dev --image-tag 1.4.2 --plan migrate",
+		),
+		args:   cobra.ExactArgs(1),
+		plan:   true,
+		remote: true,
+		targets: targetsOf(func(config project.Effective) map[string]project.CloudRunJob {
+			if config.CloudRun == nil {
+				return nil
+			}
+
+			return config.CloudRun.Jobs
+		}),
+		flags: func(flags *pflag.FlagSet) {
+			flags.StringVar(&imageTag, "image-tag", "",
+				"set the image of the job to the image of its image setting with this tag")
+			flags.DurationVar(&timeout, "timeout", timeout, "how long to wait for the execution")
+		},
+		runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
+			if timeout <= 0 {
+				return usageErrorf(cmd, "--timeout must be longer than zero")
+			}
+
+			job, err := config.CloudRun.Job(args[0])
+
+			if err != nil {
+				return err
+			}
+
+			options := cloudrun.JobOptions{Timeout: timeout}
+
+			switch {
+			case imageTag == "":
+			case job.Image == "":
+				return fmt.Errorf(
+					"set cloudRun.jobs.%s.image to the entry of images that the job runs, to pass --image-tag",
+					args[0],
+				)
+			default:
+				if options.Image, err = ops.ImageReference(
+					config,
+					job.Image,
+					imageTag,
+				); err != nil {
+					return fmt.Errorf("cloudRun.jobs.%s.image: %w", args[0], err)
+				}
+			}
+
+			client, err := app.providers().CloudRun(config)
+
+			if err != nil {
+				return err
+			}
+
+			if app.plan {
+				return app.writeCloudRunPlan(config, "execute", args[0], cloudRunPlan{
+					Project: client.Project,
+					Region:  client.Region,
+					Job:     job.Name,
+					Image:   options.Image,
+				})
+			}
+
+			return client.Execute(cmd.Context(), job.Name, options)
+		},
+	})
 }
 
 func (app *App) runCloudRun(

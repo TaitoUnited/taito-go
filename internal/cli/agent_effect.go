@@ -46,6 +46,9 @@ func refinedEffect(
 		return taskGraphEffect(config, args[0], true, nil)
 	case words == "database users" && set("drop"), words == "compose start" && set("clean"):
 		return effectDestructive
+	case words == "image bake" && set("push"):
+		// A push changes a registry, and may replace a tag.
+		return effectChange
 	case words == "deploy" && len(args) > 0:
 		return strongerEffect(effect, workflowEffect(config, args[0]))
 	case group == "environment":

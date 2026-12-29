@@ -69,6 +69,13 @@ For a pattern such as `pr-*`, Taito checks the environment that the name of
 the database would belong to: `shop_42` is also the database of `pr-42` when
 the pattern names its database `shop_${env.suffix}`.
 
+## An environment of a pattern was never destroyed
+
+A pull request environment stays when the job that removes it fails or never
+runs. `taito-go environment list` prints the environments that exist of each
+pattern, such as `pr-12` of `pr-*`; see
+[Find the environments that were left behind](/guides/ci-cd/pull-request-environments/#find-the-environments-that-were-left-behind).
+
 ## Next steps
 
 - [Destroy an environment](/guides/environments/destroy/): the teardown

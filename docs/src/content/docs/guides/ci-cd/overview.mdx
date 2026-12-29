@@ -19,8 +19,9 @@ ENV=dev
 # Check that the tools that taito.yaml needs are installed
 taito-go doctor --env "$ENV" --strict
 
-# Build the image and push it with the commit as its tag (TAG is a Bake variable)
-TAG="$COMMIT_SHA" taito-go image bake --env "$ENV" web
+# Build the image and push it with the commit as its tag, unless a
+# repeated run finds it in the registry
+taito-go image bake --env "$ENV" --image-tag "$COMMIT_SHA" --push --unless-exists web
 
 # Run the tests, defined as project tasks
 taito-go task run --env "$ENV" unit-test
@@ -31,12 +32,31 @@ taito-go database migrate deploy --env "$ENV" app
 # Deploy the same image tag with Terraform and Helm
 taito-go deploy --env "$ENV" --image-tag "$COMMIT_SHA" app
 
-# Wait until the workload is ready, then test the deployment
+# Wait until the workload is ready and its address answers, then test the deployment
 taito-go kubernetes wait --env "$ENV" web 5m
+taito-go wait --env "$ENV" --path /healthz app
 taito-go task run --env "$ENV" smoke-test
 
 # Promote the tested image for release
-taito-go image promote --env "$ENV" web
+taito-go image promote --env "$ENV" --image-tag "$COMMIT_SHA" web
+```
+
+`taito-go wait` asks a link of `links` until it answers with a status from 200
+to 299. A new host name behind a load balancer answers only once its
+certificate and routing are in place, which can be minutes after the
+deployment returns. With `--contains`, the answer must hold a text, such as
+the commit that a version endpoint reports, so that the previous release
+does not pass for the new one:
+
+```sh
+taito-go wait --env prod --path /api/version --contains "$COMMIT_SHA" --timeout 15m app
+```
+
+A pipeline that only deploys, such as the one of production, requires the
+released image first:
+
+```sh
+taito-go image exists --env prod --image-tag "$COMMIT_SHA" web
 ```
 
 Each command exits with a non-zero status on failure, so the CI service stops
@@ -75,6 +95,10 @@ taito-go database proxy --env "$ENV" app -- npm run db:seed
 ```
 
 See [TLS and database proxies](/guides/databases/tls-and-proxies/).
+
+Migrations are slow through a proxy from a runner that is far from the
+database. On Cloud Run, run them next to it as a job; see
+[Run a job](/guides/deploy/cloud-run/#run-a-job).
 
 ## Provision environments in CI
 

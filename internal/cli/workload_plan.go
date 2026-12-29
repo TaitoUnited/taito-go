@@ -30,7 +30,11 @@ type workloadPlan struct {
 type cloudRunPlan struct {
 	Project  string   `json:"project"`
 	Region   string   `json:"region"`
-	Services []string `json:"services"`
+	Services []string `json:"services,omitempty"`
+	// Job is the job that execute runs, and Image the image that it gets
+	// first.
+	Job   string `json:"job,omitempty"`
+	Image string `json:"image,omitempty"`
 }
 
 type kubePlan struct {
@@ -113,7 +117,16 @@ func (plan workloadPlan) writeText(out io.Writer) error {
 	if cloud := plan.CloudRun; cloud != nil {
 		text.line("Project", cloud.Project)
 		text.line("Region", cloud.Region)
-		text.line("Services", fmt.Sprintf("%q", cloud.Services))
+
+		if cloud.Job != "" {
+			text.line("Job", cloud.Job)
+
+			if cloud.Image != "" {
+				text.line("Image", cloud.Image)
+			}
+		} else {
+			text.line("Services", fmt.Sprintf("%q", cloud.Services))
+		}
 	} else if kubernetes := plan.Kubernetes; kubernetes != nil {
 		text.line("Context", kubernetes.Context)
 		text.line("Namespace", kubernetes.Namespace)

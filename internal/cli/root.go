@@ -72,6 +72,7 @@ func newRoot(app *App) *cobra.Command {
 		app.taskCommand(),
 		app.linksCommand(),
 		app.openCommand(),
+		app.waitCommand(),
 		app.kubernetesCommand(),
 		app.cloudRunCommand(),
 		app.deployCommand(),

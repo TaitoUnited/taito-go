@@ -243,6 +243,7 @@ func ComposeStep(
 
 		if imageTag != "" {
 			request.Variables = append(request.Variables, project.TaitoImageTag+"="+imageTag)
+			request.Variables = append(request.Variables, imageReferences(config, imageTag)...)
 		}
 
 		if imageTag != "" && config.Compose.ImageTagVariable != "" {

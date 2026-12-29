@@ -151,6 +151,7 @@ environment that a command runs for. Files read them like variables, and
 | `TAITO_PROJECT`                  | `name`                           |
 | `TAITO_ENV`                      | `--env`, or `local`              |
 | `TAITO_IMAGE_TAG`                | `--image-tag`                    |
+| `TAITO_IMAGE_<IMAGE>`            | `images.IMAGE.repository`        |
 | `TAITO_COMPOSE_PROJECT`          | `compose.projectName`            |
 | `TAITO_NAMESPACE`                | `kubernetes.namespace`           |
 | `TAITO_INSTANCE`                 | The git worktree                 |
@@ -164,7 +165,9 @@ A value is set only when its setting is: a project without a `kubernetes`
 section has no `TAITO_NAMESPACE`, and the two values of a git worktree are set
 only in a [linked worktree](/guides/local-development/worktrees/). `<DATABASE>` is the name of the database in
 upper case, with `_` for every other character than a letter or a digit:
-`TAITO_DATABASE_REPORT_DB_HOST` for `report-db`. `TAITO_IMAGE_TAG` needs
+`TAITO_DATABASE_REPORT_DB_HOST` for `report-db`. `TAITO_IMAGE_<IMAGE>` is the
+reference of an image that has a `repository`, with the tag of `--image-tag`,
+such as `TAITO_IMAGE_SERVER`. `TAITO_IMAGE_TAG` needs
 `--image-tag`, except that a Terraform `destroy` step without it gets `none`. The
 [`variables` reference](/reference/config/variables/#values-that-taito-provides)
 describes each value.

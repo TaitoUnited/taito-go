@@ -1016,6 +1016,7 @@ func (data *config) markSecretDefaults(from map[string][]string) {
 func (file File) validate(environment, label string, node *yaml.Node, data config) error {
 	problems := []error{
 		data.CloudRun.validate(),
+		data.CloudRun.validateJobImages(data.Images),
 		data.Compose.validate(),
 		data.validateComposeEnvironment(environment),
 		data.Bash.validate(),

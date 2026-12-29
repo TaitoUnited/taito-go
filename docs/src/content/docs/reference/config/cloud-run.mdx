@@ -18,6 +18,18 @@ Environments can override the section; see [environments](/reference/config/envi
 | `project` | string | yes | - | The Google Cloud project of the services. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `region` | string | yes | - | The region of the services. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `targets` | map of strings | - | - | Maps target names to Cloud Run service names. `taito-go cloud-run status` and `restart` without a target use every service. Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit. Values: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
+| `jobs` | map of objects | - | - | The Cloud Run jobs that `taito-go cloud-run execute` runs, by the names that the command takes, such as a job that migrates the database next to it. Taito does not create a job: define it with Terraform, next to the service whose settings it shares. |
+
+## cloudRun.jobs.NAME
+
+The Cloud Run jobs that `taito-go cloud-run execute` runs, by the names that the command takes, such as a job that migrates the database next to it. Taito does not create a job: define it with Terraform, next to the service whose settings it shares.
+
+Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string | yes | - | The name of the job in Cloud Run. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
+| `image` | string | - | - | The entry of `images` that the job runs. With it and `--image-tag`, `taito-go cloud-run execute` sets the image of the job to the reference of that image before it executes it, so that the job runs the image of the deployment. The image needs a `repository`. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 
 ## Example
 

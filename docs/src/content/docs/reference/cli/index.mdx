@@ -101,6 +101,7 @@ Check, restart and follow the Google Cloud Run services of an environment, and o
 | [`taito-go cloud-run status`](/reference/cli/cloud-run/#taito-go-cloud-run-status) | Show the readiness and revision of services. | plan |
 | [`taito-go cloud-run restart`](/reference/cli/cloud-run/#taito-go-cloud-run-restart) | Restart services by rolling out a new revision of the same image. | plan |
 | [`taito-go cloud-run logs`](/reference/cli/cloud-run/#taito-go-cloud-run-logs) | Follow the logs of a service. | plan |
+| [`taito-go cloud-run execute`](/reference/cli/cloud-run/#taito-go-cloud-run-execute) | Run a Cloud Run job and wait for it. | plan |
 | [`taito-go cloud-run shell`](/reference/cli/cloud-run/#taito-go-cloud-run-shell) | Open a shell in the serving revision of a service. | plan |
 
 ## [taito-go database](/reference/cli/database/)
@@ -148,6 +149,7 @@ Build container images with Docker Bake, promote them between registries and loa
 | Command | Description | Supports |
 | --- | --- | --- |
 | [`taito-go image bake`](/reference/cli/image/#taito-go-image-bake) | Build an image with Docker Bake. | plan |
+| [`taito-go image exists`](/reference/cli/image/#taito-go-image-exists) | Tell whether the registry has an image with a tag. | plan, JSON |
 | [`taito-go image promote`](/reference/cli/image/#taito-go-image-promote) | Copy a built image to its release reference. | plan |
 | [`taito-go image load`](/reference/cli/image/#taito-go-image-load) | Load image archives into the local Docker engine. | plan |
 
@@ -206,6 +208,7 @@ Create, inspect and remove environments with the workflows that deployments.life
 | [`taito-go environment init`](/reference/cli/environment/#taito-go-environment-init) | Prepare an environment. | plan |
 | [`taito-go environment output`](/reference/cli/environment/#taito-go-environment-output) | Print the outputs of an environment. | plan, JSON |
 | [`taito-go environment info`](/reference/cli/environment/#taito-go-environment-info) | Show the state of an environment. | plan, JSON |
+| [`taito-go environment list`](/reference/cli/environment/#taito-go-environment-list) | List the environments of the project. | plan, JSON |
 
 ## [taito-go zone](/reference/cli/zone/)
 
@@ -227,6 +230,7 @@ List the links of a project, such as its application and dashboards, and open th
 | --- | --- | --- |
 | [`taito-go links`](/reference/cli/links/#taito-go-links) | List the links of the project. | JSON |
 | [`taito-go open`](/reference/cli/links/#taito-go-open) | Open a link of the project in the browser. | plan |
+| [`taito-go wait`](/reference/cli/links/#taito-go-wait) | Wait until links of the project answer. | plan |
 
 ## [taito-go random](/reference/cli/random/)
 

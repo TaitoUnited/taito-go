@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Fails unless the commit of this run is still the newest of what it runs
+# for: the head of its pull request, which must be open, or of its branch.
+# It is the require-head input of the GitHub Action (action.yml).
+#
+# A rerun keeps the commit of its first run. Rerunning an old run of a
+# branch would deploy older code over a newer release, and rerunning the
+# run of a closed pull request would create its environment again.
+# Concurrency groups stop runs that overlap, not runs that are stale.
+#
+# It reads the pull request or the branch with gh, which needs GH_TOKEN.
+# A run for a tag passes: a tag names one commit. A run with neither a
+# branch nor a pull request, such as one for a deployment of a commit,
+# fails: there is nothing to compare with.
+set -euo pipefail
+
+fail() {
+  local message="$*"
+
+  message=${message//'%'/%25}
+  message=${message//$'\r'/%0D}
+  message=${message//$'\n'/%0A}
+  printf '::error title=Taito Go::require-head: %s\n' "${message}" >&2
+  exit 1
+}
+
+repository=${GITHUB_REPOSITORY:?}
+commit=${TAITO_HEAD_SHA:-${GITHUB_SHA:?}}
+ref=${GITHUB_REF:-}
+
+# The answers are compared as text and never run.
+ask() {
+  local answer
+
+  if ! answer=$(gh api "$1" --jq "$2" 2>&1); then
+    fail "could not read $1 with gh: ${answer}"
+  fi
+
+  printf '%s' "${answer}"
+}
+
+# The pull request of the event, when it has one: the ref of a
+# pull_request_target event, and of the closed event of a merged pull
+# request, is the base branch.
+number=${TAITO_PR_NUMBER:-}
+
+if [[ -z ${number} && ${ref} =~ ^refs/pull/([0-9]+)/ ]]; then
+  number=${BASH_REMATCH[1]}
+fi
+
+if [[ -n ${number} ]]; then
+  [[ ${number} =~ ^[0-9]+$ ]] || fail "the pull request number is not a number"
+  answer=$(ask "repos/${repository}/pulls/${number}" '.state + " " + .head.sha')
+  state=${answer%% *}
+  head=${answer#* }
+
+  if [[ ${state} != open ]]; then
+    fail "pull request ${number} is ${state}, so this run is not for it any more"
+  fi
+
+  if [[ ${head} != "${commit}" ]]; then
+    fail "pull request ${number} is at ${head:0:7} now, and this run is for ${commit:0:7}"
+  fi
+elif [[ ${ref} == refs/heads/* ]]; then
+  branch=${ref#refs/heads/}
+  # A branch name may hold characters that mean something else in a URL.
+  encoded=""
+
+  for ((i = 0; i < ${#branch}; i++)); do
+    char=${branch:i:1}
+
+    case ${char} in
+      [a-zA-Z0-9._~/-]) encoded+=${char} ;;
+      *) encoded+=$(printf '%%%02X' "'${char}") ;;
+    esac
+  done
+
+  head=$(ask "repos/${repository}/git/ref/heads/${encoded}" '.object.sha')
+
+  if [[ ${head} != "${commit}" ]]; then
+    fail "branch ${branch} is at ${head:0:7} now, and this run is for ${commit:0:7}"
+  fi
+elif [[ ${ref} != refs/tags/* ]]; then
+  fail "this run has no branch or pull request to compare its commit with (ref '${ref}')"
+fi

@@ -19,6 +19,7 @@ Each command runs the workflow that `deployments.lifecycle` maps it to, with the
 | [`taito-go environment init`](#taito-go-environment-init) | Prepare an environment. | plan |
 | [`taito-go environment output`](#taito-go-environment-output) | Print the outputs of an environment. | plan, JSON |
 | [`taito-go environment info`](#taito-go-environment-info) | Show the state of an environment. | plan, JSON |
+| [`taito-go environment list`](#taito-go-environment-list) | List the environments of the project. | plan, JSON |
 
 Every command also takes the [global options](/reference/cli/global-options/).
 
@@ -255,6 +256,38 @@ taito-go environment info --env prod
 taito-go environment info --env prod --output json
 # Show the commands of the workflow
 taito-go environment info --env prod --plan
+```
+
+## taito-go environment list
+
+List the environments of the project.
+
+```sh
+taito-go environment list
+```
+
+List prints the environments that `taito.yaml` names, and the environments that exist of each pattern, such as pr-12 and pr-31 of pr-\*. Use it to find the pull request environments that were never removed.
+
+Taito finds the instances of a pattern where a setting holds the name of the environment:
+
+- the Terraform state in Google Cloud Storage, for a module whose backend prefix has $\{env.name\} or $\{env.suffix\}
+- the Kubernetes namespaces, when `kubernetes.namespace` has one of them
+- the Helm releases of the namespace, when the name of a release has one of them
+
+An environment is listed by what it left there: a Terraform state stays after a destroy, until it is deleted. A place that cannot be read is told on stderr, and the list then lacks what only that place has. The command changes nothing and ignores `--env`.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Effect: `read`; see [what the effects mean](/ai/command-effects/).
+
+**Examples**
+
+```sh
+taito-go environment list
+# The names, such as for a script that removes those of closed pull requests
+taito-go environment list --output json
+# Print the commands that look for the instances
+taito-go environment list --plan
 ```
 
 ## Related

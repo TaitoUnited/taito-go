@@ -122,6 +122,10 @@ Kept secret "registry-token", which dev, pr-* has in the same store.
 
 The confirmation names the secrets that it deletes.
 
+To find the pattern environments that still exist, such as those of pull
+requests that were closed, run `taito-go environment list`; see
+[Find the environments that were left behind](/guides/ci-cd/pull-request-environments/#find-the-environments-that-were-left-behind).
+
 ## Drop the databases too
 
 Destroy leaves the databases as well. `--databases` drops the databases with

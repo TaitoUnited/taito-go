@@ -17,6 +17,7 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `repository` | string | - | - | The repository of the image in its registry, without a tag, such as `europe-north1-docker.pkg.dev/acme/shop/server`. With it and an image tag, Taito knows the reference of the image: `taito-go image exists` looks it up, `image bake --unless-exists` skips a build that the registry has, `promote` reads it as `${image.repository}`, and tasks, Compose files and rendered files get the reference as `TAITO_IMAGE_NAME`, with the name of the image in upper case. Format: an image reference without whitespace, not starting with `-`. |
 | `bakeFile` | string | - | - | The Docker Bake file, relative to the project root. Format: a path relative to the project root, without `..`. |
 | `bakeTarget` | string | - | - | The target of the Bake file to build. It is required with `bakeFile`. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `builder` | string | - | the current Buildx builder | The Buildx builder to build with. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |

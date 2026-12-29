@@ -283,7 +283,7 @@ var cliPages = []cliPage{
 	{
 		file:        "links",
 		title:       rootName + " links and open",
-		commands:    []string{"links", "open"},
+		commands:    []string{"links", "open", "wait"},
 		description: "List the links of a project, such as its application and dashboards, and open them in the browser.",
 		intro: "Links are URLs of a project that the `links` section of `taito.yaml` names. Environments override them, " +
 			"so use `--env` for the links of a remote environment.",
@@ -1135,6 +1135,8 @@ var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not 
 	"task run NAME":                           "A task of `tasks` in taito.yaml, or `PLUGIN.TASK` of a plugin. `" + rootName + " task list` lists them.",
 	"task run [ARG ...]":                      "Arguments for the command of the task. `-h` or `--help` alone shows the help of the task.",
 	"open LINK":                               "A link of `links` in taito.yaml. `" + rootName + " links` lists them.",
+	"wait LINK":                               "A link of `links` in taito.yaml. `" + rootName + " links` lists them.",
+	"wait [LINK ...]":                         "More links to wait for.",
 	"compose [SERVICE]":                       "A target of `compose.targets` or a Compose service. Without it, the command applies to every service.",
 	"compose SERVICE":                         "A target of `compose.targets` or a Compose service.",
 	"compose COMMAND":                         "The executable to run in the container.",
@@ -1145,6 +1147,7 @@ var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not 
 	"compose copy-from DESTINATION":           "A local path.",
 	"cloud-run [TARGET]":                      "A target of `cloudRun.targets`. Without it, the command applies to every service of `cloudRun.targets`.",
 	"cloud-run TARGET":                        "A target of `cloudRun.targets`.",
+	"cloud-run execute JOB":                   "A job of `cloudRun.jobs`.",
 	"kubernetes TARGET":                       "A target of `kubernetes.targets`.",
 	"kubernetes [INDEX]":                      "The pod of the target, starting at zero, in name order of the running pods. Defaults to 0.",
 	"kubernetes COMMAND":                      "The executable to run in the pod.",
@@ -1162,6 +1165,7 @@ var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not 
 	"helm RELEASE":                            "A release of `deployments.helm`.",
 	"helm rollback REVISION":                  "The revision to roll back to, from `" + rootName + " helm history`.",
 	"image TARGET":                            "An image of `images` in taito.yaml.",
+	"image promote [TARGET]":                  "An image of `images` in taito.yaml that has a `promote` section. Leave it out with `--all`.",
 	"image load FILE":                         "An image archive, such as one from docker save, relative to the project root.",
 	"image load [FILE ...]":                   "More image archives.",
 	"database TARGET":                         "A database of `databases` in taito.yaml.",

@@ -122,33 +122,10 @@ func (app *App) openCommand() *cobra.Command {
 		),
 		targets: linkTargets,
 		steps: func(_ *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
-			link, found := config.Links[args[0]]
+			link, err := configuredLink(config, "open", args[0])
 
-			if name, env, address := strings.Cut(args[0], ":"); !found && address {
-				// The address of Taito CLI (Bash), open NAME:ENV.
-				if _, known := config.Links[name]; known {
-					return nil, fmt.Errorf(
-						"link %q is not configured in %s; select the environment with --env: "+rootName+" open --env %s %s",
-						args[0],
-						config.Path,
-						env,
-						name,
-					)
-				}
-			}
-
-			if !found {
-				return nil, fmt.Errorf("link %q is not configured in %s", args[0], config.Path)
-			}
-
-			// Taito CLI (Bash) required the environment of such a link, as in
-			// open logs:dev, and local has no URL for it.
-			if link.EnvSuffix == "required" && config.Environment == project.LocalEnvironment {
-				return nil, fmt.Errorf(
-					"link %s has no local URL; select another environment with --env, as in "+rootName+" open --env dev %s",
-					args[0],
-					args[0],
-				)
+			if err != nil {
+				return nil, err
 			}
 
 			return []process.Command{browserCommand(link.URL)}, nil
@@ -166,4 +143,41 @@ func browserCommand(url string) process.Command {
 	default:
 		return process.New("", "xdg-open", url)
 	}
+}
+
+// configuredLink returns the link name of the environment of config, for
+// the command that reads it.
+func configuredLink(config project.Effective, command, name string) (project.Link, error) {
+	link, found := config.Links[name]
+
+	if alias, env, address := strings.Cut(name, ":"); !found && address {
+		// The address of Taito CLI (Bash), open NAME:ENV.
+		if _, known := config.Links[alias]; known {
+			return link, fmt.Errorf(
+				"link %q is not configured in %s; select the environment with --env: "+rootName+" %s --env %s %s",
+				name,
+				config.Path,
+				command,
+				env,
+				alias,
+			)
+		}
+	}
+
+	if !found {
+		return link, fmt.Errorf("link %q is not configured in %s", name, config.Path)
+	}
+
+	// Taito CLI (Bash) required the environment of such a link, as in
+	// open logs:dev, and local has no URL for it.
+	if link.EnvSuffix == "required" && config.Environment == project.LocalEnvironment {
+		return link, fmt.Errorf(
+			"link %s has no local URL; select another environment with --env, as in "+rootName+" %s --env dev %s",
+			name,
+			command,
+			name,
+		)
+	}
+
+	return link, nil
 }

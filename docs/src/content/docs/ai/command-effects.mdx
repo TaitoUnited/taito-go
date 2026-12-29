@@ -47,6 +47,7 @@ uses the heavier one:
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `deploy`, `environment` and `zone` commands              | That of the steps of their workflow: `environment info` with a teardown step is `destructive`. |
 | `database users --drop`, `compose start --clean`         | `destructive`.                                                                                 |
+| `image bake --push`                                      | `change`: it writes to the registry, and may replace a tag.                                    |
 | `database migrate` with a task in `migrate`              | That of the task, when it is heavier.                                                          |
 | A task that runs other tasks                             | The heaviest effect that one of them declares.                                                 |
 | A database command without `--env` for a remote database | A person approves it, as for a remote environment.                                             |

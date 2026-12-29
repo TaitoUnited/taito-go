@@ -121,8 +121,17 @@ func (entry logEntry) line() string {
 // remembers which it printed. gcloud run services logs prints the text
 // payload only, so that the entries of a service that logs JSON are empty.
 type logReader struct {
-	client  Client
+	client Client
+	// service names what is read: a service, or with kind something else.
 	service string
+	kind    string
+	// filter selects the entries, for other than the entries of a service.
+	filter string
+	// keepFrom keeps from where it is, for a filter that selects few
+	// entries: every read then returns them all.
+	keepFrom bool
+	// failed tells that a failed read was reported.
+	failed bool
 	// from is the time that the next read starts at. An entry within the
 	// overlap is read again; printed has the times of those by their IDs.
 	from    time.Time
@@ -137,9 +146,11 @@ func (reader *logReader) read(ctx context.Context, limit int) (int, error) {
 		"logging",
 		"read",
 		fmt.Sprintf(
-			`resource.type="cloud_run_revision" AND resource.labels.service_name=%q `+
-				`AND resource.labels.location=%q AND timestamp>=%q`,
-			reader.service,
+			`%s AND resource.labels.location=%q AND timestamp>=%q`,
+			cmp.Or(reader.filter, fmt.Sprintf(
+				`resource.type="cloud_run_revision" AND resource.labels.service_name=%q`,
+				reader.service,
+			)),
 			client.Region,
 			reader.from.UTC().Format(time.RFC3339Nano),
 		),
@@ -159,7 +170,8 @@ func (reader *logReader) read(ctx context.Context, limit int) (int, error) {
 
 	if err != nil {
 		return 0, fmt.Errorf(
-			"could not read the logs of Cloud Run service '%s': %w",
+			"could not read the logs of Cloud Run %s '%s': %w",
+			cmp.Or(reader.kind, "service"),
 			reader.service,
 			err,
 		)
@@ -214,7 +226,7 @@ func (reader *logReader) print(entries []logEntry, cut bool) (int, error) {
 		reader.from = entries[0].Timestamp
 	}
 
-	if start := newest.Add(-logOverlap); start.After(reader.from) {
+	if start := newest.Add(-logOverlap); start.After(reader.from) && !reader.keepFrom {
 		reader.from = start
 	}
 

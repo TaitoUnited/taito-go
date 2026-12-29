@@ -277,6 +277,44 @@ for case in token gh-token wrong-token token-missing-release token-file; do
   fi
 done
 
+# require-head: a fake gh answers for the pull request and the branch.
+mkdir "${fixture}/gh"
+cat > "${fixture}/gh/gh" << 'GH'
+#!/bin/bash
+case $2 in
+  repos/acme/shop/pulls/12) echo "open 1111111aaaa" ;;
+  repos/acme/shop/pulls/13) echo "closed 2222222bbbb" ;;
+  repos/acme/shop/git/ref/heads/main) echo "3333333cccc" ;;
+  repos/acme/shop/git/ref/heads/feat%231/50%25) echo "5555555eeee" ;;
+  *) echo "HTTP 404 for $2" >&2; exit 1 ;;
+esac
+GH
+chmod +x "${fixture}/gh/gh"
+
+# head runs action/require-head for the ref $1 and the commit $2, with the
+# pull request number $3 of the event, if it has one.
+head() {
+  env -i PATH="${fixture}/gh:/usr/bin:/bin" GITHUB_REPOSITORY=acme/shop GITHUB_REF="$1" \
+    GITHUB_SHA=0000000 TAITO_HEAD_SHA="$2" TAITO_PR_NUMBER="${3:-}" \
+    bash "${repo}/action/require-head" 2>&1
+}
+
+head refs/pull/12/merge 1111111aaaa > /dev/null || failed "${LINENO}"
+head refs/heads/main 3333333cccc > /dev/null || failed "${LINENO}"
+head refs/tags/v1.0.0 4444444dddd > /dev/null || failed "${LINENO}"
+# pull_request_target runs for the base branch, and is still for its pull request.
+head refs/heads/main 1111111aaaa 12 > /dev/null || failed "${LINENO}"
+# A branch name is encoded for the path.
+head 'refs/heads/feat#1/50%' 5555555eeee > /dev/null || failed "${LINENO}"
+[[ $(head refs/pull/12/merge 9999999 || :) == *"pull request 12 is at 1111111 now"* ]] || failed "${LINENO}"
+[[ $(head refs/pull/13/merge 2222222bbbb || :) == *"pull request 13 is closed"* ]] || failed "${LINENO}"
+[[ $(head refs/heads/main 2222222bbbb 13 || :) == *"pull request 13 is closed"* ]] || failed "${LINENO}"
+[[ $(head refs/heads/main 9999999 || :) == *"branch main is at 3333333 now"* ]] || failed "${LINENO}"
+[[ $(head refs/heads/gone 9999999 || :) == *"could not read"* ]] || failed "${LINENO}"
+[[ $(head "" 9999999 || :) == *"has no branch or pull request"* ]] || failed "${LINENO}"
+head refs/heads/gone 9999999 > /dev/null && failed "${LINENO}"
+head refs/heads/main 9999999 > /dev/null && failed "${LINENO}"
+
 # The latest release, from a local server laid out like GitHub releases.
 if ! command -v python3 > /dev/null; then
   echo "Skipping the latest-release cases: python3 is not installed."

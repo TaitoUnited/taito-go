@@ -145,6 +145,60 @@ Terraform, so that a later apply does not undo them.
 Google picks the instance and may start one. Unlike the Kubernetes and
 Compose commands, the Cloud Run commands do not take an instance index.
 
+## Run a job
+
+Run work that must happen next to the database as a Cloud Run job, such as
+database migrations: through a proxy from a CI runner every statement pays a
+long round trip. Name the job under `cloudRun.jobs`:
+
+```yaml title="taito.yaml" {1-3,9-12}
+images:
+  server:
+    repository: europe-docker.pkg.dev/acme/app/server
+
+cloudRun:
+  project: acme-dev
+  region: europe-north1
+  targets: { web: acme-dev-web }
+  jobs:
+    migrate:
+      name: acme-dev-migrate
+      image: server
+```
+
+```sh
+taito-go cloud-run execute --env dev migrate
+```
+
+```text
+Started execution acme-dev-migrate-x7k2p of job acme-dev-migrate.
+2026-12-29T10:41:07.512Z INFO Applied 3 migrations
+Execution acme-dev-migrate-x7k2p succeeded.
+```
+
+`execute` starts an execution, prints its log as it runs and waits until it
+ends. It fails when the execution fails, or does not end before `--timeout`,
+which is 30 minutes by default; the execution then keeps running. The log is
+always that of this execution, never of an earlier one.
+
+Taito does not create the job. Define it with Terraform, next to the service
+whose image, secrets and settings it shares.
+
+### Run the job with the image of the deployment
+
+A migration must run in the image that is deployed next, before the service
+gets it. Cloud Run cannot run one execution with another image, so with
+`--image-tag` Taito sets the image of the job first: the image of its `image`
+setting with that tag.
+
+```sh
+taito-go cloud-run execute --env dev --image-tag "$GITHUB_SHA" migrate
+taito-go deploy --env dev --image-tag "$GITHUB_SHA" app
+```
+
+Let the Terraform module set the same image on the job, from `taito_image_tag`,
+so that the apply of the deployment finds the job as it left it.
+
 ## See what a command addresses
 
 Add `--plan` to see the services that a command would address:

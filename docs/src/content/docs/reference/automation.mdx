@@ -20,6 +20,8 @@ the commands that have a JSON form:
 | `taito-go config explain`                                  | The configuration of an environment               |
 | `taito-go task list`                                       | The project and plugin tasks                      |
 | `taito-go links`                                           | The links of the project                          |
+| `taito-go environment list`                                | The environments, with those of each pattern      |
+| `taito-go image exists`                                    | The reference, and whether the registry has it    |
 | `taito-go commands`                                        | Every command, with its effect and options        |
 | `taito-go agent check`                                     | What the policy for agents says of a command line |
 | `taito-go compose list`                                    | The local stacks of the git worktrees             |
@@ -213,8 +215,9 @@ a script, use `taito-go version --output json`.
 
 Taito exits with `0` on success, `1` when the command or a check failed, `2`
 for invalid arguments or options or a missing `--env`, and `130` when you
-decline a confirmation or press Ctrl-C. When an external command fails, Taito
-exits with its status. [Exit codes and errors](/reference/exit-codes/) has
+decline a confirmation or press Ctrl-C. `taito-go image exists` exits with
+`1` only when the registry has no such image, and with `3` when it could not
+find out. When an external command fails, Taito exits with its status. [Exit codes and errors](/reference/exit-codes/) has
 every status, signals included, and the common error messages.
 
 To read the error as data, set `TAITO_ERRORS=json`: a failed command then

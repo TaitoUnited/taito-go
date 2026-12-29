@@ -37,8 +37,10 @@ type cloudRunMetadata struct {
 }
 
 type cloudRunCondition struct {
-	Type   string `json:"type"`
-	Status string `json:"status"`
+	Type    string `json:"type"`
+	Status  string `json:"status"`
+	Message string `json:"message"`
+	Reason  string `json:"reason"`
 }
 
 type cloudRunTraffic struct {

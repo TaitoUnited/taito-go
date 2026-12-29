@@ -40,6 +40,7 @@ func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
 	// The variables of the environment reach Compose on the server, and
 	// the image tag that compose.imageTagVariable names, for pull and up.
 	config.Compose.ImageTagVariable = "IMAGE_TAG"
+	config.Images = map[string]project.Image{"web": {Repository: "registry.example.com/web"}}
 	commands, inputs, preflight, err := ComposeStep(
 		config,
 		"up",
@@ -51,7 +52,16 @@ func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
 	if err != nil || len(commands) != 2 || len(inputs) != 0 ||
 		!slices.Contains(commands[1].Environment, "taito_env=dev") ||
 		!slices.Contains(commands[1].Environment, "IMAGE_TAG=1.2.3") ||
-		!slices.Contains(commands[0].Environment, "IMAGE_TAG=1.2.3") {
+		!slices.Contains(commands[0].Environment, "IMAGE_TAG=1.2.3") ||
+		// The reference of each image with a repository, for pull and up.
+		!slices.Contains(
+			commands[0].Environment,
+			"TAITO_IMAGE_WEB=registry.example.com/web:1.2.3",
+		) ||
+		!slices.Contains(
+			commands[1].Environment,
+			"TAITO_IMAGE_WEB=registry.example.com/web:1.2.3",
+		) {
 		t.Errorf("up: %v %v %v", commands, inputs, err)
 	}
 

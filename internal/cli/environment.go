@@ -226,6 +226,7 @@ func (app *App) environmentCommand() *cobra.Command {
 				rootName+" environment info --env prod --plan",
 			),
 		),
+		app.environmentList(),
 	)
 }
 

@@ -131,6 +131,52 @@ environment from running at the same time.
   registries](/guides/ci-cd/secrets-and-registries/).
 </Aside>
 
+## Find the environments that were left behind
+
+An environment stays when its removal fails, or when the `closed` event never
+ran. List the environments that exist of the pattern:
+
+```sh
+taito-go environment list
+```
+
+```text
+dev    taito.yaml
+pr-12  pr-*        Helm release app
+pr-31  pr-*        Helm release app
+```
+
+Taito looks where a setting holds the name of the environment:
+
+- the Helm releases of the namespace, when the `name` of a release has
+  `${env.name}`, as in the configuration above
+- the Kubernetes namespaces, when `kubernetes.namespace` has it
+- the Terraform state in Google Cloud Storage, for a module whose backend
+  `prefix` has it
+
+A Terraform state stays after a destroy until it is deleted, so an
+environment that is gone is listed until you delete its state folder. A place
+that cannot be read is named on stderr, and the list then lacks the
+environments that only that place has.
+
+To remove the environments of closed pull requests, compare the list with
+GitHub:
+
+```sh
+taito-go environment list --output json \
+  | jq -r '.environments[] | select(.pattern == "pr-*") | .name' \
+  | while read -r name; do
+      state=$(gh pr view "${name#pr-}" --json state --jq .state) || continue
+      case "$state" in
+        CLOSED | MERGED) taito-go environment destroy --env "$name" --yes --databases ;;
+      esac
+    done
+```
+
+The loop destroys only when GitHub answers that the pull request is closed
+or merged. When `gh` fails, such as for a missing token, it skips the
+environment and removes nothing.
+
 ## Override Helm values per pull request label
 
 To change the values of the Helm releases for some pull requests, such as

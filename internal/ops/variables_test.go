@@ -94,6 +94,7 @@ func TestTerraformGetsVariablesBackendAndRenderedValues(t *testing.T) {
 		},
 	}
 	config.Deployments.Terraform = map[string]project.TerraformModule{"main": module}
+	config.Images = map[string]project.Image{"web": {Repository: "registry.example.com/web"}}
 
 	commands, err := Terraform(config, "main", "apply", "1.2.3")
 
@@ -137,6 +138,7 @@ func TestTerraformGetsVariablesBackendAndRenderedValues(t *testing.T) {
 		for _, entry := range []string{
 			"TAITO_ENV=dev", "DOMAIN=dev.example.com", "TF_VAR_REPLICAS=3",
 			"TF_VAR_taito_project=shop", "TF_VAR_taito_image_tag=1.2.3",
+			"TF_VAR_taito_image_web=registry.example.com/web:1.2.3",
 			"TF_VAR_taito_database_main_host=db",
 		} {
 			if !slices.Contains(command.Inherited, entry) {

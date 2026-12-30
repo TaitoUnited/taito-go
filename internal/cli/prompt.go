@@ -1,13 +1,17 @@
 package cli
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/prompt"
 	"github.com/TaitoUnited/taito-go/internal/ui"
@@ -100,4 +104,122 @@ func ciMode() bool {
 	}
 
 	return os.Getenv("taito_mode") == "ci"
+}
+
+// questionError is the refusal of a command whose tool would ask an AI
+// agent a question that it cannot answer.
+type questionError struct{ error }
+
+func (err questionError) Unwrap() error { return err.error }
+
+// refuseTerraformQuestion fails before anything runs when a terraform
+// command of commands would ask an AI agent for a confirmation without a
+// terminal: Terraform would plan first, and then fail or wait for an
+// answer that does not come. A script may still pipe the answer. A plan
+// of the agent's own says what the run needs, and the plan that Taito
+// makes to ask a person for an approval fails, so that no approval is
+// spent on a run that stops here.
+func (app *App) refuseTerraformQuestion(cmd *cobra.Command, commands []process.Command) error {
+	action := ops.TerraformAsks(commands)
+
+	if action == "" {
+		return nil
+	}
+
+	if agent, _ := agentDetected(environ()); !agent {
+		return nil
+	}
+
+	// Only --yes answers for a command that has it: an option of the module
+	// would take the confirmation away from everyone.
+	option := "add -auto-approve to the " + action + "Options of the module"
+
+	if cmd.Flags().Lookup("yes") != nil {
+		option = "pass --yes"
+	}
+
+	switch {
+	case app.plan && app.nested:
+		if !app.unanswered {
+			return nil
+		}
+	case app.plan:
+		if !stdinIsTerminal(app.Stdin) {
+			writeNote(
+				app.Stderr, ui.Warn,
+				"Without a terminal, an AI agent cannot answer the confirmation of terraform %s: "+
+					"to run this, %s, and plan it with the same options.",
+				action, option,
+			)
+		}
+
+		return nil
+	case stdinIsTerminal(app.Stdin):
+		return nil
+	}
+
+	return questionError{
+		usageErrorf(
+			cmd,
+			"terraform %s asks for a confirmation, which an AI agent cannot answer without a terminal: %s",
+			action,
+			option,
+		),
+	}
+}
+
+// stdinWait is how long an AI agent may take to give the first byte of a
+// value on stdin.
+var stdinWait = time.Minute
+
+// readPiped reads all of in, the standard input that carries a value. For
+// an AI agent it fails when nothing arrives in stdinWait: the shells of
+// agent programs often leave stdin open and empty, and the command would
+// wait for ever. instead names the option that gives the value otherwise.
+func (app *App) readPiped(ctx context.Context, in io.Reader, instead string) ([]byte, error) {
+	if agent, _ := agentDetected(environ()); !agent || in != app.Stdin || stdinIsTerminal(in) {
+		return io.ReadAll(in)
+	}
+
+	type result struct {
+		data []byte
+		err  error
+	}
+
+	first, done := make(chan struct{}), make(chan result, 1)
+
+	go func() {
+		buffer := make([]byte, 4096)
+		count, err := in.Read(buffer)
+
+		close(first)
+
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				err = nil
+			}
+
+			done <- result{buffer[:count], err}
+
+			return
+		}
+
+		rest, err := io.ReadAll(in)
+
+		done <- result{append(buffer[:count], rest...), err}
+	}()
+
+	select {
+	case <-first:
+		read := <-done
+
+		return read.data, read.err
+	case <-ctx.Done():
+		return nil, context.Cause(ctx)
+	case <-time.After(stdinWait):
+		return nil, fmt.Errorf(
+			"no value arrived on stdin in %s: pipe the value to the command, or give it with %s",
+			stdinWait, instead,
+		)
+	}
 }

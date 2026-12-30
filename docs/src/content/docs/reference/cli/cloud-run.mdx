@@ -87,7 +87,7 @@ Follow the logs of a service.
 
 <CommandAlias command={"taito-go cloud-run logs --env ENV TARGET"} aliases={["taito-go logs[:TARGET][:ENV] [INDEX]"]} />
 
-Logs prints the last 400 log entries of one service, oldest first, from the last 24 hours or `--since`, and follows new ones until Ctrl-C. `--no-follow` stops after the past entries. It reads them from Cloud Logging with `gcloud` every few seconds, so a new entry shows with a short delay.
+Logs prints the last 400 log entries of one service, oldest first, from the last 24 hours or `--since`, and follows new ones until Ctrl-C. It reads them from Cloud Logging with `gcloud` every few seconds, so a new entry shows with a short delay. `--no-follow` stops after the past lines. An AI agent gets the past lines only, as a command that follows never ends: `--follow` follows for it too.
 
 A line has the time in UTC, the severity and the message: the text of the entry, or message or msg of a structured (JSON) entry, or the whole JSON when it has neither.
 
@@ -109,7 +109,8 @@ Runs the hooks of plugins that name `cloud-run logs`; see [Add a hook](/extend/p
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--no-follow` | - | boolean | - | Print the past entries and exit. |
+| `--follow` | - | boolean | - | Follow new lines until Ctrl-C; the default, unless an AI agent runs the command. |
+| `--no-follow` | - | boolean | - | Print the past lines and exit. |
 | `--since` | - | duration | `24h0m0s` | How far back the past entries go, such as 30m or 2h. |
 
 **Examples**

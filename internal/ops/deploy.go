@@ -445,6 +445,46 @@ func approveTerraform(commands []process.Command) {
 	}
 }
 
+// TerraformAsks returns the action, apply or destroy, of the first
+// terraform command of commands that asks for a confirmation on stdin, as
+// it has no -auto-approve, or nothing.
+func TerraformAsks(commands []process.Command) string {
+	for _, command := range commands {
+		arguments := command.Arguments
+
+		if len(arguments) >= 2 && arguments[0] == "terraform" &&
+			(arguments[1] == "apply" || arguments[1] == "destroy") &&
+			!autoApproved(arguments[2:]) {
+			return arguments[1]
+		}
+	}
+
+	return ""
+}
+
+// autoApproved tells whether the options of a terraform command answer
+// its confirmation. Terraform takes an option with one or two dashes and
+// a boolean with a value, and the last one counts.
+func autoApproved(arguments []string) bool {
+	approved := false
+
+	for _, argument := range arguments {
+		name, value, valued := strings.Cut(argument, "=")
+
+		if name != "-auto-approve" && name != "--auto-approve" {
+			continue
+		}
+
+		approved = true
+
+		if valued {
+			approved, _ = strconv.ParseBool(value)
+		}
+	}
+
+	return approved
+}
+
 // Workflow resolves every provider step before execution begins.
 func Workflow(
 	config project.Effective,

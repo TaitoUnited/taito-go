@@ -128,6 +128,20 @@ func TestAgentCheck(t *testing.T) {
 		{[]string{"ls -la"}, agentNone, "", nil},
 		{[]string{"taito-go nonsense"}, agentNone, "", nil},
 		{[]string{"taito-go --help"}, agentNone, "", nil},
+		// A command without its arguments is decided by its words and environment.
+		{
+			[]string{"taito-go task run --env prod"},
+			agentDeny,
+			"agents may not change prod (agents.deny in taito.yaml)",
+			[]string{"task run change prod deny"},
+		},
+		{
+			[]string{"taito-go database import --env stag"},
+			agentAsk,
+			"a person must approve when an agent wants to remove data or resources of stag " +
+				"(agents.approve in taito.yaml)",
+			[]string{"database import destructive stag ask"},
+		},
 		{
 			[]string{"taito-go db deploy:stag"},
 			agentAsk,

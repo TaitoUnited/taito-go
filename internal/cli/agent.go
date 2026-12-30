@@ -193,12 +193,16 @@ func (app *App) checkAgent(cmd *cobra.Command, args []string) error {
 		}
 
 		// Or the person approved the plan of the command with approve.
-		approved, plan := app.takePlanApproval(
+		approved, plan, err := app.takePlanApproval(
 			cmd.Context(), verdict.root, app.forwardedWords(cmd, args),
 		)
 
 		if approved {
 			return nil
+		}
+
+		if err != nil {
+			return err
 		}
 
 		if plan != "" {

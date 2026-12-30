@@ -94,13 +94,16 @@ its CORS origins, reads the port of the worktree from these values, which
 Compose files, tasks and plugins get like the other
 [`TAITO_*` values](/concepts/variables/):
 
-| Value                  | In a worktree                                  |
-| ---------------------- | ---------------------------------------------- |
-| `TAITO_INSTANCE`       | The number of the worktree.                    |
-| `TAITO_PORT_<SERVICE>` | The first published port of a Compose service. |
+| Value                  | In a worktree                                     |
+| ---------------------- | ------------------------------------------------- |
+| `TAITO_INSTANCE`       | The number of the worktree.                       |
+| `TAITO_PORT_<SERVICE>` | The first published port of a Compose service.    |
+| `TAITO_LINK_<LINK>`    | The URL of a link, with the port of the worktree. |
 
-They are not set in the main checkout, so give them the values of the main
-checkout as defaults:
+The first two are not set in the main checkout, so give them the values of
+the main checkout as defaults. `TAITO_LINK_<LINK>` is set in every checkout
+and environment where the link has a URL, so a task such as a browser test
+reads the address of the application from it:
 
 ```yaml title="compose.yaml"
 services:
@@ -173,6 +176,11 @@ git worktree remove ../shop-fix-login
 
 An agent that creates worktrees should run these two commands when it is
 done with one.
+
+`compose list` and `compose prune` also work in a worktree whose Compose
+files cannot run next to another stack, such as one that still sets
+`container_name`, so you can always remove what a worktree left. They run
+no plugin hooks there.
 
 ## Share one database server
 

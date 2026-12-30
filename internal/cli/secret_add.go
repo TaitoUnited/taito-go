@@ -802,7 +802,7 @@ func (adding *secretAdding) store(
 	case adding.method.Manual():
 		// Without a terminal the value comes from stdin, as it does for
 		// secret write.
-		data, err := io.ReadAll(app.Stdin)
+		data, err := app.readPiped(ctx, app.Stdin, "--from-env ENV")
 
 		if err != nil {
 			return "", fmt.Errorf("read secret input: %w", err)

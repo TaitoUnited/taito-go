@@ -340,6 +340,12 @@ func (app *App) runWorkflow(
 		}
 	}
 
+	for _, step := range plan.Steps {
+		if err := app.refuseTerraformQuestion(cmd, step.Commands); err != nil {
+			return err
+		}
+	}
+
 	for _, note := range plan.Notes {
 		writeNote(app.Stderr, ui.Warn, "%s", note)
 	}

@@ -197,6 +197,12 @@ func run(ctx context.Context, app *App, args []string) error {
 	root := newRoot(app)
 	app.args = args
 
+	// A command line that is only checked against the policy need not be
+	// complete: what it would change is known without its arguments.
+	if app.checkOnly {
+		anyArguments(root)
+	}
+
 	// The options before the command tell which checkout the command is
 	// for, with --worktree. They are read before the configuration is,
 	// which routing reads for a short form: the short form of a command
@@ -311,5 +317,17 @@ func quotedCommand(root *cobra.Command, args []string) error {
 		Command: rootName,
 		Err: fmt.Errorf("the command %q is one word; pass its words separately:\n  %s",
 			words[0], process.QuoteArgs(slices.Concat([]string{rootName}, split))),
+	}
+}
+
+// anyArguments lets every command of the tree under cmd take any number
+// of arguments.
+func anyArguments(cmd *cobra.Command) {
+	if cmd.Args != nil {
+		cmd.Args = cobra.ArbitraryArgs
+	}
+
+	for _, sub := range cmd.Commands() {
+		anyArguments(sub)
 	}
 }

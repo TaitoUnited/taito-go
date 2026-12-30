@@ -177,3 +177,23 @@ func TestHelmReportsAnUnknownReleaseBeforeTheCluster(t *testing.T) {
 		t.Fatalf("no cluster: %v", err)
 	}
 }
+
+func TestTerraformAsks(t *testing.T) {
+	for options, want := range map[string]string{
+		"":                                  "apply",
+		"-auto-approve":                     "",
+		"--auto-approve":                    "",
+		"-auto-approve=true":                "",
+		"-auto-approve=false":               "apply",
+		"-auto-approve -auto-approve=false": "apply",
+		"-var name=-auto-approve":           "apply",
+	} {
+		command := process.New(
+			"",
+			slices.Concat([]string{"terraform", "apply"}, strings.Fields(options))...)
+
+		if got := TerraformAsks([]process.Command{command}); got != want {
+			t.Errorf("%q: %q, want %q", options, got, want)
+		}
+	}
+}

@@ -33,6 +33,7 @@ const (
 	TaitoInstance       = "TAITO_INSTANCE"
 	taitoPortPrefix     = "TAITO_PORT_"
 	taitoDatabasePrefix = "TAITO_DATABASE_"
+	taitoLinkPrefix     = "TAITO_LINK_"
 )
 
 // DestroyImageTag is the TAITO_IMAGE_TAG of a Terraform destroy without
@@ -84,6 +85,14 @@ var TaitoValues = []TaitoValue{
 			"linked git worktree, for each service that publishes one. `<SERVICE>` is formed as `<DB>` " +
 			"is. Not set in the main checkout: read it with the port of the main checkout as the " +
 			"default, such as `${TAITO_PORT_WEB:-3000}`.",
+	},
+	{
+		taitoLinkPrefix + "<LINK>",
+		"`links.LINK.url`",
+		"The URL of a link in the environment, such as `http://localhost:3100` in `TAITO_LINK_WEB` " +
+			"in a linked git worktree, for each link that the environment has. `<LINK>` is formed as " +
+			"`<DATABASE>` is. Not set in `local` for a link with `envSuffix: required`, and not for " +
+			"links whose names give the same value, such as `web-app` and `web_app`.",
 	},
 	{
 		TaitoNamespace,
@@ -154,6 +163,17 @@ func (config Effective) TaitoValues() map[string]string {
 		}
 	}
 
+	for value, name := range linkValues(config.Links) {
+		link := config.Links[name]
+
+		// Local has no URL for such a link: see the open command.
+		if link.EnvSuffix == "required" && config.Environment == LocalEnvironment {
+			continue
+		}
+
+		values[value] = link.URL
+	}
+
 	for name, db := range config.Databases {
 		prefix := taitoDatabasePrefix + TaitoDatabaseSegment(name)
 		values[prefix+"_HOST"] = db.Host
@@ -192,7 +212,8 @@ func (config Effective) ProjectValues(imageTag string) map[string]string {
 }
 
 // validateTaitoValues refuses databases whose names give the same
-// TAITO_DATABASE_ values, such as report-db and report_db.
+// TAITO_DATABASE_ values, such as report-db and report_db, and links whose
+// names give the same TAITO_LINK_ value.
 func (data config) validateTaitoValues() error {
 	segments := map[string]string{}
 
@@ -224,4 +245,53 @@ func (data config) validateTaitoValues() error {
 	}
 
 	return errors.Join(problems...)
+}
+
+// linkValues returns the TAITO_LINK_ value of each link, by the name of
+// the value. Links whose names give the same value, such as web-app and
+// web_app, get none, as nothing tells which of them a reader means.
+func linkValues(links map[string]Link) map[string]string {
+	values, shared := map[string]string{}, map[string]bool{}
+
+	for name := range links {
+		value := taitoLinkPrefix + TaitoDatabaseSegment(name)
+
+		if _, taken := values[value]; taken {
+			shared[value] = true
+		}
+
+		values[value] = name
+	}
+
+	for value := range shared {
+		delete(values, value)
+	}
+
+	return values
+}
+
+// LinkWarnings names the links that get no TAITO_LINK_ value, as the
+// name of another link gives the same one.
+func (file File) LinkWarnings() []string {
+	base, _ := file.ResolveBase("")
+	groups := map[string][]string{}
+
+	for _, name := range slices.Sorted(maps.Keys(base.Links)) {
+		value := taitoLinkPrefix + TaitoDatabaseSegment(name)
+		groups[value] = append(groups[value], name)
+	}
+
+	var warnings []string
+
+	for _, value := range slices.Sorted(maps.Keys(groups)) {
+		if names := groups[value]; len(names) > 1 {
+			warnings = append(warnings, fmt.Sprintf(
+				"the links %s would all get the value %s, so none of them gets it: rename them to use it",
+				strings.Join(names, ", "),
+				value,
+			))
+		}
+	}
+
+	return warnings
 }

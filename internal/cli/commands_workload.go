@@ -21,6 +21,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 func (app *App) composeCommand() *cobra.Command {
@@ -204,8 +205,12 @@ func (app *App) composeCommand() *cobra.Command {
 			short: "Follow the logs of a service",
 			args:  cobra.ExactArgs(1),
 			build: service,
-			flags: index,
-			long:  "Logs prints the last 400 log lines of a service and follows new ones until Ctrl-C.",
+			flags: func(flags *pflag.FlagSet, request *compose.Request, options *composeOptions) {
+				index(flags, request, options)
+				options.follow.flags(flags)
+			},
+			long: "Logs prints the last 400 log lines of a service and follows new ones until Ctrl-C.\n" +
+				followHelp,
 			example: examples(
 				rootName+" compose logs server",
 				rootName+" compose logs --index 1 server",
@@ -302,6 +307,16 @@ func (app *App) composeCommand() *cobra.Command {
 
 				request.Action = name
 
+				if name == "logs" {
+					follow, err := app.follows(cmd, options.follow)
+
+					if err != nil {
+						return err
+					}
+
+					request.NoFollow = !follow
+				}
+
 				if action.build != nil {
 					action.build(request, args)
 				}
@@ -332,6 +347,50 @@ type composeOptions struct {
 	yes bool
 	// prod sets the dockerfile variable to Dockerfile.build.
 	prod bool
+	// follow tells whether logs follows new lines.
+	follow followOptions
+}
+
+// followOptions are the options of a logs command that tell whether it
+// follows new lines.
+type followOptions struct{ follow, noFollow bool }
+
+func (options *followOptions) flags(flags *pflag.FlagSet) {
+	flags.BoolVar(&options.follow, "follow", false,
+		"follow new lines until Ctrl-C; the default, unless an AI agent runs the command")
+	flags.BoolVar(&options.noFollow, "no-follow", false, "print the past lines and exit")
+}
+
+// followHelp is the part of the help of a logs command on following.
+const followHelp = "--no-follow stops after the past lines. An AI agent gets the past lines only, as a command\n" +
+	"that follows never ends: --follow follows for it too."
+
+// follows tells whether a logs command follows new lines: it does unless
+// --no-follow says otherwise, or an AI agent runs it without --follow,
+// which is told once on stderr.
+func (app *App) follows(cmd *cobra.Command, options followOptions) (bool, error) {
+	switch {
+	case options.follow && options.noFollow:
+		return false, usageErrorf(cmd, "--follow and --no-follow exclude each other")
+	case options.noFollow:
+		return false, nil
+	case options.follow:
+		return true, nil
+	}
+
+	if agent, _ := agentDetected(environ()); !agent {
+		return true, nil
+	}
+
+	if !app.plan {
+		writeNote(
+			app.Stderr,
+			ui.Muted,
+			"Printing the past lines only, as an AI agent runs the command; --follow follows new ones.",
+		)
+	}
+
+	return false, nil
 }
 
 // runComposeCommand plans request, a request of the compose commands, and
@@ -578,8 +637,8 @@ func remoteDockerEngine(host string) string {
 
 func (app *App) cloudRunCommand() *cobra.Command {
 	var (
-		logs     cloudrun.LogOptions
-		noFollow bool
+		logs   cloudrun.LogOptions
+		follow followOptions
 	)
 
 	action := func(use, short string, args cobra.PositionalArgs, example string) *cobra.Command {
@@ -598,8 +657,7 @@ func (app *App) cloudRunCommand() *cobra.Command {
 
 				flags.DurationVar(&logs.Since, "since", 24*time.Hour,
 					"how far back the past entries go, such as 30m or 2h")
-				flags.BoolVar(&noFollow, "no-follow", false,
-					"print the past entries and exit")
+				follow.flags(flags)
 			},
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 				target := ""
@@ -612,7 +670,15 @@ func (app *App) cloudRunCommand() *cobra.Command {
 					return usageErrorf(cmd, "--since must be positive, such as 30m")
 				}
 
-				logs.Follow = !noFollow
+				if cmd.Name() == "logs" {
+					follows, err := app.follows(cmd, follow)
+
+					if err != nil {
+						return err
+					}
+
+					logs.Follow = follows
+				}
 
 				return app.runCloudRun(cmd, config, target, logs)
 			},
@@ -656,8 +722,8 @@ func (app *App) cloudRunCommand() *cobra.Command {
 		),
 		described(
 			"Logs prints the last 400 log entries of one service, oldest first, from the last 24 hours or\n"+
-				"--since, and follows new ones until Ctrl-C. --no-follow stops after the past entries. It reads\n"+
-				"them from Cloud Logging with gcloud every few seconds, so a new entry shows with a short delay.\n\n"+
+				"--since, and follows new ones until Ctrl-C. It reads them from Cloud Logging with gcloud every\n"+
+				"few seconds, so a new entry shows with a short delay.\n"+followHelp+"\n\n"+
 				"A line has the time in UTC, the severity and the message: the text of the entry, or message or\n"+
 				"msg of a structured (JSON) entry, or the whole JSON when it has neither.",
 			action("logs TARGET", "Follow the logs of a service", cobra.ExactArgs(1), examples(
@@ -826,6 +892,11 @@ func (app *App) kubernetesCommand() *cobra.Command {
 			plan:        true,
 			remote:      true,
 			targets:     kubernetesTargets,
+			flags: func(flags *pflag.FlagSet) {
+				if strings.HasPrefix(use, "logs ") {
+					new(followOptions).flags(flags)
+				}
+			},
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 				return app.runKubernetes(cmd, config, args[0], args[1:])
 			},
@@ -904,7 +975,7 @@ func (app *App) kubernetesCommand() *cobra.Command {
 		),
 		described(
 			"Logs describes a pod of a target, then prints its last 100 log lines and follows new ones until\n"+
-				"Ctrl-C. Without INDEX it picks a pod that is not running when there is one, so that a failing pod\n"+
+				"Ctrl-C. "+followHelp+" Without INDEX it picks a pod that is not running when there is one, so that a failing pod\n"+
 				"is shown first. CONTAINER selects another container than the container of the target.",
 			workload(
 				"logs TARGET [INDEX] [CONTAINER]",
@@ -1118,10 +1189,28 @@ func (app *App) runKubernetesPod(
 		return asUsageError(cmd, err)
 	}
 
+	var follow *bool
+
+	if operation == "logs" {
+		var options followOptions
+
+		options.follow, _ = cmd.Flags().GetBool("follow")
+		options.noFollow, _ = cmd.Flags().GetBool("no-follow")
+
+		follows, err := app.follows(cmd, options)
+
+		if err != nil {
+			return err
+		}
+
+		request.NoFollow, follow = !follows, &follows
+	}
+
 	if app.plan {
 		return app.writeKubernetesPlan(config, scope, operation, alias, kubePlan{
 			Selector: target.Selector, Container: target.Container,
 			Index: &request.Index, ExplicitIndex: request.Indexed, Arguments: request.Args,
+			Follow: follow,
 		})
 	}
 

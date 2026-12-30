@@ -715,7 +715,7 @@ func (app *App) secretValue(
 
 	switch {
 	case options.fromFile != "":
-		input, err = app.readValueFile(options.fromFile)
+		input, err = app.readValueFile(ctx, options.fromFile)
 	case method.Type == "file":
 		input, err = app.askValueFile(ctx, item.alias)
 	default:
@@ -738,9 +738,9 @@ func (app *App) secretValue(
 }
 
 // readValueFile reads the file of --from-file, or stdin for "-".
-func (app *App) readValueFile(path string) ([]byte, error) {
+func (app *App) readValueFile(ctx context.Context, path string) ([]byte, error) {
 	if path == "-" {
-		data, err := io.ReadAll(app.Stdin)
+		data, err := app.readPiped(ctx, app.Stdin, "--from-file PATH")
 
 		if err != nil {
 			return nil, fmt.Errorf("read secret input: %w", err)

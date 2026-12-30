@@ -180,6 +180,10 @@ func (app *App) terraformCommand() *cobra.Command {
 					ops.ApproveTerraform(commands)
 				}
 
+				if err == nil {
+					err = app.refuseTerraformQuestion(cmd, commands)
+				}
+
 				return commands, err
 			},
 		})

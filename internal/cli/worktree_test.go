@@ -182,6 +182,7 @@ func TestWorktreeStack(t *testing.T) {
 	for _, want := range []string{
 		"TAITO_INSTANCE = 1", "TAITO_PORT_WEB = 3100", "TAITO_PORT_DB = 5533",
 		"TAITO_COMPOSE_PROJECT = shop-fix-login", "TAITO_DATABASE_APP_PORT = 5533",
+		"TAITO_LINK_WEB = http://localhost:3100/admin", "TAITO_LINK_DOCS = https://example.com:3000",
 		"fix-login (instance 1): each port of the main checkout plus 100",
 	} {
 		if !strings.Contains(explain.stdout, want) {
@@ -266,6 +267,21 @@ func TestWorktreeSettings(t *testing.T) {
 	if got.err == nil || !strings.Contains(got.err.Error(), "sets container_name") ||
 		!strings.Contains(got.err.Error(), "compose.worktrees.enabled to false") {
 		t.Errorf("container_name: %v", got.err)
+	}
+
+	// Its stack can still be listed and removed, which runs nothing of it.
+	if got := runIn(t, directory, "", nil, "compose", "list"); got.err != nil ||
+		!strings.Contains(got.stdout, "fix-login (here)") {
+		t.Errorf("list with container_name: %s, %v", got.stdout, got.err)
+	}
+
+	pruned := runIn(
+		t, filepath.Join(parent, "main"), "", nil, "-w", "fix-login", "compose", "prune", "--yes",
+	)
+
+	if pruned.err != nil || !strings.Contains(pruned.stdout, "Removed the stack of fix-login") ||
+		!strings.Contains(pruned.runner.Text(), "--project-name shop-fix-login down") {
+		t.Errorf("prune with container_name: %s, %v", pruned.stdout, pruned.err)
 	}
 
 	// TAITO_INSTANCE numbers a checkout by hand, and 0 is the main checkout.

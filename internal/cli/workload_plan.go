@@ -48,6 +48,8 @@ type kubePlan struct {
 	Arguments     []string `json:"arguments,omitempty"`
 	AllNamespaces bool     `json:"allNamespaces,omitempty"`
 	All           bool     `json:"all,omitempty"`
+	// Follow tells whether logs follows new lines.
+	Follow *bool `json:"follow,omitempty"`
 }
 
 func newWorkloadPlan(config project.Effective, provider, action, target string) workloadPlan {
@@ -161,6 +163,13 @@ func (plan workloadPlan) writeText(out io.Writer) error {
 
 		if len(kubernetes.Arguments) != 0 {
 			text.line("Arguments", fmt.Sprintf("%q", kubernetes.Arguments))
+		}
+
+		if kubernetes.Follow != nil {
+			text.line(
+				"Follow",
+				map[bool]string{true: "new lines, until Ctrl-C", false: "no"}[*kubernetes.Follow],
+			)
 		}
 	}
 

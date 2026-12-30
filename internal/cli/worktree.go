@@ -176,6 +176,12 @@ func (app *App) applyWorktree(
 
 	config, err = ops.ApplyWorktree(config, tree, entry, shared)
 
+	// The names of the stack are known also when its ports are not: a
+	// command that lists or removes it needs no more.
+	if err != nil && app.anyStack && config.Worktree != nil {
+		err, app.unmoved = nil, true
+	}
+
 	if err != nil || config.Worktree == nil {
 		return config, err
 	}

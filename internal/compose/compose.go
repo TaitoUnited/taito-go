@@ -56,9 +56,11 @@ type Request struct {
 	Service string
 	// Services are the services of the deploy action; none means every
 	// service.
-	Services      []string
-	Index         int
-	Command       []string
+	Services []string
+	Index    int
+	Command  []string
+	// NoFollow ends the logs action after the past lines.
+	NoFollow      bool
 	Clean         bool
 	Detach        bool
 	RemoveVolumes bool
@@ -294,8 +296,15 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 
 		return []process.Command{invocation(append(args, paths...)...)}, nil
 	case "logs":
-		return []process.Command{invocation("logs", "--follow", "--tail", "400",
-			"--index", strconv.Itoa(request.Index+1), "--", request.Service)}, nil
+		args := []string{"logs", "--follow", "--tail", "400"}
+
+		if request.NoFollow {
+			args = []string{"logs", "--tail", "400"}
+		}
+
+		args = append(args, "--index", strconv.Itoa(request.Index+1), "--", request.Service)
+
+		return []process.Command{invocation(args...)}, nil
 	case "restart":
 		if request.Service != "" {
 			return []process.Command{invocation("restart", request.Service)}, nil

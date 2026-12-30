@@ -159,7 +159,7 @@ Describe a pod and follow its logs.
 
 <CommandAlias command={"taito-go kubernetes logs --env ENV TARGET [INDEX] [CONTAINER]"} aliases={["taito-go logs[:TARGET][:ENV] [INDEX]"]} />
 
-Logs describes a pod of a target, then prints its last 100 log lines and follows new ones until Ctrl-C. Without `INDEX` it picks a pod that is not running when there is one, so that a failing pod is shown first. `CONTAINER` selects another container than the container of the target.
+Logs describes a pod of a target, then prints its last 100 log lines and follows new ones until Ctrl-C. `--no-follow` stops after the past lines. An AI agent gets the past lines only, as a command that follows never ends: `--follow` follows for it too. Without `INDEX` it picks a pod that is not running when there is one, so that a failing pod is shown first. `CONTAINER` selects another container than the container of the target.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -176,6 +176,13 @@ Runs the hooks of plugins that name `kubernetes logs`; see [Add a hook](/extend/
 | `TARGET` | yes | A target of `kubernetes.targets`. |
 | `[INDEX]` | no | The pod of the target, starting at zero, in name order of the running pods. Defaults to 0. |
 | `[CONTAINER]` | no | A container of the pod. Defaults to the container of the target. |
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--follow` | - | boolean | - | Follow new lines until Ctrl-C; the default, unless an AI agent runs the command. |
+| `--no-follow` | - | boolean | - | Print the past lines and exit. |
 
 **Examples**
 

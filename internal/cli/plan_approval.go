@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -213,6 +214,7 @@ func (app *App) currentPlan(ctx context.Context, forwarded int) ([]string, strin
 	sub := &App{
 		Stdin: strings.NewReader(""), Stdout: &out, Stderr: io.Discard,
 		Runner: app.rawRunner, Dir: app.Dir, nested: true, cachedPlugins: app.cachedPlugins,
+		unanswered: !stdinIsTerminal(app.Stdin),
 	}
 
 	if err := run(ctx, sub, slices.Concat([]string{"--plan"}, args)); err != nil {
@@ -249,21 +251,30 @@ func (app *App) expectPlan(ctx context.Context, root string, forwarded int) (pla
 // takePlanApproval tells whether a person approved the plan that the
 // command line of app has now, and uses the approval up. id is the name
 // of the plan, or empty for a command that cannot plan.
-func (app *App) takePlanApproval(ctx context.Context, root string, forwarded int) (bool, string) {
+//
+// The error is that of a command that would stop for a question after the
+// approval: it is refused before a person is asked.
+func (app *App) takePlanApproval(
+	ctx context.Context,
+	root string,
+	forwarded int,
+) (bool, string, error) {
 	record, err := app.expectPlan(ctx, root, forwarded)
 
-	if err != nil {
-		return false, ""
+	// A command that cannot plan has no plan to approve: only the refusal
+	// of a question is an error.
+	if question := (questionError{}); !errors.As(err, &question) {
+		err = nil
 	}
 
-	if record.Approved.IsZero() {
-		return false, record.ID
+	if err != nil || record.Approved.IsZero() {
+		return false, record.ID, err
 	}
 
 	// The approval is for one run: of the commands that take it at once,
 	// one gets it.
 	if _, claimed := claimRecord(planPath(record.ID)); !claimed {
-		return false, record.ID
+		return false, record.ID, nil
 	}
 
 	if now().After(record.Approved) {
@@ -271,10 +282,10 @@ func (app *App) takePlanApproval(ctx context.Context, root string, forwarded int
 		record.Approved = time.Time{}
 		_ = writePlanRecord(record)
 
-		return false, record.ID
+		return false, record.ID, nil
 	}
 
-	return true, record.ID
+	return true, record.ID, nil
 }
 
 // approveHint tells an agent how the person approves the plan of id.

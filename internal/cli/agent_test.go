@@ -1,9 +1,17 @@
 package cli
 
 import (
+	"context"
 	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 const agentConfig = `version: 1
@@ -253,5 +261,302 @@ func TestAgentsIsRootOnly(t *testing.T) {
 	if out.err == nil ||
 		!strings.Contains(out.stdout+out.stderr+out.err.Error(), "cannot set agents") {
 		t.Errorf("err = %v\n%s%s", out.err, out.stdout, out.stderr)
+	}
+}
+
+// An agent gets the past lines of a log, as a command that follows never
+// ends, and Terraform never asks it a question that it cannot answer.
+func TestAgentCommandsDoNotWait(t *testing.T) {
+	const config = `version: 1
+name: shop
+agents:
+  allow: [dev]
+deployments:
+  terraform:
+    app: {directory: infra}
+environments:
+  local:
+    compose: {files: [compose.yaml]}
+  dev: {}
+`
+
+	plan := func(args ...string) string {
+		t.Helper()
+
+		out := invokeWith(t, &processtest.Runner{}, config, append([]string{"--plan"}, args...)...)
+
+		if out.err != nil {
+			t.Fatal(out.err)
+		}
+
+		return out.stdout
+	}
+
+	if got := plan("compose", "logs", "web"); !strings.Contains(got, "logs --follow --tail 400") {
+		t.Errorf("a person follows the logs:\n%s", got)
+	}
+
+	if got := plan("compose", "logs", "--no-follow", "web"); strings.Contains(got, "--follow") {
+		t.Errorf("--no-follow:\n%s", got)
+	}
+
+	if out := invokeWith(t, &processtest.Runner{}, config,
+		"compose", "logs", "--follow", "--no-follow", "web"); out.err == nil {
+		t.Error("--follow with --no-follow passed")
+	}
+
+	asAgent(t, "CLAUDECODE=1")
+
+	if got := plan("compose", "logs", "web"); strings.Contains(got, "--follow") ||
+		!strings.Contains(got, "logs --tail 400") {
+		t.Errorf("an agent gets the past lines:\n%s", got)
+	}
+
+	if got := plan("compose", "logs", "--follow", "web"); !strings.Contains(got, "logs --follow") {
+		t.Errorf("--follow for an agent:\n%s", got)
+	}
+
+	out := invokeWith(t, &processtest.Runner{}, config, "compose", "logs", "web")
+
+	if out.err != nil || !strings.Contains(out.stderr, "--follow follows new ones") {
+		t.Errorf("no note for the agent: %q, %v", out.stderr, out.err)
+	}
+
+	// Terraform would plan and then fail on its question.
+	out = invokeWith(t, &processtest.Runner{}, config,
+		"terraform", "module", "apply", "--env", "dev", "app")
+
+	if out.err == nil || len(out.runner.Calls) != 0 ||
+		!strings.Contains(out.err.Error(), "pass --yes") {
+		t.Errorf("apply without --yes: %v\n%v", out.err, out.runner.Lines())
+	}
+
+	out = invokeWith(t, &processtest.Runner{}, config,
+		"terraform", "module", "apply", "--env", "dev", "--yes", "app")
+
+	if out.err != nil || len(out.runner.Calls) != 2 {
+		t.Errorf("apply with --yes: %v\n%v", out.err, out.runner.Lines())
+	}
+}
+
+// The shell of an agent program may leave stdin open and empty: a command
+// that reads a value from it gives up, and tells how to give the value.
+func TestAgentStdinDoesNotWaitForEver(t *testing.T) {
+	previous := stdinWait
+	stdinWait = 20 * time.Millisecond
+
+	t.Cleanup(func() { stdinWait = previous })
+
+	reader, writer := io.Pipe()
+
+	t.Cleanup(func() { _ = writer.Close() })
+
+	app := &App{Stdin: reader}
+
+	// A person may take their time.
+	done := make(chan error, 1)
+
+	go func() {
+		data, err := app.readPiped(context.Background(), reader, "--file PATH")
+
+		if err == nil && string(data) != "value" {
+			err = errors.New("read " + string(data))
+		}
+
+		done <- err
+	}()
+
+	time.Sleep(60 * time.Millisecond)
+
+	_, _ = writer.Write([]byte("value"))
+	_ = writer.Close()
+
+	if err := <-done; err != nil {
+		t.Errorf("a person: %v", err)
+	}
+
+	asAgent(t, "CLAUDECODE=1")
+
+	reader, writer = io.Pipe()
+	app = &App{Stdin: reader}
+
+	t.Cleanup(func() { _ = writer.Close() })
+
+	_, err := app.readPiped(context.Background(), reader, "--file PATH")
+
+	if err == nil || !strings.Contains(err.Error(), "give it with --file PATH") {
+		t.Errorf("an agent with an empty stdin: %v", err)
+	}
+
+	// A value that is piped arrives.
+	app = &App{Stdin: strings.NewReader("piped")}
+
+	if data, err := app.readPiped(context.Background(), app.Stdin, "--file PATH"); err != nil ||
+		string(data) != "piped" {
+		t.Errorf("piped: %q, %v", data, err)
+	}
+}
+
+// An agent reads the result of a command that changes an environment in
+// a line, and finds the output of the tools in a file.
+func TestAgentGetsADigestOfToolOutput(t *testing.T) {
+	const config = `version: 1
+name: shop
+agents:
+  allow: [dev]
+deployments:
+  terraform:
+    app: {directory: infra}
+environments:
+  dev: {}
+`
+
+	noisy := strings.Repeat("aws_thing.x: Creating...\n", 30)
+	apply := func(fails bool, args ...string) result {
+		t.Helper()
+
+		runner := &processtest.Runner{}
+
+		if fails {
+			runner.On("terraform", "apply").Returns(noisy).Fails(1, "Error: no quota\n")
+		} else {
+			runner.On("terraform", "apply").Returns(noisy)
+		}
+
+		return invokeWith(t, runner, config,
+			append(args, "terraform", "module", "apply", "--env", "dev", "--yes", "app")...)
+	}
+
+	if out := apply(false); out.err != nil || !strings.Contains(out.stdout, "Creating...") {
+		t.Errorf("a person reads the output of the tools: %q, %v", out.stdout, out.err)
+	}
+
+	asAgent(t, "CLAUDECODE=1")
+
+	out := apply(false)
+
+	if out.err != nil || out.stdout != "" ||
+		!strings.Contains(out.stderr, "terraform module apply succeeded in") ||
+		!strings.Contains(
+			out.stderr,
+			"(30 lines) is in ",
+		) || strings.Contains(out.stderr, "Creating") {
+		t.Errorf("success: %q, %q, %v", out.stdout, out.stderr, out.err)
+	}
+
+	out = apply(true)
+
+	if out.err == nil || out.stdout != "" ||
+		!strings.Contains(out.stderr, "terraform module apply failed after") ||
+		!strings.Contains(out.stderr, "Error: no quota") ||
+		strings.Count(out.stderr, "Creating...") > digestTail {
+		t.Errorf("failure: %q, %q, %v", out.stdout, out.stderr, out.err)
+	}
+
+	// --verbose prints the output as it comes, and a plan has none.
+	if out := apply(false, "--verbose"); !strings.Contains(out.stdout, "Creating...") ||
+		strings.Contains(out.stderr, "succeeded in") {
+		t.Errorf("--verbose: %q, %q", out.stdout, out.stderr)
+	}
+
+	if out := apply(false, "--plan"); strings.Contains(out.stderr, "succeeded in") {
+		t.Errorf("--plan: %q", out.stderr)
+	}
+}
+
+// A command that would stop for the question of Terraform is refused
+// before a person is asked for an approval, so that none is spent on it.
+func TestAgentQuestionComesBeforeTheApproval(t *testing.T) {
+	const config = `version: 1
+name: shop
+agents:
+  allow: [dev]
+deployments:
+  terraform:
+    app: {directory: infra}
+    quiet: {directory: infra, applyOptions: [--auto-approve]}
+environments:
+  dev: {}
+  stag: {}
+`
+
+	asAgent(t, "CLAUDECODE=1")
+
+	out := invokeWith(t, &processtest.Runner{}, config,
+		"terraform", "module", "apply", "--env", "stag", "app")
+
+	if out.err == nil || !strings.Contains(out.err.Error(), "pass --yes") ||
+		strings.Contains(
+			out.err.Error(),
+			"-auto-approve",
+		) || strings.Contains(out.stderr, "approve") {
+		t.Errorf("apply without --yes in stag: %v\n%s", out.err, out.stderr)
+	}
+
+	// With --yes the plan waits for the person, as before.
+	out = invokeWith(t, &processtest.Runner{}, config,
+		"terraform", "module", "apply", "--env", "stag", "--yes", "app")
+
+	if out.err == nil || !strings.Contains(out.stderr+out.err.Error(), "approve") {
+		t.Errorf("apply with --yes in stag: %v\n%s", out.err, out.stderr)
+	}
+
+	// The plan of the agent tells what the run needs.
+	out = invokeWith(t, &processtest.Runner{}, config,
+		"--plan", "terraform", "module", "apply", "--env", "dev", "app")
+
+	if out.err != nil || !strings.Contains(out.stderr, "pass --yes") {
+		t.Errorf("plan without --yes: %v\n%s", out.err, out.stderr)
+	}
+
+	// An option of the module answers the question in each of its forms.
+	out = invokeWith(t, &processtest.Runner{}, config,
+		"terraform", "module", "apply", "--env", "dev", "quiet")
+
+	if out.err != nil {
+		t.Errorf("a module with --auto-approve: %v", out.err)
+	}
+}
+
+func TestDigestReadsErrorsAndOutputs(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tools.log")
+	text := "aws_api.error_page: Creating...\n│ Error: quota exceeded\n" +
+		strings.Repeat("noise\n", 30) + "psql:a.sql:3: ERROR:  syntax\n" +
+		"Apply complete!\n\nOutputs:\n\nurl = \"https://example.com\"\n"
+
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	read := (&digest{path: path}).read()
+
+	if read.lines != 38 || len(read.tail) != digestTail ||
+		!slices.Equal(read.errors, []string{"│ Error: quota exceeded"}) ||
+		!slices.Equal(read.outputs, []string{`url = "https://example.com"`}) {
+		t.Errorf("read: %+v", read)
+	}
+}
+
+// The tools of the database commands write to the digest too, and a
+// repository without the ignore rule of Taito does not see the logs.
+func TestAgentDigestCoversDatabaseTools(t *testing.T) {
+	const config = `version: 1
+name: shop
+databases:
+  app: {dialect: postgres, host: db, name: demo, user: admin, passwordEnv: TAITO_TEST_DB_PASSWORD}
+`
+
+	t.Setenv("TAITO_TEST_DB_PASSWORD", "import-password")
+	asAgent(t, "CLAUDECODE=1")
+
+	runner := &processtest.Runner{}
+	runner.On("psql").Returns("INSERT 0 1\nINSERT 0 1\n")
+
+	out := invokeWith(t, runner, config, "database", "import", "--yes", "app", "fix.sql")
+
+	if out.err != nil || out.stdout != "" ||
+		!strings.Contains(out.stderr, "database import succeeded") ||
+		!strings.Contains(out.stderr, "(2 lines)") {
+		t.Errorf("import: %q, %q, %v", out.stdout, out.stderr, out.err)
 	}
 }

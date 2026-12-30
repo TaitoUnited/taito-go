@@ -4,6 +4,22 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### AI agents
+
+From the ranking that the agent of a migrated project made of its 107 sessions.
+
+- **An agent gets the result of a command in one line.** When an AI agent runs a command that changes an environment (`deploy`, `environment apply`, `database migrate deploy`, `terraform module apply` and the like) without a terminal, the output of its tools goes to a file under `.taito/tmp/logs/`, which Git ignores. Success prints one line and the outputs of Terraform; a failure prints the lines that report an error, the last 20 lines and the path. `--verbose` prints the output as it comes; a person, a plan and a dry run get it as before.
+- **`logs` ends for an agent.** `compose logs`, `kubernetes logs` and `cloud-run logs` print the past lines and exit when an AI agent runs them. New: `--follow` and, for the first two, `--no-follow`. The plan of `kubernetes logs` tells whether it follows.
+- **No question that an agent cannot answer.** A workflow or `terraform module apply` whose Terraform would ask for a confirmation stops before anything runs, and before a person is asked to approve its plan, and names `--yes`. `secret write`, `secret add` and `secret generate --from-file -` give up after a minute when the stdin of an agent stays empty.
+- **`agent check` decides a command line without its arguments** by its command and environment: `taito-go deploy --env prod` is `deny` or `ask`, where it was `none`. The complete command can get a stricter decision.
+
+### Commands
+
+- **New value: `TAITO_LINK_<LINK>`**, the URL of each link of the environment, with the port of the git worktree in a linked one. Tasks, Compose files and plugins get it like the other `TAITO_*` values. Links whose names give the same value, such as `web-app` and `web_app`, get none, and `config validate` warns about them. A link with `envSuffix: required` has none in `local`.
+- **`compose list` and `compose prune` work in a worktree whose Compose files cannot run**, such as one that sets `container_name`, so its stack can always be removed. They run no plugin hooks there.
+
 ## 1.0.0-preview.13
 
 ### Commands

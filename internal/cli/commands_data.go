@@ -358,7 +358,7 @@ func (app *App) runDatabase(
 		return app.planDatabase(config, alias, []process.Command{request.Command(connection)})
 	}
 
-	request.Runner, request.Streams = app.Runner, process.Terminal(app.Stdout)
+	request.Runner, request.Streams = app.Runner, app.terminalStreams()
 
 	ctx := cmd.Context()
 
@@ -792,7 +792,7 @@ func (app *App) runMigration(
 		Dialect:    db.Dialect,
 		Connection: connection,
 		Runner:     app.Runner,
-		Streams:    process.Terminal(app.Stdout),
+		Streams:    app.terminalStreams(),
 	}
 
 	if app.plan {
@@ -1613,7 +1613,7 @@ func (app *App) writeSecret(cmd *cobra.Command, alias, source, from string, crea
 		)
 	}
 
-	data, err := io.ReadAll(input)
+	data, err := app.readPiped(cmd.Context(), input, "--file PATH")
 
 	if err != nil {
 		return fmt.Errorf("read secret input: %w", err)

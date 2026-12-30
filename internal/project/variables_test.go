@@ -299,6 +299,7 @@ func TestTaitoValues(t *testing.T) {
 		"TAITO_DATABASE_REPORT_DB_PORT": "5432",
 		"TAITO_DATABASE_REPORT_DB_NAME": "shop_local",
 		"TAITO_DATABASE_REPORT_DB_USER": "shop_local",
+		"TAITO_LINK_APP":                "http://localhost:8080/",
 	}
 
 	if got := local.TaitoValues(); !maps.Equal(got, want) {
@@ -325,6 +326,7 @@ func TestTaitoValuesAreTheDocumentedSet(t *testing.T) {
 	for _, value := range TaitoValues {
 		documented = append(documented, strings.NewReplacer(
 			"<DATABASE>", "REPORT_DB", "<SERVICE>", "WEB_APP", "<IMAGE>", "API_SERVER",
+			"<LINK>", "APP",
 		).Replace(value.Name))
 
 		if !strings.HasPrefix(value.Name, TaitoPrefix) || value.From == "" ||
@@ -452,5 +454,41 @@ func TestHelmRenderSettings(t *testing.T) {
 
 	if err := check(base + "render: {files: [scripts/helm.yaml]}}}}"); err != nil {
 		t.Error(err)
+	}
+}
+
+// Links whose names give the same value get none, with a warning, and a
+// link that local has no URL for gets none there.
+func TestLinkValues(t *testing.T) {
+	file, err := parseConfig([]byte(`version: 1
+name: shop
+links:
+  api-docs: {url: "https://example.com/a"}
+  api_docs: {url: "https://example.com/b"}
+  logs: {url: "https://example.com/logs", envSuffix: required}
+  web: {url: "http://localhost:3000"}
+environments:
+  dev: {}
+`))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	local, _ := file.Resolve(LocalEnvironment)
+	dev, _ := file.Resolve("dev")
+	values := local.TaitoValues()
+
+	if _, set := values["TAITO_LINK_API_DOCS"]; set || values["TAITO_LINK_WEB"] == "" {
+		t.Errorf("local: %v", values)
+	}
+
+	if _, set := values["TAITO_LINK_LOGS"]; set || dev.TaitoValues()["TAITO_LINK_LOGS"] == "" {
+		t.Errorf("a link without a local URL: %v, %v", values, dev.TaitoValues())
+	}
+
+	if warnings := file.LinkWarnings(); len(warnings) != 1 ||
+		!strings.Contains(warnings[0], "api-docs, api_docs") {
+		t.Errorf("warnings: %q", warnings)
 	}
 }

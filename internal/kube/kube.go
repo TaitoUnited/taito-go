@@ -82,6 +82,8 @@ type Operation struct {
 	Index   int
 	Indexed bool
 	Args    []string
+	// NoFollow ends the logs action after the past lines.
+	NoFollow bool
 }
 
 func ParseOperation(operation string, args []string) (Operation, error) {
@@ -202,6 +204,10 @@ func (scope Scope) Run(
 		}
 
 		cmd := []string{"logs", "--follow", "--tail=100", pod.Metadata.Name}
+
+		if request.NoFollow {
+			cmd = []string{"logs", "--tail=100", pod.Metadata.Name}
+		}
 
 		if container != "" {
 			cmd = append(cmd, "--container", container)

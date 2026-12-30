@@ -128,10 +128,11 @@ func (app *App) worktreeStacks(
 
 func (app *App) composeListCommand() *cobra.Command {
 	return app.command(spec{
-		use:   "list",
-		short: "List the local stacks of the git worktrees of the repository",
-		args:  cobra.NoArgs,
-		json:  true,
+		use:      "list",
+		short:    "List the local stacks of the git worktrees of the repository",
+		anyStack: true,
+		args:     cobra.NoArgs,
+		json:     true,
 		long: "List shows the local stack of each checkout of the repository: the main checkout, and every\n" +
 			"linked git worktree in which a " + rootName + " command has run. For each it gives the name that\n" +
 			"--worktree takes, the number of the worktree, what the worktree adds to each port of the main\n" +
@@ -240,10 +241,11 @@ func (app *App) composePruneCommand() *cobra.Command {
 	yes := false
 
 	return app.command(spec{
-		use:   "prune",
-		short: "Remove the local stacks of git worktrees that are gone",
-		args:  cobra.NoArgs,
-		plan:  true,
+		use:      "prune",
+		anyStack: true,
+		short:    "Remove the local stacks of git worktrees that are gone",
+		args:     cobra.NoArgs,
+		plan:     true,
 		flags: func(flags *pflag.FlagSet) {
 			flags.BoolVar(&yes, "yes", false, "remove without asking")
 		},

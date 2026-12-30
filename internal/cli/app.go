@@ -73,10 +73,21 @@ type App struct {
 	// loadedWorktree is the worktree that the configuration was read for.
 	loadedWorktree string
 	checkOnly      bool
+	// anyStack is that of the command that runs: see spec.
+	anyStack bool
+	// unmoved marks the stack of a git worktree whose ports could not be
+	// moved, in a command with anyStack.
+	unmoved bool
+	// digest keeps the output of the tools of the command that runs, for
+	// an AI agent: see startDigest.
+	digest *digest
 	// rawRunner is the Runner as the App got it, for the commands that the
 	// App runs within itself, and nested marks an App that one runs.
 	rawRunner process.Runner
 	nested    bool
+	// unanswered marks the plan of a command whose stdin is not a
+	// terminal, so that nothing answers a question of its tools.
+	unanswered bool
 	// hooks are the plugin hooks of the command that runs.
 	hooks *commandPlugins
 	// zone is the configuration of the zone that a zone command resolved,
@@ -89,7 +100,22 @@ type App struct {
 }
 
 func (app *App) streams() process.IO {
+	// The output of the tools of an AI agent's command goes to a file.
+	if app.digest != nil {
+		return process.IO{Stdin: app.Stdin, Stdout: app.digest.file, Stderr: app.digest.file}
+	}
+
 	return process.IO{Stdin: app.Stdin, Stdout: app.Stdout, Stderr: app.Stderr}
+}
+
+// terminalStreams connects a tool that may ask its user, such as psql, to
+// the terminal of the process.
+func (app *App) terminalStreams() process.IO {
+	if app.digest != nil {
+		return process.IO{Stdin: os.Stdin, Stdout: app.digest.file, Stderr: app.digest.file}
+	}
+
+	return process.Terminal(app.Stdout)
 }
 
 func (app *App) jsonOutput() bool { return app.output == "json" }
@@ -357,6 +383,11 @@ type spec struct {
 	flags    func(*pflag.FlagSet)
 	targets  func(project.Effective) []string
 
+	// anyStack marks a command that runs no stack, and so works in a git
+	// worktree whose Compose files cannot run next to another stack: it
+	// lists the stacks or removes one.
+	anyStack bool
+
 	// Exactly one of run, runConfig and steps runs the command.
 	run func(cmd *cobra.Command, args []string) error
 	// runConfig runs the command with the configuration of the selected
@@ -461,10 +492,17 @@ func (app *App) runner(s spec) func(*cobra.Command, []string) error {
 		}
 	case s.runConfig != nil:
 		run = func(cmd *cobra.Command, args []string) error {
+			app.anyStack = s.anyStack
 			config, err := app.resolve()
 
 			if err != nil {
 				return err
+			}
+
+			// A stack that could not be moved has values of the main checkout
+			// among its own: no plugin gets them.
+			if app.unmoved {
+				return s.runConfig(cmd, args, config)
 			}
 
 			if app.hooks, err = app.commandPlugins(cmd, args, config); err != nil {
@@ -482,7 +520,9 @@ func (app *App) runner(s spec) func(*cobra.Command, []string) error {
 	}
 
 	checked := func(cmd *cobra.Command, args []string) error {
-		return app.environmentRequired(cmd, args, run(cmd, args))
+		report := app.startDigest(cmd)
+
+		return app.environmentRequired(cmd, args, report(run(cmd, args)))
 	}
 
 	if !s.passthrough {

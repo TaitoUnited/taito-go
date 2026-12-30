@@ -52,7 +52,7 @@ func (app *App) hintedStreams(commands []process.Command) (process.IO, func(erro
 		return streams, func(err error) error { return err }
 	}
 
-	watch := &conflictWatch{out: app.Stderr}
+	watch := &conflictWatch{out: streams.Stderr}
 	streams.Stderr = watch
 
 	return streams, func(err error) error {

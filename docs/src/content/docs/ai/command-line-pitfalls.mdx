@@ -1,6 +1,6 @@
 ---
 title: Command-line pitfalls
-description: The option order, environment names and interactive commands that coding agents get wrong with Taito.
+description: The option order, environment names and interactive commands that coding agents get wrong with Taito, and what Taito does differently for an agent.
 ---
 
 Agents guess command lines from other tools. These are the rules of Taito
@@ -23,6 +23,38 @@ that they get wrong most often.
 - **Some commands are interactive**: `database connect`, `compose shell`,
   `kubernetes shell` and `cloud-run shell` open a session and need a terminal.
   Use `compose exec` or `kubernetes exec` with a command instead.
+
+## What Taito does differently for an agent
+
+A command that waits or prints hundreds of lines costs an agent time and
+context. When Taito [detects an agent](/ai/agent-policy/#how-taito-detects-an-agent),
+it changes three things:
+
+- **`logs` prints the past lines and ends.** `compose logs`,
+  `kubernetes logs` and `cloud-run logs` follow new lines only with
+  `--follow`. A person gets the past lines only with `--no-follow`.
+- **A command that changes an environment reports its result in one line.**
+  The output of its tools goes to a file under `.taito/tmp/logs/`, which Git
+  ignores. A command that succeeds also prints the outputs of Terraform.
+  One that fails prints the lines that report an error, the last 20 lines
+  and the path of the file. `--verbose` prints the output as it comes, as
+  do `--plan`, `--dry-run`, `--output json` and a command with a terminal.
+  The commands are `deploy`, `image bake`, `image promote`,
+  `terraform module apply`, `helm upgrade` and `helm rollback`, the
+  `environment` and `zone` commands that apply, initialize or remove, and
+  the `database` commands that migrate, create, import or restore. Taito
+  keeps the files of the last day, and at least the 20 newest.
+- **A question that the agent cannot answer is an error before anything
+  runs.** Terraform asks before it applies or destroys: without `--yes`,
+  Taito stops with a message that names the option, before it asks you to
+  approve a plan. A plan without `--yes` says so too. A secret command that
+  reads its value from stdin gives up after a minute without input, and
+  names the option that gives the value another way.
+
+```text
+$ taito-go deploy --env dev app
+deploy succeeded in 48s; the output of its tools (212 lines) is in .taito/tmp/logs/20261230-141444-deploy.log.
+```
 
 See [Command-line basics](/start/command-line-basics/) for the full rules, and
 [Containers and tools](/concepts/containers-and-tools/) for where the tools

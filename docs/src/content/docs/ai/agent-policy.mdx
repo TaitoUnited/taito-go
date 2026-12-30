@@ -61,6 +61,10 @@ as a change that the policy allows or a line with other commands. The second
 shows how Taito read the command: `database drop`, a destructive command,
 for `prod`. An [alias](/reference/cli/command-aliases/) is read as the
 command that it stands for.
+A command line without its arguments, such as
+`taito-go deploy --env prod`, is decided by its command and environment. The
+complete command can get a stricter decision, as a workflow or a task can
+remove data.
 
 ## Approve commands in Claude Code
 

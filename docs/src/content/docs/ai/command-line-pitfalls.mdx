@@ -8,7 +8,8 @@ that they get wrong most often.
 
 - **Options go after the command words:** `taito-go links --env dev`. A
   command line that starts with an option other than `--env`, `--plan`,
-  `--output`, `--verbose` or `--worktree` fails with exit status 2.
+  `--output`, `--verbose`, `--timings` or `--worktree` fails with exit
+  status 2.
 - **`--worktree` goes before the command words:**
   `taito-go --worktree fix-login links`. After them it is refused, so that a
   command never runs in another checkout than the one you named.

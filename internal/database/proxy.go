@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -80,6 +81,7 @@ func (proxy Proxy) Around(ctx context.Context, run func(context.Context) error) 
 
 	defer signal.Stop(signals)
 
+	started := time.Now()
 	output := process.NewMarker(proxy.Ready, proxy.Log)
 	background, err := process.StartWith(
 		proxy.Runner,
@@ -130,6 +132,14 @@ func (proxy Proxy) Around(ctx context.Context, run func(context.Context) error) 
 	}
 
 	signal.Stop(signals)
+
+	// The proxy runs as long as the command does: what it cost is the
+	// wait until it was ready.
+	if len(proxy.Command.Arguments) > 0 {
+		process.TimingsOf(proxy.Runner).Record(
+			filepath.Base(proxy.Command.Arguments[0])+" (until ready)", started,
+		)
+	}
 
 	// The database command is stopped when the proxy exits under it.
 	ctx, cancel := context.WithCancelCause(ctx)

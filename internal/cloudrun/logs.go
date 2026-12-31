@@ -132,6 +132,8 @@ type logReader struct {
 	keepFrom bool
 	// failed tells that a failed read was reported.
 	failed bool
+	// lines is how many entries the reads of a job printed.
+	lines int
 	// from is the time that the next read starts at. An entry within the
 	// overlap is read again; printed has the times of those by their IDs.
 	from    time.Time

@@ -560,3 +560,42 @@ databases:
 		t.Errorf("import: %q, %q, %v", out.stdout, out.stderr, out.err)
 	}
 }
+
+// --timings tells how long each external program took, on stderr, and
+// as JSON where errors are JSON.
+func TestTimings(t *testing.T) {
+	const config = `version: 1
+name: shop
+deployments:
+  terraform:
+    app: {directory: infra}
+environments:
+  dev: {}
+`
+
+	apply := func(args ...string) result {
+		return invokeWith(t, &processtest.Runner{}, config,
+			append(args, "terraform", "module", "apply", "--env", "dev", "--yes", "app")...)
+	}
+
+	out := apply("--timings")
+
+	if out.err != nil || !strings.Contains(out.stderr, "Timings") ||
+		!strings.Contains(out.stderr, "terraform init") ||
+		!strings.Contains(out.stderr, "terraform apply  1 run") ||
+		!strings.Contains(out.stderr, "total") || strings.Contains(out.stdout, "Timings") {
+		t.Errorf("--timings: %q, %q, %v", out.stdout, out.stderr, out.err)
+	}
+
+	t.Setenv("TAITO_TIMINGS", "1")
+	t.Setenv("TAITO_ERRORS", "json")
+
+	if out := apply(); !strings.Contains(out.stderr, `{"timings":[{"program":"terraform init"`) {
+		t.Errorf("TAITO_TIMINGS as JSON: %q", out.stderr)
+	}
+
+	// A plan runs nothing, and has nothing to time.
+	if out := apply("--plan"); strings.Contains(out.stderr, "timings") {
+		t.Errorf("--plan: %q", out.stderr)
+	}
+}

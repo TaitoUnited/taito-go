@@ -577,6 +577,8 @@ func (t tracer) Output(ctx context.Context, command Command, stderr io.Writer) (
 type Exec struct {
 	// Trace receives a shell-quoted line for every command before it starts.
 	Trace io.Writer
+	// Timings receives the time that every command took.
+	Timings *Timings
 	// GracePeriod is how long a child gets to exit after SIGTERM when the
 	// context is cancelled. Zero means ten seconds.
 	GracePeriod time.Duration
@@ -636,6 +638,10 @@ func (runner Exec) supervise(
 ) error {
 	if runner.Trace != nil {
 		writeTrace(runner.Trace, command)
+	}
+
+	if runner.Timings != nil {
+		defer runner.Timings.add(command, time.Now())
 	}
 
 	signals := make(chan os.Signal, 1)

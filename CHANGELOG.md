@@ -4,6 +4,13 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### Commands
+
+- **`cloud-run execute` returns sooner.** It asks for the state of the execution every two seconds, apart from reading the log. After a success it reads the log twice more, two seconds apart, and a third time only when the second read brought new lines or nothing was printed; lines that reach Cloud Logging later are missing from the output. It returned 15 to 20 seconds after the execution ended, as it read the log three times five seconds apart; it still does after a failure. Requests for the state that fail for less than 20 seconds do not fail the command, and the last reads of the log end within 30 seconds.
+- **New: `--timings`, and `TAITO_TIMINGS` for every command of a job**, print how long each external program of a command took, on stderr, as one line of JSON where errors are JSON. A program is named by the command words of a tool that Taito runs itself, and otherwise by its program alone, never by an argument.
+
 ## 1.0.0-preview.14
 
 ### AI agents

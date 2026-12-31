@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"time"
 	"unicode"
 
 	"github.com/spf13/cobra"
@@ -193,6 +194,10 @@ func toolHint(err error) string {
 func run(ctx context.Context, app *App, args []string) error {
 	// Also when the command fails or is interrupted.
 	defer app.removeSecretFiles()
+
+	started := time.Now()
+
+	defer func() { app.writeTimings(started, jsonErrors(app, args, os.Getenv)) }()
 
 	root := newRoot(app)
 	app.args = args

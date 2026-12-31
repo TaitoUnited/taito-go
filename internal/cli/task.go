@@ -825,7 +825,9 @@ func (app *App) execTask(ctx context.Context, plan taskPlan) error {
 	// that has taken the place of taito.
 	// The error of a task that failed is printed as JSON by taito, which
 	// then has to be there.
-	if !plan.replaces() || app.hooks.any() || jsonErrors(app, app.args, os.Getenv) {
+	// So are the timings of the task.
+	if !plan.replaces() || app.hooks.any() || app.timings != nil ||
+		jsonErrors(app, app.args, os.Getenv) {
 		return app.runTask(ctx, plan)
 	}
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -17,9 +18,18 @@ const (
 	// read: its last entries reach Cloud Logging after the execution ends.
 	jobLogReads = 3
 	// describeAttempts is how many requests for the state of an execution
-	// may fail in a row before the wait gives up.
+	// must fail in a row before the wait gives up, and describePatience
+	// how long they must have failed for: a network that is away for a
+	// moment does not fail a command whose execution goes on.
 	describeAttempts = 4
+	// lastLogTimeout bounds the reads of the log of an execution that has
+	// ended, and readerStop the wait for a read that was going on then.
+	lastLogTimeout = 30 * time.Second
+	readerStop     = 3 * time.Second
 )
+
+// describePatience is a variable for the tests.
+var describePatience = 20 * time.Second
 
 // JobOptions are the options of Execute.
 type JobOptions struct {
@@ -156,9 +166,11 @@ func seeLog(uri string) string {
 }
 
 // follow prints the log of the execution until it ends, and returns its
-// Completed condition. Once the execution has ended its result stands:
-// the last reads of the log are extra, and neither the timeout nor an
-// interrupt during them changes the result.
+// Completed condition. The state is asked for every statePause, and the
+// log is read beside that at its own pace, so that a slow read of the log
+// does not delay the end of the wait. Once the execution has ended its
+// result stands: the last reads of the log are extra, and neither the
+// timeout nor an interrupt during them changes the result.
 func (client Client) follow(
 	ctx, parent context.Context,
 	execution *jobExecution,
@@ -168,8 +180,38 @@ func (client Client) follow(
 	describe := client.command("run", "jobs", "executions", "describe", name, "--format=json")
 	failures := 0
 
+	var failing time.Time
+
+	// The reader belongs to the reads of the log until they have stopped.
+	reading, stop := context.WithCancel(ctx)
+	stopped := make(chan struct{})
+
+	go func() {
+		defer close(stopped)
+
+		for logPause(reading) == nil && reading.Err() == nil {
+			client.readLog(reading, reader)
+		}
+	}()
+
+	// halt stops the reads and tells whether they have ended. A read that
+	// is going on is given a moment to end: the reader is not for two at
+	// once, and a line of the log must not come after the result.
+	halt := sync.OnceValue(func() bool {
+		stop()
+
+		select {
+		case <-stopped:
+			return true
+		case <-time.After(readerStop):
+			return false
+		}
+	})
+
+	defer halt()
+
 	for {
-		if err := logPause(ctx); err != nil {
+		if err := statePause(ctx); err != nil {
 			return cloudRunCondition{}, err
 		}
 
@@ -177,12 +219,16 @@ func (client Client) follow(
 
 		switch {
 		case err == nil:
-			failures = 0
+			failures, failing = 0, time.Time{}
 		case ctx.Err() != nil || process.IsInterrupted(ctx, err):
 			return cloudRunCondition{}, err
 		default:
+			if failures++; failures == 1 {
+				failing = time.Now()
+			}
+
 			// One request that fails says nothing about the execution.
-			if failures++; failures >= describeAttempts {
+			if failures >= describeAttempts && time.Since(failing) >= describePatience {
 				return cloudRunCondition{}, fmt.Errorf(
 					"could not read execution %s, which may still be running: %w", name, err,
 				)
@@ -207,41 +253,102 @@ func (client Client) follow(
 		condition, ended := execution.completed()
 
 		if !ended {
-			client.readLog(ctx, reader)
-
 			continue
 		}
 
+		succeeded, complete := condition.Status == "True", false
+
 		// The last entries reach Cloud Logging after the execution ends.
-		client.lastLog(parent, reader)
+		// Without the reader, they are left to Cloud Logging.
+		if halt() {
+			complete = client.lastLog(parent, reader, succeeded)
+		}
+
+		// The error of a failed execution names the log itself.
+		if succeeded && !complete && execution.Status.LogURI != "" {
+			_ = ui.Write(client.Streams.Stderr, ui.Status{
+				Tone: ui.Muted,
+				Text: "The rest of the log could not be read. Log: " + execution.Status.LogURI,
+			})
+		}
 
 		return condition, nil
 	}
 }
 
-// lastLog reads the log of an execution that ended, a few times with a
-// pause between, and stops early when the command is interrupted.
-func (client Client) lastLog(ctx context.Context, reader *logReader) {
+// lastLog reads the log of an execution that ended, within lastLogTimeout,
+// and stops early when the command is interrupted. After a failure it
+// reads a few times with a pause between, as the log tells why. After a
+// success it reads twice, and a third time only when the second read
+// brought new entries, failed, or nothing of the log has been printed
+// yet: a command that went well does not wait long for a log that is
+// complete.
+//
+// It returns whether its last read succeeded.
+func (client Client) lastLog(parent context.Context, reader *logReader, succeeded bool) bool {
+	ctx, cancel := context.WithTimeout(parent, lastLogTimeout)
+
+	defer cancel()
+
+	pause, complete := logPause, false
+
+	if succeeded {
+		pause = statePause
+	}
+
 	for read := range jobLogReads {
 		if read > 0 {
-			if interrupted := logPause(ctx); interrupted != nil {
-				return
+			if interrupted := pause(ctx); interrupted != nil {
+				return false
 			}
 		}
 
-		client.readLog(ctx, reader)
+		var entries int
+
+		entries, complete = client.readLog(ctx, reader)
+
+		if succeeded && read > 0 && complete && entries == 0 && reader.lines > 0 {
+			break
+		}
 	}
+
+	return complete
 }
 
-// readLog prints the new entries of the log. The log is for reading: one
-// that cannot be read does not fail an execution, and is told once.
-func (client Client) readLog(ctx context.Context, reader *logReader) {
-	if _, err := reader.read(ctx, 0); err != nil && ctx.Err() == nil && !reader.failed {
+// readLog prints the new entries of the log, and returns their number and
+// whether the log was read. The log is for reading: one that cannot be
+// read does not fail an execution, and is told once.
+func (client Client) readLog(ctx context.Context, reader *logReader) (int, bool) {
+	entries, err := reader.read(ctx, 0)
+	reader.lines += entries
+
+	if err != nil && ctx.Err() == nil && !reader.failed {
 		reader.failed = true
 
 		_ = ui.Write(client.Streams.Stderr, ui.Status{
 			Tone: ui.Muted,
 			Text: "The log of the execution could not be read: " + shortError(err),
 		})
+	}
+
+	return entries, err == nil
+}
+
+// stateInterval is the pause between two requests for the state of an
+// execution.
+const stateInterval = 2 * time.Second
+
+// statePause waits until the next request for the state, or until ctx is
+// cancelled; tests replace it.
+var statePause = func(ctx context.Context) error {
+	timer := time.NewTimer(stateInterval)
+
+	defer timer.Stop()
+
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return context.Cause(ctx)
 	}
 }

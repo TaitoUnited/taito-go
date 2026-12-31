@@ -69,6 +69,9 @@ type Command struct {
 	// never printed or serialized: they may hold secret values and would
 	// drown the trace.
 	Inherited []string `json:"-"`
+	// TimedAs names the command in the timings, for a command that wraps
+	// another, such as the docker run of a tool.
+	TimedAs string `json:"-"`
 	// Secrets are extra NAME=value environment entries that are never
 	// printed or serialized, such as database passwords.
 	Secrets []string `json:"-"`

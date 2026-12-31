@@ -73,8 +73,16 @@ func TestCommandsListsTheTree(t *testing.T) {
 		global = append(global, option.Name)
 	}
 
-	if want := []string{"--env", "--output", "--plan", "--verbose", "--worktree"}; !slices.Equal(
-		global, want,
+	if want := []string{
+		"--env",
+		"--output",
+		"--plan",
+		"--timings",
+		"--verbose",
+		"--worktree",
+	}; !slices.Equal(
+		global,
+		want,
 	) {
 		t.Errorf("global options = %v, want %v", global, want)
 	}

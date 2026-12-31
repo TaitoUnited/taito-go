@@ -14,6 +14,7 @@ func TestMain(m *testing.M) {
 	}
 
 	_ = os.Setenv("TAITO_HOME", home)
+	_ = os.Unsetenv(timingsVariable)
 	_ = os.Unsetenv("TAITO_TOOLS")
 	_ = os.Unsetenv("TAITO_TOOLS_IMAGE")
 

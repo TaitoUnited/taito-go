@@ -69,7 +69,9 @@ and Taito exits with its status without adding a message.
 With `--output json`, or with `TAITO_ERRORS=json` in the environment, a
 failed command prints its error on stderr as one line of JSON in place of
 the message. `TAITO_ERRORS=json` also covers the commands that do not take
-`--output json`. The exit status stays the same.
+`--output json`. The exit status stays the same. The error is the last line
+of stderr: with `--timings` or `TAITO_TIMINGS`, a line with the key
+`timings` comes before it, so read the line that has the key `error`.
 
 ```json
 {

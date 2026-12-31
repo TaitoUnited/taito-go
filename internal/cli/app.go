@@ -75,6 +75,9 @@ type App struct {
 	checkOnly      bool
 	// anyStack is that of the command that runs: see spec.
 	anyStack bool
+	// timed is --timings, and timings what it collects: see writeTimings.
+	timed   bool
+	timings *process.Timings
 	// unmoved marks the stack of a git worktree whose ports could not be
 	// moved, in a command with anyStack.
 	unmoved bool

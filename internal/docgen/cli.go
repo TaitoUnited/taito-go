@@ -1061,6 +1061,10 @@ var environmentVariables = [][2]string{
 		"`1`, `true` or `yes` prints each external command before it runs, like `--verbose`. `taito_verbose` works too.",
 	},
 	{
+		"TAITO_TIMINGS",
+		"`1`, `true` or `yes` prints how long each external program took when a command ends, like `--timings`: set it once for the commands of a CI job.",
+	},
+	{
 		"TAITO_ERRORS",
 		"`json` prints the error of a failed command as one line of JSON on stderr, as `--output json` does, also for the commands that do not take `--output json`; see [Exit codes and errors](/reference/exit-codes/#errors-as-json).",
 	},

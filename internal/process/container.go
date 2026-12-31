@@ -520,6 +520,8 @@ func (container Container) Run(ctx context.Context, command Command, streams IO)
 		return err
 	}
 
+	wrapped.TimedAs = timedName(command)
+
 	return container.Runner.Run(ctx, wrapped, streams)
 }
 
@@ -537,6 +539,8 @@ func (container Container) Output(
 	if err != nil {
 		return nil, err
 	}
+
+	wrapped.TimedAs = timedName(command)
 
 	return container.Runner.Output(ctx, wrapped, stderr)
 }

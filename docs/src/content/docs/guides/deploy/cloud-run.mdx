@@ -181,6 +181,17 @@ ends. It fails when the execution fails, or does not end before `--timeout`,
 which is 30 minutes by default; the execution then keeps running. The log is
 always that of this execution, never of an earlier one.
 
+Taito asks Cloud Run for the state of the execution every two seconds, and
+reads the log beside that. Requests for the state that fail for less than
+20 seconds do not fail the command.
+
+Entries reach Cloud Logging a moment after the job wrote them. When the
+execution succeeds, Taito reads the log twice more, two seconds apart, and a
+third time when the second read brought new lines or nothing was printed at
+all. Lines that arrive later are missing from the output; Cloud Logging has
+them. After a failure it reads the log three more times, five seconds apart,
+as the log tells why.
+
 Taito does not create the job. Define it with Terraform.
 
 ### Run the job with the image of the deployment

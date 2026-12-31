@@ -416,6 +416,45 @@ The environment must be declared under `environments` in `taito.yaml`, by
 name or by a pattern such as `pr-*`; see
 [Pull request environments in CI](/guides/ci-cd/pull-request-environments/).
 
+## See where a job spends its time
+
+Set `TAITO_TIMINGS` for the job, and each command ends with the time that
+its external programs took, on stderr. `--timings` does the same for one
+command.
+
+```yaml
+env:
+  TAITO_TIMINGS: 1
+```
+
+```text
+Timings
+  terraform init   1 run  7.1s
+  terraform apply  1 run  8.4s
+  other                   0.2s
+  total                  15.7s
+```
+
+- **Names:** a tool that Taito runs itself, such as Terraform, `gcloud` or
+  `kubectl`, shows with its command words. Any other program, such as the
+  script of a task, shows by its program alone, so that no argument or value
+  is printed. A tool that runs in the tools image shows by its own name, with
+  the start of its container in its time.
+- **`other`** is the time when no program ran: Taito itself and its waits,
+  such as the pauses between two requests for the state of a Cloud Run job.
+- **Programs that run at the same time** count each in full, so the lines
+  can add up to more than the total.
+- **A database proxy** shows as `cloud-sql-proxy (until ready)`: the wait
+  until it accepts connections.
+- **Terraform plans and applies in one program**, so those two share a line.
+- **A task that calls `taito-go`** gets the report of that call in its own
+  output, and its time in the line of the task.
+
+A command that runs no program prints no report. With `TAITO_ERRORS=json` or
+`--output json` the report is one line of JSON on stderr, with the key
+`timings`; the error of a command that failed is the last line, with the key
+`error`.
+
 ## Troubleshooting
 
 - **`doctor found N problem(s)`** A tool of the environment is missing from

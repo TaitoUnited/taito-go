@@ -180,7 +180,7 @@ jobs:
         with: { node-version: 24 }
       - uses: pulumi/actions@v7
         with: { pulumi-version: 3.283.0 }
-      - uses: TaitoUnited/taito-go@v1.0.0-preview.15
+      - uses: TaitoUnited/taito-go@v1.0.0-preview.16
       - run: npm ci
         working-directory: infra
       # Build and push the image, and sign in to the cloud, before this.

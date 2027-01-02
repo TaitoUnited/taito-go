@@ -46,11 +46,11 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs
 # The MySQL client of Oracle, which has the --ssl-mode option that taito
 # uses. Oracle has Debian packages for amd64 only, so the programs come from
 # its image, which has both architectures.
-FROM mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac AS mysql
+FROM mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea AS mysql
 
 # system is base without taito, so that a new taito does not install the
 # provider tools again.
-FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS system
+FROM debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS system
 ARG TARGETARCH
 # The versions of the tools. docker/tools/versions prints the installed
 # ones; keep the images of test/integration in step with these.

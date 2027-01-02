@@ -1743,10 +1743,10 @@
     },
     "DeploymentStep": {
       "additionalProperties": false,
-      "description": "DeploymentStep is a step of a workflow. Set exactly one of `terraform`, `helm`, `compose` and `task`.",
+      "description": "DeploymentStep is a step of a workflow. Set exactly one of `terraform`, `helm`, `pulumi`, `compose` and `task`.",
       "properties": {
         "action": {
-          "description": "What the step does: for Terraform `apply` (the default), `plan`, `destroy` or `output`, and for Helm `upgrade` (the default), `uninstall` or `status`. Compose and task steps take no action.",
+          "description": "What the step does: for Terraform `apply` (the default), `plan`, `destroy` or `output`, for Helm `upgrade` (the default), `uninstall` or `status`, and for Pulumi `up` (the default), `preview`, `destroy` or `output`. Compose and task steps take no action.",
           "enum": [
             "apply",
             "plan",
@@ -1754,7 +1754,9 @@
             "output",
             "upgrade",
             "uninstall",
-            "status"
+            "status",
+            "up",
+            "preview"
           ],
           "type": "string"
         },
@@ -1769,6 +1771,10 @@
         },
         "helm": {
           "description": "Names a release of deployments.helm to run.",
+          "type": "string"
+        },
+        "pulumi": {
+          "description": "Names a program of deployments.pulumi to run.",
           "type": "string"
         },
         "services": {
@@ -1819,6 +1825,16 @@
               "output",
               "info"
             ]
+          },
+          "type": "object"
+        },
+        "pulumi": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PulumiProgram"
+          },
+          "description": "Configures Pulumi programs by name.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
           },
           "type": "object"
         },
@@ -1907,6 +1923,30 @@
             }
           ],
           "description": "Maps the `taito-go environment` commands (`apply`, `down`, `destroy`, `init`, `output` and `info`) to the workflows they run."
+        },
+        "pulumi": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/PulumiProgramOverlay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configures Pulumi programs by name."
         },
         "terraform": {
           "anyOf": [
@@ -3682,6 +3722,207 @@
       },
       "type": "object"
     },
+    "PulumiProgram": {
+      "additionalProperties": false,
+      "description": "PulumiProgram is a Pulumi program that workflows and `taito-go pulumi stack preview`, `up`, `output` and `destroy` run, with the Pulumi CLI and the Node.js of the computer or the CI runner. Every command names its stack and its backend, so that it never depends on the stack that was selected or the backend that was logged in to earlier, and every preview and update checks the policy packs.",
+      "properties": {
+        "backend": {
+          "description": "Where Pulumi keeps the state of the stack, such as `gs://acme-dev-pulumi-state`, passed to every command as `PULUMI_BACKEND_URL`. Set it for each environment: a command fails without it. An environment that `extends` another gets its backend, so write the name of the bucket out and not with `${env.name}`.",
+          "type": "string"
+        },
+        "configFile": {
+          "description": "The settings file of the stack, relative to `directory`, passed to `pulumi preview`, `up` and `destroy` as `--config-file`. An environment whose stack has no file in Git, such as that of a pull request, reads the file of another stack with it.",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "createStack": {
+          "description": "Makes Taito create the stack when it does not exist, before a preview or an update, and remove it after a destroy, for an environment that comes and goes, such as that of a pull request. The settings file of the stack is neither written nor removed. Without it a missing stack is an error of Pulumi, and a destroy keeps the empty stack.",
+          "type": "boolean"
+        },
+        "destroyOptions": {
+          "description": "Extra options of pulumi destroy.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "directory": {
+          "description": "The directory of the program, which has its `Pulumi.yaml`, relative to the project root.",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "policyPacks": {
+          "description": "The policy packs that every `pulumi preview` and `pulumi up` checks, passed as `--policy-pack`. A name is that of an npm package, which is found as Node.js finds it: in the `node_modules` of the directory of the program or of a directory above it. A value that starts with `./` is a directory relative to the project root. A pack that is not found fails the command, and the list cannot be empty.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "previewOptions": {
+          "description": "Extra options of pulumi preview.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "secretsProvider": {
+          "description": "What encrypts the secret values of a stack that `createStack` creates, such as `gcpkms://projects/acme-dev/locations/europe-north1/keyRings/pulumi/cryptoKeys/state` or `passphrase`.",
+          "type": "string"
+        },
+        "stack": {
+          "description": "The stack of the program that the environment deploys to.",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "upOptions": {
+          "description": "Extra options of pulumi up.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "directory"
+      ],
+      "type": "object"
+    },
+    "PulumiProgramOverlay": {
+      "additionalProperties": false,
+      "description": "PulumiProgram is a Pulumi program that workflows and `taito-go pulumi stack preview`, `up`, `output` and `destroy` run, with the Pulumi CLI and the Node.js of the computer or the CI runner. Every command names its stack and its backend, so that it never depends on the stack that was selected or the backend that was logged in to earlier, and every preview and update checks the policy packs.",
+      "properties": {
+        "backend": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where Pulumi keeps the state of the stack, such as `gs://acme-dev-pulumi-state`, passed to every command as `PULUMI_BACKEND_URL`. Set it for each environment: a command fails without it. An environment that `extends` another gets its backend, so write the name of the bucket out and not with `${env.name}`."
+        },
+        "configFile": {
+          "anyOf": [
+            {
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The settings file of the stack, relative to `directory`, passed to `pulumi preview`, `up` and `destroy` as `--config-file`. An environment whose stack has no file in Git, such as that of a pull request, reads the file of another stack with it."
+        },
+        "createStack": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Makes Taito create the stack when it does not exist, before a preview or an update, and remove it after a destroy, for an environment that comes and goes, such as that of a pull request. The settings file of the stack is neither written nor removed. Without it a missing stack is an error of Pulumi, and a destroy keeps the empty stack."
+        },
+        "destroyOptions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Extra options of pulumi destroy."
+        },
+        "directory": {
+          "anyOf": [
+            {
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The directory of the program, which has its `Pulumi.yaml`, relative to the project root."
+        },
+        "policyPacks": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The policy packs that every `pulumi preview` and `pulumi up` checks, passed as `--policy-pack`. A name is that of an npm package, which is found as Node.js finds it: in the `node_modules` of the directory of the program or of a directory above it. A value that starts with `./` is a directory relative to the project root. A pack that is not found fails the command, and the list cannot be empty."
+        },
+        "previewOptions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Extra options of pulumi preview."
+        },
+        "secretsProvider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What encrypts the secret values of a stack that `createStack` creates, such as `gcpkms://projects/acme-dev/locations/europe-north1/keyRings/pulumi/cryptoKeys/state` or `passphrase`."
+        },
+        "stack": {
+          "anyOf": [
+            {
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The stack of the program that the environment deploys to."
+        },
+        "upOptions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Extra options of pulumi up."
+        }
+      },
+      "type": "object"
+    },
     "Requirement": {
       "anyOf": [
         {
@@ -5265,7 +5506,9 @@
               "helm",
               "kubectl",
               "mysql",
+              "node",
               "psql",
+              "pulumi",
               "sqitch",
               "terraform"
             ]
@@ -5333,7 +5576,9 @@
                   "helm",
                   "kubectl",
                   "mysql",
+                  "node",
                   "psql",
+                  "pulumi",
                   "sqitch",
                   "terraform"
                 ]

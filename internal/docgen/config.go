@@ -666,13 +666,14 @@ var sectionGuides = map[string]sectionGuide{
 		},
 	},
 	"deployments": {
-		intro: "Describe the Terraform modules and Helm releases of the project, and combine them with tasks into workflows. " +
+		intro: "Describe the Terraform modules, Helm releases and Pulumi programs of the project, and combine them with tasks into workflows. " +
 			"[`" + rootName + " deploy`](" + SiteBase + "reference/cli/deploy/) runs a workflow by name, and the " +
 			"[`" + rootName + " environment`](" + SiteBase + "reference/cli/environment/) commands run the workflows that `lifecycle` names.",
 		related: []link{
 			{"Deployment workflows", "guides/deploy/workflows/"},
 			{"Terraform modules", "guides/deploy/terraform/"},
 			{"Helm releases", "guides/deploy/helm/"},
+			{"Pulumi programs", "guides/deploy/pulumi/"},
 			{"Create an environment", "guides/environments/create/"},
 		},
 	},
@@ -839,10 +840,16 @@ var validationRules = map[string][]string{
 		"`helm` requires the `kubernetes` section.",
 	},
 	"project.DeploymentStep": {
-		"Set exactly one of `terraform`, `helm` and `task`.",
-		"`terraform` and `helm` must name an entry of `deployments.terraform` or `deployments.helm`; `task` a task of `tasks` or of a plugin that is enabled in the environment.",
-		"Terraform steps take the actions `apply`, `plan`, `destroy` and `output`; Helm steps `upgrade`, `uninstall` and `status`; task steps take no action.",
+		"Set exactly one of `terraform`, `helm`, `pulumi`, `compose` and `task`.",
+		"`terraform`, `helm` and `pulumi` must name an entry of `deployments.terraform`, `deployments.helm` or `deployments.pulumi`; `task` a task of `tasks` or of a plugin that is enabled in the environment.",
+		"Terraform steps take the actions `apply`, `plan`, `destroy` and `output`; Helm steps `upgrade`, `uninstall` and `status`; Pulumi steps `up`, `preview`, `destroy` and `output`; task steps take no action.",
 		"A `destroy` or `uninstall` step makes the workflow ask for confirmation, unless `--yes` is given.",
+	},
+	"project.PulumiProgram": {
+		"The options cannot set what Taito manages: `--stack`, `--cwd`, `--config-file`, `--policy-pack`, `--policy-pack-config`, `--yes`, `--skip-preview`, `--show-secrets`, `--remove`, `--secrets-provider` and `--non-interactive`.",
+		"`policyPacks` cannot be an empty list: every preview and update checks a policy pack.",
+		"A command fails for an environment without `backend`.",
+		"Pulumi support is experimental: it is not verified against a real cloud project yet.",
 	},
 	"project.TerraformModule": {
 		"The options cannot set `-chdir`, `-state`, `-state-out` or `-backend-config`, which Taito manages.",

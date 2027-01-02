@@ -130,6 +130,11 @@ var effects = map[string]string{
 	"terraform module plan":  effectRead,
 	"terraform module apply": effectChange,
 
+	"pulumi stack preview": effectRead,
+	"pulumi stack output":  effectRead,
+	"pulumi stack up":      effectChange,
+	"pulumi stack destroy": effectDestructive,
+
 	"secret read":     effectSecrets,
 	"secret add":      effectChange,
 	"secret write":    effectChange,

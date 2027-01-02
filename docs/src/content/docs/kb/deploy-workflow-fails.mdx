@@ -17,13 +17,13 @@ An environment command has no entry in `deployments.lifecycle`. Map the
 command to a workflow; see
 [Run workflows with the environment commands](/guides/deploy/workflows/#run-workflows-with-the-environment-commands).
 
-## 'step 2 must select one Terraform module, Helm release, Compose action or task'
+## 'step 2 must select one Terraform module, Helm release, Pulumi program, Compose action or task'
 
 ```text
-deployments.workflows entry "app" step 2 must select one Terraform module, Helm release, Compose action or task
+deployments.workflows entry "app" step 2 must select one Terraform module, Helm release, Pulumi program, Compose action or task
 ```
 
-A step sets none or several of `terraform`, `helm`, `compose` and `task`.
+A step sets none or several of `terraform`, `helm`, `pulumi`, `compose` and `task`.
 Give each step exactly one of them.
 
 ## 'refers to unknown Terraform module "app"'

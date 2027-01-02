@@ -22,9 +22,15 @@ const workflowHelp = "A workflow with a destroy, uninstall or compose down step 
 	"changes unless --yes is given or the applyOptions of the module include -auto-approve. --image-tag passes an image\n" +
 	"tag to the steps whose module or release sets imageTagVariable or imageTagValue, and to compose\n" +
 	"up steps when compose.imageTagVariable is set.\n\n" +
-	"--dry-run runs terraform plan instead of apply and renders Helm releases without installing them; it\n" +
-	"skips task and compose up steps and refuses workflows with teardown steps. --plan only prints the\n" +
-	"commands, and the names and server paths of the secrets that compose up steps copy."
+	"A Pulumi step runs pulumi up for the stack of the environment, with the backend of the environment\n" +
+	"and the policy packs of the program, which it always checks; it fails before anything runs when a\n" +
+	"pack is not installed or the environment has no backend. Pulumi shows its preview and asks unless\n" +
+	"--yes is given; without a terminal, --yes is required. The program gets --image-tag as\n" +
+	"TAITO_IMAGE_TAG, and no tag without it.\n\n" +
+	"--dry-run runs terraform plan instead of apply, pulumi preview --diff instead of up, and renders Helm\n" +
+	"releases without installing them; it skips task and compose up steps and refuses workflows with\n" +
+	"teardown steps. --plan only prints the commands, and the names and server paths of the secrets that\n" +
+	"compose up steps copy."
 
 func (app *App) deployCommand() *cobra.Command {
 	var options workflowOptions
@@ -33,7 +39,8 @@ func (app *App) deployCommand() *cobra.Command {
 		use:   "deploy WORKFLOW",
 		short: "Run a deployment workflow",
 		long: "Deploy runs the steps of a workflow of deployments.workflows in order, such as Terraform modules,\n" +
-			"Helm releases, Docker Compose on a server and tasks, and stops at the first step that fails.\n\n" +
+			"Helm releases, Pulumi programs, Docker Compose on a server and tasks, and stops at the first step\n" +
+			"that fails.\n\n" +
 			"A compose up step copies the secrets of compose.secrets to the server of compose.host, then runs\n" +
 			"docker compose pull and docker compose up --detach --remove-orphans --no-build there: the images\n" +
 			"come from their registry, and the containers that changed are replaced in place.\n\n" +
@@ -56,6 +63,8 @@ func (app *App) deployCommand() *cobra.Command {
 			rootName+" deploy --env pr-12 --values helm/preview.yaml app",
 			"# The same with a file that reads variables, such as ${TAITO_PROJECT}",
 			rootName+" deploy --env pr-12 --render scripts/helm-preview.yaml app",
+			"# Deploy a Pulumi program in a pipeline, with the images of the commit",
+			rootName+" deploy --env dev --image-tag \"$GITHUB_SHA\" --yes app",
 			"# Deploy with Docker Compose to the server of compose.host of prod",
 			rootName+" deploy --env prod --yes app",
 		),

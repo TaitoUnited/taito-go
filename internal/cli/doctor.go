@@ -108,6 +108,8 @@ var versionChecks = map[string]versionCheck{
 	"helm":            {"helm", []string{"version", "--short"}, 3},
 	"kubectl":         {"kubectl", []string{"version", "--client"}, 0},
 	"mysql":           {"mysql", []string{"--version"}, 0},
+	"node":            {"node", []string{"--version"}, 0},
+	"pulumi":          {"pulumi", []string{"version"}, 3},
 	"psql":            {"psql", []string{"--version"}, 0},
 	"sqitch":          {"sqitch", []string{"--version"}, 0},
 	"terraform":       {"terraform", []string{"version"}, 0},
@@ -141,6 +143,8 @@ var installHints = map[string]struct{ brew, page string }{
 	"kubectl":         {"brew install kubectl", "https://kubernetes.io/docs/tasks/tools/"},
 	"mysql":           {"brew install mysql-client", "https://dev.mysql.com/downloads/"},
 	"mysqldump":       {"brew install mysql-client", "https://dev.mysql.com/downloads/"},
+	"node":            {"brew install node", "https://nodejs.org/en/download"},
+	"pulumi":          {"brew install pulumi/tap/pulumi", "https://www.pulumi.com/docs/install/"},
 	"pg_dump":         {"brew install libpq", "https://www.postgresql.org/download/"},
 	"pg_restore":      {"brew install libpq", "https://www.postgresql.org/download/"},
 	"psql":            {"brew install libpq", "https://www.postgresql.org/download/"},
@@ -215,6 +219,16 @@ func missingToolHint(err error, platform string, prefixes []string) string {
 	directory := offPath(missing.Name, platform, prefixes)
 
 	if directory == "" {
+		// Pulumi is not in the tools image, so container mode does not
+		// bring it either.
+		if name := filepath.Base(missing.Name); name == "pulumi" {
+			return "Pulumi and Node.js run from this computer, also when the other tools run in the " +
+				"tools image. Install Pulumi: " + installHint(
+				name,
+				platform,
+			)
+		}
+
 		return ""
 	}
 
@@ -682,6 +696,12 @@ func projectTools(config project.Effective) []string {
 
 	if len(config.Deployments.Terraform) != 0 {
 		tools = append(tools, "terraform")
+	}
+
+	// Pulumi and the Node.js of its programs run on this computer, also in
+	// container mode: the tools image has neither.
+	if len(config.Deployments.Pulumi) != 0 {
+		tools = append(tools, "pulumi", "node")
 	}
 
 	for _, image := range config.Images {

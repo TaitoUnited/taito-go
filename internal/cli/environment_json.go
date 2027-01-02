@@ -13,10 +13,11 @@ import (
 )
 
 // workflowJSONHelp describes the JSON form of the workflows that only read.
-const workflowJSONHelp = "With --output json it prints one object with a 'steps' list: each step names its 'terraform' module\n" +
-	"or 'helm' release and holds the 'result' of 'terraform output -json' or 'helm status --output json'.\n" +
-	"The values of sensitive Terraform outputs are left out, and of a Helm release only the name,\n" +
-	"namespace, version and info are kept. The workflow may then have only Terraform output and Helm\n" +
+const workflowJSONHelp = "With --output json it prints one object with a 'steps' list: each step names its 'terraform' module,\n" +
+	"'pulumi' program or 'helm' release and holds the 'result' of 'terraform output -json', 'pulumi stack\n" +
+	"output --json' or 'helm status --output json'. The values of sensitive Terraform outputs and the\n" +
+	"secret outputs of Pulumi are left out, and of a Helm release only the name, namespace, version and\n" +
+	"info are kept. The workflow may then have only Terraform output, Pulumi output and Helm\n" +
 	"status steps."
 
 type workflowResults struct {
@@ -29,6 +30,7 @@ type workflowResults struct {
 
 type workflowResult struct {
 	Terraform string          `json:"terraform,omitempty"`
+	Pulumi    string          `json:"pulumi,omitempty"`
 	Helm      string          `json:"helm,omitempty"`
 	Action    string          `json:"action"`
 	Result    json.RawMessage `json:"result"`
@@ -60,12 +62,14 @@ func (app *App) writeWorkflowResults(
 			queries[index] = query{
 				step.Commands[:last], step.Commands[last].With("-json"), terraformOutputs,
 			}
+		case step.Pulumi != "" && step.Action == "output" && len(step.Commands) == 1:
+			queries[index] = query{nil, step.Commands[0].With("--json"), pulumiOutputs}
 		case step.Helm != "" && step.Action == "status" && len(step.Commands) == 1:
 			queries[index] = query{nil, step.Commands[0].With("--output", "json"), helmStatus}
 		default:
 			return usageErrorf(
 				cmd,
-				"workflow %q step %d has no JSON output: --output json needs Terraform output and Helm status steps",
+				"workflow %q step %d has no JSON output: --output json needs Terraform output, Pulumi output and Helm status steps",
 				name,
 				index+1,
 			)
@@ -102,11 +106,33 @@ func (app *App) writeWorkflowResults(
 		}
 
 		results.Steps = append(results.Steps, workflowResult{
-			Terraform: step.Terraform, Helm: step.Helm, Action: step.Action, Result: result,
+			Terraform: step.Terraform, Helm: step.Helm, Pulumi: step.Pulumi,
+			Action: step.Action, Result: result,
 		})
 	}
 
 	return app.write(results, func(io.Writer) error { return nil })
+}
+
+// pulumiSecret is what "pulumi stack output" prints for a secret value.
+const pulumiSecret = `"[secret]"`
+
+// pulumiOutputs returns the outputs of "pulumi stack output --json"
+// without the secret ones, whose values Pulumi replaces.
+func pulumiOutputs(data []byte) (json.RawMessage, error) {
+	var outputs map[string]json.RawMessage
+
+	if err := json.Unmarshal(data, &outputs); err != nil {
+		return nil, fmt.Errorf("decode Pulumi outputs: %w", err)
+	}
+
+	for name, value := range outputs {
+		if string(value) == pulumiSecret {
+			delete(outputs, name)
+		}
+	}
+
+	return json.Marshal(outputs)
 }
 
 // terraformOutputs returns the outputs of "terraform output -json" without

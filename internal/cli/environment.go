@@ -39,11 +39,15 @@ type workflowOptions struct {
 }
 
 func (options *workflowOptions) bind(flags *pflag.FlagSet) {
-	flags.BoolVar(&options.dryRun, "dry-run", false,
-		"plan Terraform changes and render Helm releases without applying them")
+	flags.BoolVar(
+		&options.dryRun,
+		"dry-run",
+		false,
+		"plan Terraform changes, preview Pulumi changes and render Helm releases without applying them",
+	)
 	options.bindRead(flags)
 	flags.StringVar(&options.imageTag, "image-tag", "",
-		"pass an image tag to steps with imageTagVariable or imageTagValue")
+		"pass an image tag to steps with imageTagVariable or imageTagValue, and to Pulumi programs")
 }
 
 // bindRead binds the options of the workflows that only read, which have
@@ -53,7 +57,7 @@ func (options *workflowOptions) bindRead(flags *pflag.FlagSet) {
 		&options.yes,
 		"yes",
 		false,
-		"confirm a workflow that destroys resources, and let Terraform apply and destroy without asking",
+		"confirm a workflow that destroys resources, and let Terraform and Pulumi change and destroy without asking",
 	)
 }
 
@@ -332,6 +336,9 @@ func (app *App) runWorkflow(
 				Compose:  variables,
 				Approve:  options.yes,
 				Helm:     ops.HelmExtra{Values: options.values, Render: options.render},
+				// A plan shows the commands of a run without a terminal
+				// when it is made without one.
+				Interactive: app.interactive(),
 			},
 		)
 
@@ -342,6 +349,10 @@ func (app *App) runWorkflow(
 
 	for _, step := range plan.Steps {
 		if err := app.refuseTerraformQuestion(cmd, step.Commands); err != nil {
+			return err
+		}
+
+		if err := app.refusePulumiQuestion(cmd, step.Commands); err != nil {
 			return err
 		}
 	}
@@ -935,7 +946,7 @@ func (app *App) removeStates(
 }
 
 // workflowStepNames names the steps of a workflow for the anchors of
-// plugin steps: terraform.MODULE, helm.RELEASE, compose.ACTION and
+// plugin steps: terraform.MODULE, helm.RELEASE, pulumi.PROGRAM, compose.ACTION and
 // task.NAME.
 func workflowStepNames(plan ops.WorkflowPlan) []string {
 	names := make([]string, len(plan.Steps))
@@ -946,6 +957,8 @@ func workflowStepNames(plan ops.WorkflowPlan) []string {
 			names[index] = plugins.StepName("terraform", step.Terraform)
 		case step.Helm != "":
 			names[index] = plugins.StepName("helm", step.Helm)
+		case step.Pulumi != "":
+			names[index] = plugins.StepName("pulumi", step.Pulumi)
 		case step.Compose:
 			names[index] = plugins.StepName("compose", step.Action)
 		default:

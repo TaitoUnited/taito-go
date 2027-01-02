@@ -583,6 +583,18 @@ func TestUnset(t *testing.T) {
 		t.Fatalf("environment = %q, %v", out.String(), err)
 	}
 
+	// A name that ends in * hides every variable that starts with it.
+	t.Setenv("TAITO_TEST_OPTION_TARGET", "x")
+	t.Setenv("TAITO_TEST_OPTION", "kept")
+
+	prefixed := Command{Unset: []string{"TAITO_TEST_OPTION_*"}}
+	passed := strings.Join(prefixed.environ(os.Environ()), "\n")
+
+	if strings.Contains(passed, "TAITO_TEST_OPTION_TARGET") ||
+		!strings.Contains(passed, "TAITO_TEST_OPTION=kept") {
+		t.Errorf("a prefix of Unset hid the wrong variables")
+	}
+
 	if tool := (Tool{Name: "docker", Unset: []string{"DOCKER_HOST"}}); !slices.Equal(
 		tool.Command("ps").Unset,
 		[]string{"DOCKER_HOST"},

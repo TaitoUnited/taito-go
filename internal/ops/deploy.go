@@ -393,11 +393,12 @@ type WorkflowStep struct {
 	// its command runs.
 	Secrets map[int][]SecretInput
 	Task    string
-	// Terraform or Helm is the alias of the module or release of a provider
-	// step, and Action what the step does with it, such as "apply",
-	// "plan", "output", "upgrade" or "status".
+	// Terraform, Helm or Pulumi is the alias of the module, release or
+	// program of a provider step, and Action what the step does with it,
+	// such as "apply", "plan", "output", "upgrade", "status" or "up".
 	Terraform string
 	Helm      string
+	Pulumi    string
 	// Compose is set for a compose step, whose Action is up, down or
 	// status.
 	Compose bool
@@ -423,6 +424,10 @@ type WorkflowOptions struct {
 	// Helm are values files that every Helm upgrade step reads with those
 	// of its release, such as those of deploy --values and --render.
 	Helm HelmExtra
+	// Interactive tells that a person can answer in a terminal: without
+	// it Pulumi gets --non-interactive. Approve also passes --yes to
+	// pulumi up and destroy.
+	Interactive bool
 }
 
 // ApproveTerraform adds -auto-approve to the terraform apply and destroy
@@ -570,6 +575,24 @@ func WorkflowWith(
 			steps, err = HelmUpgrade(config, step.Helm, dryRun, imageTag, options.Helm)
 		case step.Helm != "":
 			steps, err = helmWorkflowStep(config, step.Helm, step.Action)
+		case step.Pulumi != "":
+			if action == "" {
+				action = "up"
+			}
+
+			// A dry run shows what the update would change, with the same
+			// policy packs.
+			if dryRun && action == "up" {
+				action = "preview"
+			}
+
+			// A program reads the tag as TAITO_IMAGE_TAG.
+			bound = bound || action == "up" || action == "preview"
+			steps, err = Pulumi(config, step.Pulumi, action, PulumiOptions{
+				ImageTag:    imageTag,
+				Approve:     options.Approve,
+				Interactive: options.Interactive,
+			})
 		case step.Task != "":
 			bound = true
 		case step.Compose != "":
@@ -606,6 +629,7 @@ func WorkflowWith(
 			Task:      step.Task,
 			Terraform: step.Terraform,
 			Helm:      step.Helm,
+			Pulumi:    step.Pulumi,
 			Compose:   step.Compose != "",
 			Action:    action,
 			Preflight: preflight,
@@ -615,8 +639,8 @@ func WorkflowWith(
 	if imageTag != "" && !bound {
 		return WorkflowPlan{}, errors.New(
 			"no step of the workflow takes an image tag: Terraform apply, plan and destroy steps, " +
-				"compose up steps, tasks and rendered Helm values get it as TAITO_IMAGE_TAG, and a Helm " +
-				"release in the value of imageTagValue",
+				"Pulumi up and preview steps, compose up steps, tasks and rendered Helm values get it " +
+				"as TAITO_IMAGE_TAG, and a Helm release in the value of imageTagValue",
 		)
 	}
 

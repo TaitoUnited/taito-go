@@ -27,6 +27,8 @@ func Destructive(command Command) bool {
 	switch filepath.Base(command.Arguments[0]) {
 	case "terraform", "tofu":
 		return has("destroy") || has("apply") && has("-destroy")
+	case "pulumi":
+		return has("destroy") || has("stack") && has("rm", "remove")
 	case "helm":
 		return has("uninstall", "delete")
 	case "kubectl", "gcloud", "az", "upctl":

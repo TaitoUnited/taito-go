@@ -239,6 +239,10 @@ const localPathPattern = `^` + localSegment + `(/` + localSegment + `?)*$`
 var extraPatterns = map[string]pattern{
 	"relativePath": {localPathPattern, "a path relative to the project root, without `..`"},
 	"noSpace":      {`^\S*$`, "no whitespace"},
+	"pulumiStack": {
+		`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$`,
+		"a stack name: letters, digits, `.`, `_` and `-`, starting with a letter or digit",
+	},
 	"imageReference": {
 		`^[^\s-]\S*$`,
 		"an image reference without whitespace, not starting with `-`",

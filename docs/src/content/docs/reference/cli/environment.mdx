@@ -40,7 +40,9 @@ Both run again safely: what exists is left as it is. In a terminal, apply asks b
 
 A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless `--yes` is given or the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
 
-`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
+A Pulumi step runs pulumi up for the stack of the environment, with the backend of the environment and the policy packs of the program, which it always checks; it fails before anything runs when a pack is not installed or the environment has no backend. Pulumi shows its preview and asks unless `--yes` is given; without a terminal, `--yes` is required. The program gets `--image-tag` as `TAITO_IMAGE_TAG`, and no tag without it.
+
+`--dry-run` runs `terraform plan` instead of apply, pulumi preview `--diff` instead of up, and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -54,8 +56,8 @@ Runs the hooks of plugins that name `environment apply`, and the plugin steps wi
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
-| `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
+| `--dry-run` | - | boolean | - | Plan Terraform changes, preview Pulumi changes and render Helm releases without applying them. |
+| `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`, and to Pulumi programs. |
 | `--skip-databases` | - | boolean | - | Do not create the databases with create, nor their users. |
 | `--skip-secrets` | - | boolean | - | Do not generate the values of the secrets that have none. |
 | `--yes` | - | boolean | - | Confirm generating secrets, creating databases and a workflow that destroys resources. |
@@ -96,9 +98,9 @@ Runs the hooks of plugins that name `environment down`, and the plugin steps wit
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
-| `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
+| `--dry-run` | - | boolean | - | Plan Terraform changes, preview Pulumi changes and render Helm releases without applying them. |
+| `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`, and to Pulumi programs. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform and Pulumi change and destroy without asking. |
 
 **Examples**
 
@@ -142,11 +144,11 @@ Runs the hooks of plugins that name `environment destroy`, and the plugin steps 
 | --- | --- | --- | --- | --- |
 | `--database-users` | - | boolean | - | With `--databases`, also drop the users of roles that Taito created. |
 | `--databases` | - | boolean | - | Also drop the databases with create that no other environment reaches, after the workflow. |
-| `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
-| `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
+| `--dry-run` | - | boolean | - | Plan Terraform changes, preview Pulumi changes and render Helm releases without applying them. |
+| `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`, and to Pulumi programs. |
 | `--secrets` | - | boolean | - | Also delete the secrets of the environment that no other environment shares, after the workflow. |
 | `--state` | - | boolean | - | Also delete the Terraform states in Google Cloud Storage that hold no resources, after the workflow. |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform and Pulumi change and destroy without asking. |
 
 **Examples**
 
@@ -168,7 +170,9 @@ Init runs the workflow that `deployments.lifecycle.init` names, for one-time set
 
 A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless `--yes` is given or the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
 
-`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
+A Pulumi step runs pulumi up for the stack of the environment, with the backend of the environment and the policy packs of the program, which it always checks; it fails before anything runs when a pack is not installed or the environment has no backend. Pulumi shows its preview and asks unless `--yes` is given; without a terminal, `--yes` is required. The program gets `--image-tag` as `TAITO_IMAGE_TAG`, and no tag without it.
+
+`--dry-run` runs `terraform plan` instead of apply, pulumi preview `--diff` instead of up, and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -182,9 +186,9 @@ Runs the hooks of plugins that name `environment init`, and the plugin steps wit
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
-| `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
+| `--dry-run` | - | boolean | - | Plan Terraform changes, preview Pulumi changes and render Helm releases without applying them. |
+| `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`, and to Pulumi programs. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform and Pulumi change and destroy without asking. |
 
 **Examples**
 
@@ -200,7 +204,7 @@ Print the outputs of an environment.
 
 Output runs the workflow that `deployments.lifecycle.output` names, usually Terraform output steps that print values such as URLs and resource names.
 
-With `--output` json it prints one object with a `steps` list: each step names its `terraform` module or `helm` release and holds the `result` of `terraform output -json` or `helm status --output json`. The values of sensitive Terraform outputs are left out, and of a Helm release only the name, namespace, version and info are kept. The workflow may then have only Terraform output and Helm status steps.
+With `--output` json it prints one object with a `steps` list: each step names its `terraform` module, `pulumi` program or `helm` release and holds the `result` of `terraform output -json`, `pulumi stack output --json` or `helm status --output json`. The values of sensitive Terraform outputs and the secret outputs of Pulumi are left out, and of a Helm release only the name, namespace, version and info are kept. The workflow may then have only Terraform output, Pulumi output and Helm status steps.
 
 A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given. `--plan` only prints the commands.
 
@@ -216,7 +220,7 @@ Runs the hooks of plugins that name `environment output`, and the plugin steps w
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform and Pulumi change and destroy without asking. |
 
 **Examples**
 
@@ -234,7 +238,7 @@ Show the state of an environment.
 
 Info runs the workflow that `deployments.lifecycle.info` names, usually steps that change nothing, such as Terraform output and Helm status.
 
-With `--output` json it prints one object with a `steps` list: each step names its `terraform` module or `helm` release and holds the `result` of `terraform output -json` or `helm status --output json`. The values of sensitive Terraform outputs are left out, and of a Helm release only the name, namespace, version and info are kept. The workflow may then have only Terraform output and Helm status steps.
+With `--output` json it prints one object with a `steps` list: each step names its `terraform` module, `pulumi` program or `helm` release and holds the `result` of `terraform output -json`, `pulumi stack output --json` or `helm status --output json`. The values of sensitive Terraform outputs and the secret outputs of Pulumi are left out, and of a Helm release only the name, namespace, version and info are kept. The workflow may then have only Terraform output, Pulumi output and Helm status steps.
 
 A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given. `--plan` only prints the commands.
 
@@ -250,7 +254,7 @@ Runs the hooks of plugins that name `environment info`, and the plugin steps wit
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform and Pulumi change and destroy without asking. |
 
 **Examples**
 

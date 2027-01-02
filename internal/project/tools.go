@@ -20,7 +20,9 @@ var VersionedTools = []string{
 	"helm",
 	"kubectl",
 	"mysql",
+	"node",
 	"psql",
+	"pulumi",
 	"sqitch",
 	"terraform",
 }
@@ -52,7 +54,7 @@ type Tools struct {
 	// and `"4"` accepts every 4.x version. `taito-go doctor` lists these
 	// tools, and with `--strict` it fails when an installed version
 	// differs.
-	Versions map[string]string `yaml:"versions" schema:"keyenum=cloud-sql-proxy|docker|docker buildx|docker compose|gcloud|git|helm|kubectl|mysql|psql|sqitch|terraform"`
+	Versions map[string]string `yaml:"versions" schema:"keyenum=cloud-sql-proxy|docker|docker buildx|docker compose|gcloud|git|helm|kubectl|mysql|node|psql|pulumi|sqitch|terraform"`
 }
 
 var versionPrefix = regexp.MustCompile(`^\d+(\.\d+){0,2}$`)

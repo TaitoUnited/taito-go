@@ -89,6 +89,11 @@ func newRoot(app *App) *cobra.Command {
 			app.terraformCommand(),
 		),
 		container(
+			"pulumi",
+			"Preview, update or read a configured Pulumi program",
+			app.pulumiCommand(),
+		),
+		container(
 			"secret",
 			"Read and write the secrets of taito.yaml",
 			app.secretCommands()...),

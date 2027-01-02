@@ -288,6 +288,23 @@ func (app *App) explainConfig(config project.Effective) error {
 		}
 	}
 
+	for _, alias := range sortedKeys(config.Deployments.Pulumi) {
+		program := config.Deployments.Pulumi[alias]
+		stack := cmp.Or(program.Stack, config.Environment, "the environment")
+
+		report.line("Pulumi", fmt.Sprintf("%s (%s, stack %s)", alias, program.Directory, stack))
+		report.line("  Backend", cmp.Or(program.Backend, "not set: commands fail without one"))
+		report.line("  Policy packs", strings.Join(program.Packs(), ", "))
+
+		if program.ConfigFile != "" {
+			report.line("  Config file", program.ConfigFile)
+		}
+
+		if program.CreateStack {
+			report.line("  Stack", "created before an update, removed after a destroy")
+		}
+	}
+
 	for _, alias := range sortedKeys(config.Deployments.Workflows) {
 		report.line("Deployment", alias)
 
@@ -297,6 +314,8 @@ func (app *App) explainConfig(config project.Effective) error {
 				report.line("  Terraform", step.Terraform+workflowActionLabel(step.Action))
 			case step.Helm != "":
 				report.line("  Helm", step.Helm+workflowActionLabel(step.Action))
+			case step.Pulumi != "":
+				report.line("  Pulumi", step.Pulumi+workflowActionLabel(step.Action))
 			case step.Compose != "" && len(step.Services) > 0:
 				report.line("  Compose", step.Compose+" "+strings.Join(step.Services, " "))
 			case step.Compose != "":

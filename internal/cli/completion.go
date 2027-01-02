@@ -368,6 +368,9 @@ var (
 	terraformTargets = targetsOf(func(config project.Effective) map[string]project.TerraformModule {
 		return config.Deployments.Terraform
 	})
+	pulumiTargets = targetsOf(func(config project.Effective) map[string]project.PulumiProgram {
+		return config.Deployments.Pulumi
+	})
 	helmTargets = targetsOf(
 		func(config project.Effective) map[string]project.HelmRelease { return config.Deployments.Helm },
 	)

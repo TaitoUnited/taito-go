@@ -1,0 +1,238 @@
+package ops
+
+import (
+	"cmp"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/pulumi"
+)
+
+// PulumiOptions are the options of a run of a Pulumi program.
+type PulumiOptions struct {
+	// ImageTag is what the program reads as TAITO_IMAGE_TAG in a preview
+	// and an update.
+	ImageTag string
+	// Approve passes --yes to pulumi up and destroy, so that Pulumi does
+	// not ask for the confirmation that the caller has given already.
+	Approve bool
+	// Interactive tells that a person can answer Pulumi in a terminal;
+	// without it the commands get --non-interactive.
+	Interactive bool
+	// Extra are options of Pulumi for this run only, after those of the
+	// program, such as --exclude.
+	Extra []string
+}
+
+// PulumiStack is the stack of the program alias for the environment of
+// config, and the program itself.
+func PulumiStack(
+	config project.Effective,
+	alias string,
+	options PulumiOptions,
+) (pulumi.Stack, project.PulumiProgram, error) {
+	program, ok := config.Deployments.Pulumi[alias]
+
+	if !ok {
+		configured := ""
+
+		if names := slices.Sorted(maps.Keys(config.Deployments.Pulumi)); len(names) > 0 {
+			configured = " (configured: " + strings.Join(names, ", ") + ")"
+		}
+
+		return pulumi.Stack{}, program, fmt.Errorf(
+			"configure Pulumi program %q in %s%s", alias, config.Path, configured,
+		)
+	}
+
+	name := cmp.Or(program.Stack, config.Environment)
+	setting := fmt.Sprintf("deployments.pulumi.%s", alias)
+
+	if config.Environment != "" {
+		setting = fmt.Sprintf("environments.%s.%s", config.Environment, setting)
+	}
+
+	switch {
+	case name == "":
+		return pulumi.Stack{}, program, fmt.Errorf(
+			"Pulumi program %q has no stack: run the command with --env, or set %s.stack",
+			alias, setting,
+		)
+	case program.Backend == "":
+		// Without it Pulumi would use the backend that the person logged
+		// in to last, which may be that of another environment.
+		return pulumi.Stack{}, program, fmt.Errorf(
+			"Pulumi program %q has no backend for %s: set %s.backend in %s, "+
+				"such as gs://acme-%s-pulumi-state",
+			alias, name, setting, config.Path, name,
+		)
+	}
+
+	directory := filepath.Join(config.Directory, program.Directory)
+
+	if info, err := os.Stat(filepath.Join(directory, "Pulumi.yaml")); err != nil || info.IsDir() {
+		return pulumi.Stack{}, program, fmt.Errorf(
+			"Pulumi program %q: %s has no Pulumi.yaml", alias, directory,
+		)
+	}
+
+	if program.ConfigFile != "" {
+		if _, err := os.Stat(filepath.Join(directory, program.ConfigFile)); err != nil {
+			return pulumi.Stack{}, program, fmt.Errorf(
+				"Pulumi program %q: the configFile %s is not in %s",
+				alias, program.ConfigFile, directory,
+			)
+		}
+	}
+
+	return pulumi.Stack{
+		Directory:   directory,
+		Name:        name,
+		Backend:     program.Backend,
+		ConfigFile:  program.ConfigFile,
+		ImageTag:    options.ImageTag,
+		Interactive: options.Interactive,
+	}, program, nil
+}
+
+// Pulumi plans an operation for a configured program: up, preview,
+// destroy or output. A preview and an update always check the policy
+// packs of the program, and fail when one is not installed.
+func Pulumi(
+	config project.Effective,
+	alias, operation string,
+	options PulumiOptions,
+) ([]process.Command, error) {
+	switch operation {
+	case "up", "preview", "destroy", "output":
+	default:
+		return nil, fmt.Errorf("unknown Pulumi program action %q", operation)
+	}
+
+	for _, option := range options.Extra {
+		if err := project.PulumiOption(option); err != nil {
+			return nil, fmt.Errorf("Pulumi program %q: %w", alias, err)
+		}
+	}
+
+	stack, program, err := PulumiStack(config, alias, options)
+
+	if err != nil {
+		return nil, err
+	}
+
+	fail := func(err error) ([]process.Command, error) {
+		return nil, fmt.Errorf("Pulumi program %q: %w", alias, err)
+	}
+
+	if operation == "up" || operation == "preview" {
+		for _, name := range program.Packs() {
+			pack, err := pulumi.PolicyPack(config.Directory, stack.Directory, name)
+
+			if err != nil {
+				return fail(err)
+			}
+
+			stack.PolicyPacks = append(stack.PolicyPacks, pack)
+		}
+	}
+
+	var commands []process.Command
+
+	// A stack that Taito creates exists before an update, and before a
+	// destroy, which then has a stack to remove also when nothing was
+	// deployed. A preview changes nothing, so it creates none.
+	if program.CreateStack && (operation == "up" || operation == "destroy") {
+		create, err := pulumiCreate(stack, program)
+
+		if err != nil {
+			return fail(err)
+		}
+
+		commands = append(commands, create)
+	}
+
+	var command process.Command
+
+	switch operation {
+	case "up":
+		command, err = stack.Up(options.Approve, slices.Concat(program.UpOptions, options.Extra))
+	case "preview":
+		command, err = stack.Preview(slices.Concat(program.PreviewOptions, options.Extra))
+	case "destroy":
+		command, err = stack.Destroy(
+			options.Approve, slices.Concat(program.DestroyOptions, options.Extra),
+		)
+	case "output":
+		command, err = stack.Output(options.Extra)
+	}
+
+	if err != nil {
+		return fail(err)
+	}
+
+	commands = append(commands, command)
+
+	if program.CreateStack && operation == "destroy" {
+		remove, err := stack.Remove()
+
+		if err != nil {
+			return fail(err)
+		}
+
+		commands = append(commands, remove)
+	}
+
+	return commands, nil
+}
+
+// pulumiCreate returns the command that creates the stack when it does
+// not exist. The secrets provider is that of the program, or that of the
+// settings file of the stack. With a configFile, the stack is created
+// with a copy of that file as its own settings file, which exists only
+// while the command runs: the stack then has the encryption key of the
+// file, and Pulumi leaves no file of the new stack behind.
+func pulumiCreate(stack pulumi.Stack, program project.PulumiProgram) (process.Command, error) {
+	own := "Pulumi." + stack.Name + ".yaml"
+	settings := filepath.Join(stack.Directory, cmp.Or(program.ConfigFile, own))
+	provider := cmp.Or(program.SecretsProvider, pulumi.SecretsProvider(settings))
+
+	if provider == "" {
+		return process.Command{}, fmt.Errorf(
+			"createStack needs a secrets provider for the stack %s: set secretsProvider, or "+
+				"secretsprovider in %s",
+			stack.Name, settings,
+		)
+	}
+
+	command, err := stack.Create(provider)
+
+	if err != nil || program.ConfigFile == "" || filepath.Clean(program.ConfigFile) == own {
+		return command, err
+	}
+
+	data, err := os.ReadFile(settings)
+
+	if err != nil {
+		return process.Command{}, fmt.Errorf("read %s: %w", settings, err)
+	}
+
+	command.Files = []process.File{{
+		Path:      filepath.Join(stack.Directory, own),
+		Data:      data,
+		Sources:   []string{settings},
+		Exclusive: true,
+	}}
+
+	return command, nil
+}
+
+// PulumiAsks returns the action, up or destroy, of the first pulumi
+// command of commands that asks for a confirmation, or nothing.
+func PulumiAsks(commands []process.Command) string { return pulumi.Asks(commands) }

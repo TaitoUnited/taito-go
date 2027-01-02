@@ -27,6 +27,7 @@ var digestCommands = []string{
 	"database migrate deploy", "database migrate revert", "database migrate rebase",
 	"database create", "database recreate", "database import", "database restore",
 	"terraform module apply", "helm upgrade", "helm rollback",
+	"pulumi stack up", "pulumi stack destroy",
 	"image bake", "image promote",
 }
 

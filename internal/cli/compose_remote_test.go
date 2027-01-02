@@ -849,7 +849,7 @@ func TestComposeStepValidation(t *testing.T) {
 		{"{compose: restart}", `invalid Compose action "restart"`},
 		{"{compose: up, action: apply}", "sets action for a Compose step"},
 		{"{compose: down, services: [web]}", "lists services, which only a compose: up step takes"},
-		{"{compose: up, helm: app}", "must select one Terraform module, Helm release, Compose action or task"},
+		{"{compose: up, helm: app}", "must select one Terraform module, Helm release, Pulumi program, Compose action or task"},
 		{"{compose: up, services: [web, web]}", "needs unique service names"},
 	} {
 		config := "version: 1\ndeployments:\n  workflows:\n    app:\n      - " + test.step + "\n"

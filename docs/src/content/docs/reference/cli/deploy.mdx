@@ -19,7 +19,7 @@ Run a deployment workflow.
 
 <CommandAlias command={"taito-go deploy --env ENV [--image-tag TAG] WORKFLOW"} aliases={["taito-go deploy[:WORKFLOW]:ENV [TAG]","taito-go deployment deploy[:WORKFLOW]:ENV [TAG]"]} />
 
-Deploy runs the steps of a workflow of `deployments.workflows` in order, such as Terraform modules, Helm releases, Docker Compose on a server and tasks, and stops at the first step that fails.
+Deploy runs the steps of a workflow of `deployments.workflows` in order, such as Terraform modules, Helm releases, Pulumi programs, Docker Compose on a server and tasks, and stops at the first step that fails.
 
 A compose up step copies the secrets of `compose.secrets` to the server of `compose.host`, then runs `docker compose pull` and `docker compose up` `--detach` `--remove-orphans` `--no-build` there: the images come from their registry, and the containers that changed are replaced in place.
 
@@ -27,7 +27,9 @@ A compose up step copies the secrets of `compose.secrets` to the server of `comp
 
 A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless `--yes` is given or the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
 
-`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
+A Pulumi step runs pulumi up for the stack of the environment, with the backend of the environment and the policy packs of the program, which it always checks; it fails before anything runs when a pack is not installed or the environment has no backend. Pulumi shows its preview and asks unless `--yes` is given; without a terminal, `--yes` is required. The program gets `--image-tag` as `TAITO_IMAGE_TAG`, and no tag without it.
+
+`--dry-run` runs `terraform plan` instead of apply, pulumi preview `--diff` instead of up, and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -47,11 +49,11 @@ Runs the hooks of plugins that name `deploy`, and the plugin steps with `workflo
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
-| `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
+| `--dry-run` | - | boolean | - | Plan Terraform changes, preview Pulumi changes and render Helm releases without applying them. |
+| `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`, and to Pulumi programs. |
 | `--render` | - | stringArray | - | Render a values file with the variables into the rendered file of every Helm upgrade step; repeatable. |
 | `--values` | - | stringArray | - | Add a values file to every Helm upgrade step, after those of the release; repeatable. |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform and Pulumi change and destroy without asking. |
 
 **Examples**
 
@@ -66,6 +68,8 @@ taito-go deploy --env dev --plan app
 taito-go deploy --env pr-12 --values helm/preview.yaml app
 # The same with a file that reads variables, such as ${TAITO_PROJECT}
 taito-go deploy --env pr-12 --render scripts/helm-preview.yaml app
+# Deploy a Pulumi program in a pipeline, with the images of the commit
+taito-go deploy --env dev --image-tag "$GITHUB_SHA" --yes app
 # Deploy with Docker Compose to the server of compose.host of prod
 taito-go deploy --env prod --yes app
 ```

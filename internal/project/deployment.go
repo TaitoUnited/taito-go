@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -158,6 +159,147 @@ type HelmRelease struct {
 	ImageTagValue ValuePaths `yaml:"imageTagValue" schema:"pattern=valuePath"`
 }
 
+// PulumiProgram is a Pulumi program that workflows and `taito-go pulumi
+// stack preview`, `up`, `output` and `destroy` run, with the Pulumi CLI
+// and the Node.js of the computer or the CI runner. Every command names
+// its stack and its backend, so that it never depends on the stack that
+// was selected or the backend that was logged in to earlier, and every
+// preview and update checks the policy packs.
+type PulumiProgram struct {
+	// Directory is the directory of the program, which has its
+	// `Pulumi.yaml`, relative to the project root.
+	Directory string `yaml:"directory" schema:"required,pattern=relativePath"`
+	// Stack is the stack of the program that the environment deploys to.
+	Stack string `yaml:"stack" schema:"pattern=pulumiStack" default:"the name of the environment"`
+	// Backend is where Pulumi keeps the state of the stack, such as
+	// `gs://acme-dev-pulumi-state`, passed to every command as
+	// `PULUMI_BACKEND_URL`. Set it for each environment: a command fails
+	// without it. An environment that `extends` another gets its backend,
+	// so write the name of the bucket out and not with `${env.name}`.
+	Backend string `yaml:"backend"`
+	// ConfigFile is the settings file of the stack, relative to
+	// `directory`, passed to `pulumi preview`, `up` and `destroy` as
+	// `--config-file`. An environment whose stack has no file in Git, such
+	// as that of a pull request, reads the file of another stack with it.
+	ConfigFile string `yaml:"configFile" schema:"pattern=relativePath" default:"Pulumi.STACK.yaml, which Pulumi finds itself"`
+	// CreateStack makes Taito create the stack when it does not exist,
+	// before a preview or an update, and remove it after a destroy, for an
+	// environment that comes and goes, such as that of a pull request. The
+	// settings file of the stack is neither written nor removed. Without
+	// it a missing stack is an error of Pulumi, and a destroy keeps the
+	// empty stack.
+	CreateStack bool `yaml:"createStack"`
+	// SecretsProvider is what encrypts the secret values of a stack that
+	// `createStack` creates, such as
+	// `gcpkms://projects/acme-dev/locations/europe-north1/keyRings/pulumi/cryptoKeys/state`
+	// or `passphrase`.
+	SecretsProvider string `yaml:"secretsProvider" default:"the secretsprovider of the settings file of the stack"`
+	// PolicyPacks are the policy packs that every `pulumi preview` and
+	// `pulumi up` checks, passed as `--policy-pack`. A name is that of an
+	// npm package, which is found as Node.js finds it: in the
+	// `node_modules` of the directory of the program or of a directory
+	// above it. A value that starts with `./` is a directory relative to
+	// the project root. A pack that is not found fails the command, and
+	// the list cannot be empty.
+	PolicyPacks []string `yaml:"policyPacks" schema:"minItems=1,unique" default:"[\"@taito/infra-policies\"]"`
+	// PreviewOptions are extra options of pulumi preview.
+	PreviewOptions []string `yaml:"previewOptions"`
+	// UpOptions are extra options of pulumi up.
+	UpOptions []string `yaml:"upOptions"`
+	// DestroyOptions are extra options of pulumi destroy.
+	DestroyOptions []string `yaml:"destroyOptions"`
+}
+
+// DefaultPolicyPack is the policy pack of a Pulumi program that names
+// none.
+const DefaultPolicyPack = "@taito/infra-policies"
+
+// Packs returns the policy packs of the program.
+func (program PulumiProgram) Packs() []string {
+	if program.PolicyPacks == nil {
+		return []string{DefaultPolicyPack}
+	}
+
+	return program.PolicyPacks
+}
+
+// pulumiStackName is a stack name that Pulumi accepts with any backend.
+var pulumiStackName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$`)
+
+// pulumiManaged are the options of Pulumi that Taito sets itself, or
+// that no command of Taito passes, without their dashes.
+var pulumiManaged = []string{
+	"s", "stack", "C", "cwd", "config-file", "policy-pack", "policy-pack-config", "y", "yes",
+	"show-secrets", "remove", "secrets-provider", "non-interactive", "f", "skip-preview",
+}
+
+// PulumiOption tells why a command of Taito does not take option as an
+// extra option of Pulumi, or nothing.
+func PulumiOption(option string) error {
+	flag, _, _ := strings.Cut(option, "=")
+	name := strings.TrimLeft(flag, "-")
+
+	switch {
+	case strings.ContainsRune(option, 0):
+		return errors.New("an option contains a null byte")
+	case !strings.HasPrefix(option, "-") || name == "":
+		return nil
+	case slices.Contains(pulumiManaged, name):
+		return fmt.Errorf("the option %s is managed by Taito", flag)
+	}
+
+	// Short options can be written together, as in -yf.
+	if !strings.HasPrefix(option, "--") && strings.ContainsAny(name, "syfC") {
+		return fmt.Errorf("the option %s holds one that is managed by Taito", flag)
+	}
+
+	return nil
+}
+
+func (program PulumiProgram) validate(name string) error {
+	entry := fmt.Sprintf("deployments.pulumi entry %q", name)
+
+	switch {
+	case !localPath(program.Directory):
+		return fmt.Errorf("%s needs a directory relative to the project root", entry)
+	case program.Stack != "" && !pulumiStackName.MatchString(program.Stack):
+		return fmt.Errorf("%s has an invalid stack name %q", entry, program.Stack)
+	case program.ConfigFile != "" && !localPath(program.ConfigFile):
+		return fmt.Errorf("%s needs a configFile relative to the directory of the program", entry)
+	case program.PolicyPacks != nil && len(program.PolicyPacks) == 0:
+		return fmt.Errorf(
+			"%s has an empty policyPacks: every preview and update checks a policy pack", entry,
+		)
+	case strings.ContainsAny(program.Backend, "\x00 \t\n") ||
+		program.Backend != "" && !strings.Contains(program.Backend, "://"):
+		return fmt.Errorf(
+			"%s needs a backend that is a URL, such as gs://acme-dev-pulumi-state", entry,
+		)
+	case strings.ContainsAny(program.SecretsProvider, "\x00 \t\n"):
+		return fmt.Errorf("%s has an invalid secretsProvider", entry)
+	}
+
+	for index, pack := range program.PolicyPacks {
+		if pack == "" || strings.ContainsRune(pack, 0) || strings.HasPrefix(pack, "-") ||
+			filepath.IsAbs(pack) || strings.Contains(pack, "..") ||
+			slices.Contains(program.PolicyPacks[:index], pack) {
+			return fmt.Errorf(
+				"%s has an invalid policy pack %q: name an npm package once, or a directory "+
+					"of the project as ./PATH",
+				entry, pack,
+			)
+		}
+	}
+
+	for _, option := range slices.Concat(program.PreviewOptions, program.UpOptions, program.DestroyOptions) {
+		if err := PulumiOption(option); err != nil {
+			return fmt.Errorf("%s: %w", entry, err)
+		}
+	}
+
+	return nil
+}
+
 // ValuePaths are dot-separated chart values, written as one string or a
 // list of strings.
 type ValuePaths []string
@@ -201,12 +343,14 @@ func (paths ValuePaths) MarshalYAML() (any, error) {
 }
 
 // DeploymentStep is a step of a workflow. Set exactly one of `terraform`, `helm`,
-// `compose` and `task`.
+// `pulumi`, `compose` and `task`.
 type DeploymentStep struct {
 	// Terraform names a module of deployments.terraform to run.
 	Terraform string `yaml:"terraform"`
 	// Helm names a release of deployments.helm to run.
 	Helm string `yaml:"helm"`
+	// Pulumi names a program of deployments.pulumi to run.
+	Pulumi string `yaml:"pulumi"`
 	// Compose runs Docker Compose with the `compose` section of the
 	// environment, on the server of `compose.host`: `up` copies the secrets
 	// of `compose.secrets`, pulls the images and starts the containers in
@@ -220,9 +364,11 @@ type DeploymentStep struct {
 	// Task names a task to run, from `tasks` or a plugin.
 	Task string `yaml:"task"`
 	// Action is what the step does: for Terraform `apply` (the default),
-	// `plan`, `destroy` or `output`, and for Helm `upgrade` (the default),
-	// `uninstall` or `status`. Compose and task steps take no action.
-	Action string `yaml:"action" schema:"enum=apply|plan|destroy|output|upgrade|uninstall|status" default:"apply for Terraform, upgrade for Helm"`
+	// `plan`, `destroy` or `output`, for Helm `upgrade` (the default),
+	// `uninstall` or `status`, and for Pulumi `up` (the default),
+	// `preview`, `destroy` or `output`. Compose and task steps take no
+	// action.
+	Action string `yaml:"action" schema:"enum=apply|plan|destroy|output|upgrade|uninstall|status|up|preview" default:"apply for Terraform, upgrade for Helm, up for Pulumi"`
 }
 
 // Deployments configures what `taito-go deploy` and the `taito-go environment`
@@ -232,6 +378,8 @@ type Deployments struct {
 	Terraform map[string]TerraformModule `yaml:"terraform" schema:"keys=name"`
 	// Helm configures Helm releases by name.
 	Helm map[string]HelmRelease `yaml:"helm" schema:"keys=name"`
+	// Pulumi configures Pulumi programs by name.
+	Pulumi map[string]PulumiProgram `yaml:"pulumi" schema:"keys=name"`
 	// Workflows are ordered lists of steps that `taito-go deploy` and the
 	// `taito-go environment` commands run, by name. A workflow stops at the
 	// first step that fails.
@@ -248,6 +396,7 @@ var (
 	terraformActions = []string{"apply", "plan", "destroy", "output"}
 	helmActions      = []string{"upgrade", "uninstall", "status"}
 	composeActions   = []string{"up", "down", "status"}
+	pulumiActions    = []string{"up", "preview", "destroy", "output"}
 )
 
 func (config Deployments) validate() error {
@@ -263,6 +412,12 @@ func (config Deployments) validate() error {
 			"Helm release",
 			[]string{"deployments", "helm"},
 			HelmRelease.validate,
+		),
+		validateEach(
+			config.Pulumi,
+			"Pulumi program",
+			[]string{"deployments", "pulumi"},
+			PulumiProgram.validate,
 		),
 		validateEach(
 			config.Workflows,
@@ -415,7 +570,7 @@ func (config Deployments) validateWorkflow(steps []DeploymentStep, name string) 
 	for index, step := range steps {
 		selected := 0
 
-		for _, target := range []string{step.Terraform, step.Helm, step.Compose, step.Task} {
+		for _, target := range []string{step.Terraform, step.Helm, step.Pulumi, step.Compose, step.Task} {
 			if target != "" {
 				selected++
 			}
@@ -423,7 +578,7 @@ func (config Deployments) validateWorkflow(steps []DeploymentStep, name string) 
 
 		if selected != 1 {
 			return fmt.Errorf(
-				"deployments.workflows entry %q step %d must select one Terraform module, Helm release, Compose action or task",
+				"deployments.workflows entry %q step %d must select one Terraform module, Helm release, Pulumi program, Compose action or task",
 				name,
 				index+1,
 			)
@@ -479,6 +634,24 @@ func (config Deployments) validateWorkflow(steps []DeploymentStep, name string) 
 			if step.Action != "" && !slices.Contains(helmActions, step.Action) {
 				return fmt.Errorf(
 					"deployments.workflows entry %q step %d has invalid Helm action %q",
+					name,
+					index+1,
+					step.Action,
+				)
+			}
+		case step.Pulumi != "":
+			if _, ok := config.Pulumi[step.Pulumi]; !ok {
+				return fmt.Errorf(
+					"deployments.workflows entry %q step %d refers to unknown Pulumi program %q",
+					name,
+					index+1,
+					step.Pulumi,
+				)
+			}
+
+			if step.Action != "" && !slices.Contains(pulumiActions, step.Action) {
+				return fmt.Errorf(
+					"deployments.workflows entry %q step %d has invalid Pulumi action %q",
 					name,
 					index+1,
 					step.Action,

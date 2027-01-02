@@ -187,6 +187,23 @@ var cliPages = []cliPage{
 		},
 	},
 	{
+		file:        "pulumi",
+		title:       rootName + " pulumi",
+		commands:    []string{"pulumi"},
+		description: "Preview, update, read and destroy the stack of one Pulumi program of the deployments section.",
+		intro: "`" + rootName + " pulumi stack` runs one program of `deployments.pulumi` on its own, for the stack and " +
+			"the backend of the environment, and with the policy packs of the program in every preview and " +
+			"update. [`" + rootName + " deploy`](" + SiteBase + "reference/cli/deploy/) runs the programs of a " +
+			"workflow in order. The commands act on remote infrastructure: give `--env`, and check the " +
+			"changes with `preview` first. Pulumi support is experimental: it is not verified against a " +
+			"real cloud project yet.",
+		related: []link{
+			{rootName + " deploy", "reference/cli/deploy/"},
+			{"Pulumi programs", "guides/deploy/pulumi/"},
+			{"deployments reference", "reference/config/deployments/"},
+		},
+	},
+	{
 		file:        "terraform",
 		title:       rootName + " terraform",
 		commands:    []string{"terraform"},
@@ -1166,6 +1183,8 @@ var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not 
 	"kubernetes wait [TIMEOUT]":               "How long to wait, as a Go duration such as `90s` or `5m`. Defaults to `2m`.",
 	"deploy WORKFLOW":                         "A workflow of `deployments.workflows`.",
 	"terraform module MODULE":                 "A module of `deployments.terraform`.",
+	"pulumi stack PROGRAM":                    "A program of `deployments.pulumi`.",
+	"pulumi stack [-- OPTION...]":             "Options of Pulumi for this run, after those of the program, such as `--exclude`.",
 	"helm RELEASE":                            "A release of `deployments.helm`.",
 	"helm rollback REVISION":                  "The revision to roll back to, from `" + rootName + " helm history`.",
 	"image TARGET":                            "An image of `images` in taito.yaml.",

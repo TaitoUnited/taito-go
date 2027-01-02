@@ -90,8 +90,10 @@ type Command struct {
 	Redact []string `json:"-"`
 	// Unset names variables of the environment of taito that the program
 	// must not see, such as DOCKER_TLS_VERIFY for a docker call that
-	// selects its engine with --host. Entries of Inherited, Environment and
-	// Secrets still apply.
+	// selects its engine with --host. A name that ends in * stands for
+	// every variable that starts with what is before it, such as
+	// PULUMI_OPTION_*. Entries of Inherited, Environment and Secrets still
+	// apply.
 	Unset []string `json:"-"`
 	// Stdin overrides the input stream given to the runner.
 	Stdin io.Reader `json:"-"`
@@ -191,7 +193,12 @@ func (command Command) environ(environ []string) []string {
 
 	return slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
 		name, _, _ := strings.Cut(entry, "=")
-		return slices.Contains(command.Unset, name)
+
+		return slices.ContainsFunc(command.Unset, func(unset string) bool {
+			prefix, all := strings.CutSuffix(unset, "*")
+
+			return unset == name || all && strings.HasPrefix(name, prefix)
+		})
 	})
 }
 

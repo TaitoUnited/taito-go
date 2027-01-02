@@ -61,6 +61,8 @@ func deploymentStepName(step project.DeploymentStep) string {
 		return plugins.StepName("terraform", step.Terraform)
 	case step.Helm != "":
 		return plugins.StepName("helm", step.Helm)
+	case step.Pulumi != "":
+		return plugins.StepName("pulumi", step.Pulumi)
 	case step.Compose != "":
 		return plugins.StepName("compose", step.Compose)
 	default:
@@ -241,7 +243,7 @@ func checkGoPlugins(configs []project.Effective) (pluginProblems, error) {
 			report(
 				problems.warn,
 				"%s: steps[%d]: %q matches no step of the workflows that %q runs, so the step never runs; "+
-					"anchor it to terraform, helm, compose or task, or KIND.NAME such as helm.app",
+					"anchor it to terraform, helm, pulumi, compose or task, or KIND.NAME such as helm.app",
 				item.Plugin.Manifest.Path,
 				item.Index,
 				item.After+item.Before,

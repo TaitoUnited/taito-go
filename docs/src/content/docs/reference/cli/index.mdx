@@ -161,6 +161,17 @@ Run a deployment workflow: its Terraform modules, Helm releases, Docker Compose 
 | --- | --- | --- |
 | [`taito-go deploy`](/reference/cli/deploy/#taito-go-deploy) | Run a deployment workflow. | plan |
 
+## [taito-go pulumi](/reference/cli/pulumi/)
+
+Preview, update, read and destroy the stack of one Pulumi program of the deployments section.
+
+| Command | Description | Supports |
+| --- | --- | --- |
+| [`taito-go pulumi stack preview`](/reference/cli/pulumi/#taito-go-pulumi-stack-preview) | Show the changes that Pulumi would make to a stack. | plan |
+| [`taito-go pulumi stack up`](/reference/cli/pulumi/#taito-go-pulumi-stack-up) | Update the stack of a Pulumi program. | plan |
+| [`taito-go pulumi stack output`](/reference/cli/pulumi/#taito-go-pulumi-stack-output) | Print the outputs of the stack of a Pulumi program. | plan |
+| [`taito-go pulumi stack destroy`](/reference/cli/pulumi/#taito-go-pulumi-stack-destroy) | Delete the resources of the stack of a Pulumi program. | plan |
+
 ## [taito-go terraform](/reference/cli/terraform/)
 
 Plan and apply one Terraform module of the deployments section.

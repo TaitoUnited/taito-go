@@ -92,6 +92,11 @@ func (app *App) pulumiCommand() *cobra.Command {
 					err = app.refusePulumiQuestion(cmd, commands)
 				}
 
+				if note := ops.PulumiPreviewNote(config, programs[0]); err == nil &&
+					cmd.Name() == "preview" && note != "" {
+					writeNote(app.Stderr, ui.Warn, "%s", note)
+				}
+
 				return commands, err
 			},
 		})

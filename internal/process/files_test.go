@@ -126,3 +126,35 @@ func TestWriteFilesReplacesInARoot(t *testing.T) {
 		t.Errorf("the directory has %d entries, want the file only", len(entries))
 	}
 }
+
+// A file with Discard is removed also when the command rewrote it, as
+// Pulumi may do with the settings file of a stack.
+func TestRemoveFilesDiscardsARewrittenFile(t *testing.T) {
+	root := t.TempDir()
+	kept, discarded := filepath.Join(root, "kept.yaml"), filepath.Join(root, "discarded.yaml")
+
+	written, err := WriteFiles([]File{
+		{Path: kept, Data: []byte("a: 1\n"), Root: root, Exclusive: true},
+		{Path: discarded, Data: []byte("a: 1\n"), Root: root, Exclusive: true, Discard: true},
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{kept, discarded} {
+		if err := os.WriteFile(path, []byte("a: 1\nkey: longer\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	RemoveFiles(written)
+
+	if _, err := os.Stat(kept); err != nil {
+		t.Errorf("the rewritten file without Discard is gone: %v", err)
+	}
+
+	if _, err := os.Stat(discarded); err == nil {
+		t.Error("the rewritten file with Discard stayed")
+	}
+}

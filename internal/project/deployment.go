@@ -183,11 +183,13 @@ type PulumiProgram struct {
 	// as that of a pull request, reads the file of another stack with it.
 	ConfigFile string `yaml:"configFile" schema:"pattern=relativePath" default:"Pulumi.STACK.yaml, which Pulumi finds itself"`
 	// CreateStack makes Taito create the stack when it does not exist,
-	// before a preview or an update, and remove it after a destroy, for an
-	// environment that comes and goes, such as that of a pull request. The
-	// settings file of the stack is neither written nor removed. Without
-	// it a missing stack is an error of Pulumi, and a destroy keeps the
-	// empty stack.
+	// before an update, and remove it after a destroy, for an environment
+	// that comes and goes, such as that of a pull request. A preview
+	// creates no stack, so it fails until the first update. The settings
+	// file of the stack is neither written nor removed, and a `configFile`
+	// must have the encryption key of its stack (`encryptedkey`). Without
+	// `createStack` a missing stack is an error of Pulumi, and a destroy
+	// keeps the empty stack.
 	CreateStack bool `yaml:"createStack"`
 	// SecretsProvider is what encrypts the secret values of a stack that
 	// `createStack` creates, such as
@@ -200,7 +202,9 @@ type PulumiProgram struct {
 	// `node_modules` of the directory of the program or of a directory
 	// above it. A value that starts with `./` is a directory relative to
 	// the project root. A pack that is not found fails the command, and
-	// the list cannot be empty.
+	// the list cannot be empty. The list replaces the default, so name
+	// `@taito/infra-policies` in it to keep those rules; `config validate`
+	// warns about a list without it.
 	PolicyPacks []string `yaml:"policyPacks" schema:"minItems=1,unique" default:"[\"@taito/infra-policies\"]"`
 	// PreviewOptions are extra options of pulumi preview.
 	PreviewOptions []string `yaml:"previewOptions"`
@@ -231,7 +235,14 @@ var pulumiStackName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$`)
 var pulumiManaged = []string{
 	"s", "stack", "C", "cwd", "config-file", "policy-pack", "policy-pack-config", "y", "yes",
 	"show-secrets", "remove", "secrets-provider", "non-interactive", "f", "skip-preview",
+	// Pulumi saves a value of --config in the settings file, also in a
+	// preview, and that file may be the one of another stack.
+	"c", "config", "config-path",
 }
+
+// pulumiShortValues are the short options of Pulumi that take a value,
+// which may follow the letter at once, as in -mfix.
+const pulumiShortValues = "mptv"
 
 // PulumiOption tells why a command of Taito does not take option as an
 // extra option of Pulumi, or nothing.
@@ -248,9 +259,20 @@ func PulumiOption(option string) error {
 		return fmt.Errorf("the option %s is managed by Taito", flag)
 	}
 
-	// Short options can be written together, as in -yf.
-	if !strings.HasPrefix(option, "--") && strings.ContainsAny(name, "syfC") {
-		return fmt.Errorf("the option %s holds one that is managed by Taito", flag)
+	if strings.HasPrefix(option, "--") {
+		return nil
+	}
+
+	// Short options can be written together, as in -yf, up to one that
+	// takes what follows as its value.
+	for _, letter := range name {
+		if slices.Contains(pulumiManaged, string(letter)) {
+			return fmt.Errorf("the option %s holds one that is managed by Taito", flag)
+		}
+
+		if strings.ContainsRune(pulumiShortValues, letter) {
+			break
+		}
 	}
 
 	return nil
@@ -746,3 +768,44 @@ func exists(path string) bool {
 }
 
 func localPath(path string) bool { return filepath.IsLocal(path) && !strings.ContainsRune(path, 0) }
+
+// PulumiWarnings returns a warning for each Pulumi program of an
+// environment whose policyPacks leaves out the default pack: the list
+// replaces the default, so that a project which adds a pack of its own
+// drops the shared rules without a word.
+func (file File) PulumiWarnings() []string {
+	var warnings []string
+
+	// A pattern, such as pr-*, is checked with a name that it matches.
+	for _, sample := range file.Samples("") {
+		config, err := file.Resolve(sample.Name)
+
+		if err != nil {
+			continue
+		}
+
+		for _, alias := range slices.Sorted(maps.Keys(config.Deployments.Pulumi)) {
+			packs := config.Deployments.Pulumi[alias].Packs()
+
+			if slices.Contains(packs, DefaultPolicyPack) {
+				continue
+			}
+
+			warning := fmt.Sprintf(
+				"deployments.pulumi.%s.policyPacks does not have %s, so its rules are not "+
+					"checked: the list replaces the default; add the pack unless that is meant",
+				alias, DefaultPolicyPack,
+			)
+
+			if sample.Entry != "" && len(file.Samples("")) > 1 {
+				warning = "environment " + sample.Entry + ": " + warning
+			}
+
+			if !slices.Contains(warnings, warning) {
+				warnings = append(warnings, warning)
+			}
+		}
+	}
+
+	return warnings
+}

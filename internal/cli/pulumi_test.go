@@ -12,6 +12,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 const pulumiFixture = `version: 1
@@ -150,7 +151,10 @@ func TestDeployRunsPulumiUp(t *testing.T) {
 		!slices.Equal(command.Environment, []string{
 			"PULUMI_BACKEND_URL=gs://acme-dev-pulumi-state", "TAITO_IMAGE_TAG=abc123",
 		}) ||
-		!slices.Equal(command.Unset, []string{pulumiHidden, "PULUMI_STACK", "PULUMI_BACKEND_URL"}) {
+		!slices.Equal(command.Unset, []string{
+			pulumiHidden, "PULUMI_STACK", "PULUMI_BACKEND_URL",
+			"PULUMI_SKIP_CONFIRMATIONS", "PULUMI_RUN_PROGRAM", "PULUMI_CONTINUE_ON_ERROR",
+		}) {
 		t.Errorf("directory %s\nenvironment %q\nunset %q",
 			command.Directory, command.Environment, command.Unset)
 	}
@@ -408,7 +412,7 @@ func TestPulumiStackCommands(t *testing.T) {
 
 	for _, option := range []string{
 		"--stack=prod", "-s", "--policy-pack", "--show-secrets", "--config-file", "--yes", "-y",
-		"--cwd", "--remove", "-yf",
+		"--cwd", "--remove", "-yf", "-c", "--config=x=1", "--config-path", "-dc",
 	} {
 		out := invokePulumi(t, directory, false, nil,
 			"pulumi", "stack", "up", "--env", "dev", "--yes", "base", "--", option)
@@ -526,16 +530,18 @@ func TestPulumiStacksOfPullRequests(t *testing.T) {
 	}
 
 	out := invokePulumi(t, directory, false, listed, "environment", "list", "--output", "json")
-	// Both programs have a backend in dev, so both are asked.
-	want := []string{
-		"pulumi stack ls --output json --non-interactive",
-		"pulumi stack ls --output json --non-interactive",
+	// Only app has a stack for a pull request: base, whose state the
+	// pipeline may not read, is not asked.
+	want := []string{"pulumi stack ls --output json --non-interactive"}
+
+	if out.runner.Calls[0].Directory != filepath.Join(directory, "infra", "app") {
+		t.Errorf("listed in %s", out.runner.Calls[0].Directory)
 	}
 
 	if out.err != nil || !slices.Equal(calls(directory, out.runner), want) ||
 		!strings.Contains(
 			out.stdout,
-			`"name":"pr-12","pattern":"pr-*","sources":["Pulumi stack of app",`,
+			`"name":"pr-12","pattern":"pr-*","sources":["Pulumi stack of app"]`,
 		) ||
 		!strings.Contains(out.stdout, `"name":"pr-31"`) ||
 		strings.Count(out.stdout, `"name":"dev"`) != 1 {
@@ -582,5 +588,97 @@ func TestPulumiStacksOfPullRequests(t *testing.T) {
 		!strings.Contains(out.stderr, "kept the Pulumi stack prod of app") {
 		t.Errorf("kept: %v\n%s\n%s", out.err,
 			strings.Join(calls(directory, out.runner), "\n"), out.stderr)
+	}
+}
+
+// A settings file without its encryption key is not copied for a new
+// stack: Pulumi would write a key to the copy and to the file.
+func TestPulumiCreateNeedsTheKeyOfTheSettingsFile(t *testing.T) {
+	directory := pulumiProject(t)
+
+	writeFile(
+		t,
+		filepath.Join(directory, "infra/app/Pulumi.dev.yaml"),
+		"secretsprovider: "+pulumiKey+"\n",
+	)
+
+	out := invokePulumi(t, directory, false, nil,
+		"deploy", "--env", "pr-12", "--image-tag", "abc123", "--yes", "app")
+
+	if out.err == nil || len(out.runner.Calls) != 0 ||
+		!strings.Contains(out.err.Error(), "has no encryptedkey") ||
+		!strings.Contains(out.err.Error(), "pulumi stack init") {
+		t.Errorf("error: %v\n%s", out.err, strings.Join(calls(directory, out.runner), "\n"))
+	}
+}
+
+// A dry run of a pull request tells that a preview creates no stack.
+func TestPulumiPreviewTellsThatItCreatesNoStack(t *testing.T) {
+	directory := pulumiProject(t)
+
+	out := invokePulumi(t, directory, false, nil,
+		"deploy", "--env", "pr-12", "--image-tag", "abc123", "--dry-run", "app")
+
+	if out.err != nil || len(out.runner.Calls) != 1 ||
+		!strings.Contains(out.stderr, "A preview creates no stack") ||
+		!strings.Contains(out.stderr, "pr-12") {
+		t.Errorf("dry run: %v\n%s\n%s", out.err,
+			strings.Join(calls(directory, out.runner), "\n"), out.stderr)
+	}
+
+	out = invokePulumi(t, directory, false, nil,
+		"deploy", "--env", "dev", "--image-tag", "abc123", "--dry-run", "app")
+
+	if out.err != nil || strings.Contains(out.stderr, "creates no stack") {
+		t.Errorf("dev: %v\n%s", out.err, out.stderr)
+	}
+}
+
+// Short options with a value are not taken for the ones that Taito sets.
+func TestPulumiShortOptionsWithValues(t *testing.T) {
+	for option, refused := range map[string]bool{
+		"-mfix": false, "-tsomething": false, "-p4": false, "-dm": false, "--message=yes": false,
+		"-dy": true, "-rf": true, "-c": true, "-cx=1": true, "--config": true,
+	} {
+		if err := project.PulumiOption(option); (err != nil) != refused {
+			t.Errorf("%s: %v", option, err)
+		}
+	}
+}
+
+// A policyPacks without the default pack gets a warning.
+func TestPulumiWarnsOfAMissingDefaultPack(t *testing.T) {
+	directory := pulumiProject(t)
+	path := filepath.Join(directory, "taito.yaml")
+	data, err := os.ReadFile(path)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if out := invokePulumi(t, directory, false, nil, "config", "validate"); out.err != nil ||
+		strings.Contains(out.stdout+out.stderr, "policyPacks") {
+		t.Errorf("default: %v\n%s%s", out.err, out.stdout, out.stderr)
+	}
+
+	changed := strings.Replace(
+		string(data), "base: {directory: infra/base}",
+		"base: {directory: infra/base, policyPacks: [./infra/own]}", 1,
+	)
+
+	if changed == string(data) {
+		t.Fatal("the fixture has no base program to change")
+	}
+
+	writeFile(t, path, changed)
+
+	out := invokePulumi(t, directory, false, nil, "config", "validate")
+
+	if out.err != nil ||
+		!strings.Contains(
+			out.stdout+out.stderr,
+			"base.policyPacks does not have @taito/infra-policies",
+		) {
+		t.Errorf("own pack: %v\n%s%s", out.err, out.stdout, out.stderr)
 	}
 }

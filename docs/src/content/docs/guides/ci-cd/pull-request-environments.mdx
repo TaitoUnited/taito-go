@@ -134,7 +134,8 @@ environment from running at the same time.
 ## Find the environments that were left behind
 
 An environment stays when its removal fails, or when the `closed` event never
-ran. List the environments that exist of the pattern:
+ran. GitHub does not run a `pull_request` workflow for a pull request that
+has a merge conflict, also when it is closed. List the environments that exist of the pattern:
 
 ```sh
 taito-go environment list

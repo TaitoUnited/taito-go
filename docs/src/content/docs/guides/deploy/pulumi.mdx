@@ -143,6 +143,13 @@ that is used again, Pulumi sees no change and deploys nothing.
 A short workflow for GitHub Actions:
 
 ```yaml title=".github/workflows/deploy.yaml"
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-dev
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -151,12 +158,23 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - uses: pulumi/actions@v6
+        with: { pulumi-version: 3.283.0 }
       - uses: TaitoUnited/taito-go@v1.0.0-preview.15
       - run: npm ci
         working-directory: infra
       # Build and push the image, and sign in to the cloud, before this.
       - run: taito-go deploy --env dev --image-tag "$GITHUB_SHA" --yes app
 ```
+
+- **`id-token: write`** lets the job sign in to the cloud without a stored
+  key.
+- **The `concurrency` group** makes the deployments of an environment run one
+  at a time. Leave `cancel-in-progress` out: a cancelled update can leave a
+  lock on the state.
+- **The Pulumi version** is set, so that a new release does not change a
+  deployment. Set it also in `tools.versions` for `taito-go doctor`.
+- **For `prod`**, add what your sign-in rule requires, such as
+  `environment: production`.
 
 ## Run one program
 
@@ -177,7 +195,8 @@ taito-go pulumi stack up --env dev base -- --exclude '**LoadBalancer**'
 ```
 
 Taito refuses the options that it sets itself, such as `--stack`,
-`--policy-pack`, `--config-file`, `--yes` and `--show-secrets`.
+`--policy-pack`, `--config-file`, `--yes` and `--show-secrets`. It also
+refuses `--config`, because Pulumi saves its value in the settings file.
 
 ## The policy packs
 
@@ -187,7 +206,9 @@ npm, pnpm, yarn or bun can keep it in the root of the repository.
 
 - **A pack that is not installed stops the command**, also with `--plan` and
   `--dry-run`. Nothing runs without it.
-- **`policyPacks` cannot be empty.** Name other packs in it. A name is an npm
+- **`policyPacks` cannot be empty, and it replaces the default.** Name
+  `@taito/infra-policies` in it to keep those rules;
+  `taito-go config validate` warns about a list without it. A name is an npm
   package. A value that starts with `./` is a directory of the project:
 
   ```yaml title="taito.yaml"
@@ -218,7 +239,8 @@ deployments:
 taito-go environment output --env dev --output json
 ```
 
-Secret values print as `[secret]`, and the JSON form leaves them out. Taito
+Secret values print as `[secret]`. The JSON form leaves out an output that is
+secret as a whole, and a secret inside an object stays as `[secret]`. Taito
 never passes `--show-secrets`.
 
 ## Deploy the first time
@@ -289,6 +311,20 @@ environments:
   the stack after its resources, with `pulumi stack rm --preserve-config`. No
   settings file is written or removed.
 
+The project needs three things for this:
+
+- **The settings file of `dev` is in Git with its `encryptedkey`.** Pulumi
+  writes the key when the stack of `dev` is created. Taito stops before
+  anything runs when the file has none, because the new stack would not
+  share the key.
+- **The program knows that `pr-12` uses what `dev` has.** It takes the names
+  of the shared resources from `dev`, and the names of its own from the
+  stack. With the components of taito-infra, follow its
+  [pull request recipe](https://taitounited.github.io/taito-infra/recipes/pull-request-environments/).
+- **A database that the services need at start exists before the update.**
+  Create it and run its migrations before `taito-go deploy`; see
+  [Give each environment a database](/guides/ci-cd/pull-request-environments/#give-each-environment-a-database).
+
 ```bash
 taito-go deploy --env pr-12 --image-tag 4f2a91c --yes app
 taito-go environment destroy --env pr-12 --yes
@@ -308,10 +344,18 @@ deployments:
 ```
 
 A destroy does not run the program. It works in a workflow that does not
-check out the code of the pull request, as long as the dependencies and the
-settings file of the target branch are there.
+check out the code of the pull request, such as one on `pull_request_target`.
+From the target branch it needs `taito.yaml`, `Pulumi.yaml`, the settings
+file and the main file of the program. Pulumi downloads the plugins of the
+providers when they are not installed.
 
-`taito-go environment list` finds the environments by their stacks:
+A preview creates no stack. `taito-go deploy --env pr-12 --dry-run app` fails
+with `no stack named 'pr-12' found` until the first deployment, and Taito says
+so before it runs.
+
+`taito-go environment list` finds the environments by the stacks of a program
+that has `createStack` or that the destroy workflow destroys. It does not
+read the state of another program, such as `base`:
 
 ```text
 dev    taito.yaml
@@ -331,7 +375,11 @@ the pipeline, the databases and the secrets.
 - **`pulumi up asks for a confirmation`.** Pass `--yes`: without a terminal
   nobody can answer Pulumi.
 - **`no stack named 'dev' found`.** Create the stack; see
-  [Deploy the first time](#deploy-the-first-time).
+  [Deploy the first time](#deploy-the-first-time). For a pull request, the
+  first deployment creates it.
+- **`has no encryptedkey`.** The `configFile` lacks the key of its stack.
+  Create the stack of `dev` with `pulumi stack init --secrets-provider`, and
+  commit the file that it writes.
 - **`the stack is currently locked`.** A cancelled job can leave a lock on the
   state. Check that no other deployment runs, then run `pulumi cancel` for the
   stack yourself. Taito never runs it.

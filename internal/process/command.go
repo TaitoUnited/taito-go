@@ -133,6 +133,9 @@ type File struct {
 	// that a file which is there already is not Taito's to replace or
 	// remove: the write is refused.
 	Exclusive bool
+	// Discard tells that the command may rewrite the file, and that it is
+	// removed all the same: the path is one that only Taito created.
+	Discard bool
 	// written is the file as WriteFiles left it, by which RemoveFiles
 	// knows that the file at the path is still the one that was written.
 	written os.FileInfo

@@ -370,7 +370,7 @@ func RemoveFiles(files []File) {
 	for _, file := range files {
 		// A file that WriteFiles wrote is removed only while it is still
 		// that file: one that replaced it belongs to someone else.
-		if file.written != nil {
+		if file.written != nil && !file.Discard {
 			// A file system may give a new file the inode of the one that
 			// was removed, as ext4 does, so the size and the time of the
 			// last change must be those of the written file as well.

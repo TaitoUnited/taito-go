@@ -99,8 +99,8 @@ func (app *App) environmentList() *cobra.Command {
 			"pattern, such as pr-12 and pr-31 of pr-*. Use it to find the pull request environments that\n" +
 			"were never removed.\n\n" +
 			"Taito finds the instances of a pattern where a setting holds the name of the environment:\n\n" +
-			"  - the stacks of a Pulumi program, for a program whose stack is the name of the environment\n" +
-			"    and whose backend the environments share, as those of pull requests do\n" +
+			"  - the stacks of a Pulumi program that has createStack or that the destroy workflow destroys,\n" +
+			"    when its stack is the name of the environment and the environments share a backend\n" +
 			"  - the Terraform state in Google Cloud Storage, for a module whose backend prefix has\n" +
 			"    ${env.name} or ${env.suffix}\n" +
 			"  - the Kubernetes namespaces, when kubernetes.namespace has one of them\n" +
@@ -312,7 +312,12 @@ func (app *App) instanceSources(file project.File, pattern string) ([]instanceSo
 
 	// The stacks of a Pulumi program whose environments share a backend.
 	for _, alias := range sortedKeys(config.Deployments.Pulumi) {
-		if strings.Contains(config.Deployments.Pulumi[alias].Backend, instanceMarker) {
+		// Only a program whose stack comes and goes with the environment:
+		// one that Taito creates, or that the destroy workflow destroys.
+		// Another, such as one that a person deploys for dev alone, has
+		// no stack of the pattern, and its state may be out of reach.
+		if strings.Contains(config.Deployments.Pulumi[alias].Backend, instanceMarker) ||
+			!ops.PulumiComesAndGoes(config, alias) {
 			continue
 		}
 

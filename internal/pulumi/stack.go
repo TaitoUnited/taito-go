@@ -52,7 +52,13 @@ func (stack Stack) command(tagged bool, args ...string) process.Command {
 
 	command := process.New(stack.Directory, "pulumi").With(args...)
 	command.Environment = []string{"PULUMI_BACKEND_URL=" + stack.Backend}
-	command.Unset = []string{"PULUMI_OPTION_*", "PULUMI_STACK", "PULUMI_BACKEND_URL"}
+	// These change what a command does as an option would: they skip the
+	// confirmation, make a destroy run the program, and go on after an
+	// error.
+	command.Unset = []string{
+		"PULUMI_OPTION_*", "PULUMI_STACK", "PULUMI_BACKEND_URL",
+		"PULUMI_SKIP_CONFIRMATIONS", "PULUMI_RUN_PROGRAM", "PULUMI_CONTINUE_ON_ERROR",
+	}
 
 	if tagged && stack.ImageTag != "" {
 		command.Environment = append(command.Environment, ImageTagVariable+"="+stack.ImageTag)
@@ -88,6 +94,15 @@ func (stack Stack) checked() ([]string, error) {
 	var options []string
 
 	for _, pack := range stack.PolicyPacks {
+		// Pulumi splits the value of the option at commas.
+		if strings.Contains(pack, ",") {
+			return nil, fmt.Errorf(
+				"the path of the policy pack %s has a comma, at which Pulumi splits the option: "+
+					"move the project to a directory without one",
+				pack,
+			)
+		}
+
 		options = append(options, "--policy-pack", pack)
 	}
 
@@ -296,4 +311,21 @@ func SecretsProvider(file string) string {
 	}
 
 	return ""
+}
+
+// EncryptionKey names the setting of a settings file that holds the
+// encryption key of a stack with secretsProvider: the salt of a
+// passphrase, or the key that a cloud provider encrypted.
+func EncryptionKey(secretsProvider string) string {
+	if secretsProvider == "passphrase" {
+		return "encryptionsalt"
+	}
+
+	return "encryptedkey"
+}
+
+// HasSetting tells whether the settings file data has the top-level
+// setting name.
+func HasSetting(data []byte, name string) bool {
+	return regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(name) + `:[ \t]*\S`).Match(data)
 }

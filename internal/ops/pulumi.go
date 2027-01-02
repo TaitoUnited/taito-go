@@ -69,8 +69,8 @@ func PulumiStack(
 		// in to last, which may be that of another environment.
 		return pulumi.Stack{}, program, fmt.Errorf(
 			"Pulumi program %q has no backend for %s: set %s.backend in %s, "+
-				"such as gs://acme-%s-pulumi-state",
-			alias, name, setting, config.Path, name,
+				"such as gs://acme-dev-pulumi-state",
+			alias, name, setting, config.Path,
 		)
 	}
 
@@ -223,11 +223,24 @@ func pulumiCreate(stack pulumi.Stack, program project.PulumiProgram) (process.Co
 		return process.Command{}, fmt.Errorf("read %s: %w", settings, err)
 	}
 
+	// Without its key, Pulumi would make a new one for the stack and
+	// write it to the copy, and the next command would write another to
+	// the file itself.
+	if key := pulumi.EncryptionKey(provider); !pulumi.HasSetting(data, key) {
+		return process.Command{}, fmt.Errorf(
+			"the configFile %s has no %s, so the stack %s would not share its encryption key: "+
+				"create the stack of that file first, with 'pulumi stack init --secrets-provider "+
+				"...' and the backend of the environment, and commit the file that it writes",
+			settings, key, stack.Name,
+		)
+	}
+
 	command.Files = []process.File{{
 		Path:      filepath.Join(stack.Directory, own),
 		Data:      data,
 		Sources:   []string{settings},
 		Exclusive: true,
+		Discard:   true,
 	}}
 
 	return command, nil
@@ -261,4 +274,36 @@ func PulumiRemove(config project.Effective, alias string) (process.Command, erro
 	}
 
 	return stack.Remove()
+}
+
+// PulumiComesAndGoes tells whether the stack of the program alias comes
+// and goes with the environment of config: Taito creates it, or the
+// destroy workflow of the environment destroys it.
+func PulumiComesAndGoes(config project.Effective, alias string) bool {
+	if config.Deployments.Pulumi[alias].CreateStack {
+		return true
+	}
+
+	workflow := config.Deployments.Workflows[config.Deployments.Lifecycle["destroy"]]
+
+	return slices.ContainsFunc(workflow, func(step project.DeploymentStep) bool {
+		return step.Pulumi == alias && step.Action == "destroy"
+	})
+}
+
+// PulumiPreviewNote is what to tell before a preview of the program
+// alias, or nothing: a preview changes nothing, so it does not create the
+// stack that createStack makes, and Pulumi fails until the stack exists.
+func PulumiPreviewNote(config project.Effective, alias string) string {
+	program := config.Deployments.Pulumi[alias]
+
+	if !program.CreateStack {
+		return ""
+	}
+
+	return fmt.Sprintf(
+		"A preview creates no stack: if Pulumi finds no stack named %s, the environment has "+
+			"not been deployed yet, and its first deployment creates the stack.",
+		cmp.Or(program.Stack, config.Environment),
+	)
 }

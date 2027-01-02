@@ -279,7 +279,7 @@ List prints the environments that `taito.yaml` names, and the environments that 
 
 Taito finds the instances of a pattern where a setting holds the name of the environment:
 
-- the stacks of a Pulumi program, for a program whose stack is the name of the environment and whose backend the environments share, as those of pull requests do
+- the stacks of a Pulumi program that has `createStack` or that the destroy workflow destroys, when its stack is the name of the environment and the environments share a backend
 - the Terraform state in Google Cloud Storage, for a module whose backend prefix has $\{env.name\} or $\{env.suffix\}
 - the Kubernetes namespaces, when `kubernetes.namespace` has one of them
 - the Helm releases of the namespace, when the name of a release has one of them

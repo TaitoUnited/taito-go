@@ -3736,7 +3736,7 @@
           "type": "string"
         },
         "createStack": {
-          "description": "Makes Taito create the stack when it does not exist, before a preview or an update, and remove it after a destroy, for an environment that comes and goes, such as that of a pull request. The settings file of the stack is neither written nor removed. Without it a missing stack is an error of Pulumi, and a destroy keeps the empty stack.",
+          "description": "Makes Taito create the stack when it does not exist, before an update, and remove it after a destroy, for an environment that comes and goes, such as that of a pull request. A preview creates no stack, so it fails until the first update. The settings file of the stack is neither written nor removed, and a `configFile` must have the encryption key of its stack (`encryptedkey`). Without `createStack` a missing stack is an error of Pulumi, and a destroy keeps the empty stack.",
           "type": "boolean"
         },
         "destroyOptions": {
@@ -3752,7 +3752,7 @@
           "type": "string"
         },
         "policyPacks": {
-          "description": "The policy packs that every `pulumi preview` and `pulumi up` checks, passed as `--policy-pack`. A name is that of an npm package, which is found as Node.js finds it: in the `node_modules` of the directory of the program or of a directory above it. A value that starts with `./` is a directory relative to the project root. A pack that is not found fails the command, and the list cannot be empty.",
+          "description": "The policy packs that every `pulumi preview` and `pulumi up` checks, passed as `--policy-pack`. A name is that of an npm package, which is found as Node.js finds it: in the `node_modules` of the directory of the program or of a directory above it. A value that starts with `./` is a directory relative to the project root. A pack that is not found fails the command, and the list cannot be empty. The list replaces the default, so name `@taito/infra-policies` in it to keep those rules; `config validate` warns about a list without it.",
           "items": {
             "type": "string"
           },
@@ -3825,7 +3825,7 @@
               "type": "null"
             }
           ],
-          "description": "Makes Taito create the stack when it does not exist, before a preview or an update, and remove it after a destroy, for an environment that comes and goes, such as that of a pull request. The settings file of the stack is neither written nor removed. Without it a missing stack is an error of Pulumi, and a destroy keeps the empty stack."
+          "description": "Makes Taito create the stack when it does not exist, before an update, and remove it after a destroy, for an environment that comes and goes, such as that of a pull request. A preview creates no stack, so it fails until the first update. The settings file of the stack is neither written nor removed, and a `configFile` must have the encryption key of its stack (`encryptedkey`). Without `createStack` a missing stack is an error of Pulumi, and a destroy keeps the empty stack."
         },
         "destroyOptions": {
           "anyOf": [
@@ -3867,7 +3867,7 @@
               "type": "null"
             }
           ],
-          "description": "The policy packs that every `pulumi preview` and `pulumi up` checks, passed as `--policy-pack`. A name is that of an npm package, which is found as Node.js finds it: in the `node_modules` of the directory of the program or of a directory above it. A value that starts with `./` is a directory relative to the project root. A pack that is not found fails the command, and the list cannot be empty."
+          "description": "The policy packs that every `pulumi preview` and `pulumi up` checks, passed as `--policy-pack`. A name is that of an npm package, which is found as Node.js finds it: in the `node_modules` of the directory of the program or of a directory above it. A value that starts with `./` is a directory relative to the project root. A pack that is not found fails the command, and the list cannot be empty. The list replaces the default, so name `@taito/infra-policies` in it to keep those rules; `config validate` warns about a list without it."
         },
         "previewOptions": {
           "anyOf": [

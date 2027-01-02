@@ -586,6 +586,11 @@ func WorkflowWith(
 				action = "preview"
 			}
 
+			if note := PulumiPreviewNote(config, step.Pulumi); action == "preview" && note != "" &&
+				!slices.Contains(plan.Notes, note) {
+				plan.Notes = append(plan.Notes, note)
+			}
+
 			// A program reads the tag as TAITO_IMAGE_TAG.
 			bound = bound || action == "up" || action == "preview"
 			steps, err = Pulumi(config, step.Pulumi, action, PulumiOptions{

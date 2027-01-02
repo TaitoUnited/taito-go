@@ -152,8 +152,9 @@ uses the default:
 | `pulumi`    | `up`, `preview`, `destroy`, `output`  | `up`      |
 | `task`      | none: a task step cannot set `action` |           |
 
-A `pulumi` step always checks the policy packs of its program, and needs
-`--yes` without a terminal; see [Pulumi programs](/guides/deploy/pulumi/).
+An `up` or `preview` step of `pulumi` always checks the policy packs of its
+program. Without a terminal, `up` and `destroy` need `--yes`; see
+[Pulumi programs](/guides/deploy/pulumi/).
 
 A `compose` step names its action as its value: `up`, `down` or `status`.
 It runs on the server of `compose.host`; see

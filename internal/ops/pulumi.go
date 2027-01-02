@@ -37,6 +37,29 @@ func PulumiStack(
 	alias string,
 	options PulumiOptions,
 ) (pulumi.Stack, project.PulumiProgram, error) {
+	stack, program, err := pulumiStack(config, alias, options)
+
+	if err != nil || program.ConfigFile == "" {
+		return stack, program, err
+	}
+
+	if _, err := os.Stat(filepath.Join(stack.Directory, program.ConfigFile)); err != nil {
+		return pulumi.Stack{}, program, fmt.Errorf(
+			"Pulumi program %q: the configFile %s is not in %s",
+			alias, program.ConfigFile, stack.Directory,
+		)
+	}
+
+	return stack, program, nil
+}
+
+// pulumiStack is PulumiStack for a command that reads no settings file,
+// so that it does not need the configFile of the program.
+func pulumiStack(
+	config project.Effective,
+	alias string,
+	options PulumiOptions,
+) (pulumi.Stack, project.PulumiProgram, error) {
 	program, ok := config.Deployments.Pulumi[alias]
 
 	if !ok {
@@ -82,15 +105,6 @@ func PulumiStack(
 		)
 	}
 
-	if program.ConfigFile != "" {
-		if _, err := os.Stat(filepath.Join(directory, program.ConfigFile)); err != nil {
-			return pulumi.Stack{}, program, fmt.Errorf(
-				"Pulumi program %q: the configFile %s is not in %s",
-				alias, program.ConfigFile, directory,
-			)
-		}
-	}
-
 	return pulumi.Stack{
 		Directory:   directory,
 		Name:        name,
@@ -115,10 +129,8 @@ func Pulumi(
 		return nil, fmt.Errorf("unknown Pulumi program action %q", operation)
 	}
 
-	for _, option := range options.Extra {
-		if err := project.PulumiOption(option); err != nil {
-			return nil, fmt.Errorf("Pulumi program %q: %w", alias, err)
-		}
+	if err := project.PulumiOptions(operation, options.Extra); err != nil {
+		return nil, fmt.Errorf("Pulumi program %q: %w", alias, err)
 	}
 
 	stack, program, err := PulumiStack(config, alias, options)
@@ -145,10 +157,18 @@ func Pulumi(
 
 	var commands []process.Command
 
+	// A destroy that only previews changes nothing, and one of a part of
+	// the stack leaves resources, with which Pulumi removes no stack.
+	destroyOptions := slices.Concat(program.DestroyOptions, options.Extra)
+	previews := project.PulumiOptionsHave(destroyOptions, "preview-only")
+	partial := previews || project.PulumiOptionsHave(
+		destroyOptions, "target", "t", "exclude", "x", "exclude-protected",
+	)
+
 	// A stack that Taito creates exists before an update, and before a
 	// destroy, which then has a stack to remove also when nothing was
 	// deployed. A preview changes nothing, so it creates none.
-	if program.CreateStack && (operation == "up" || operation == "destroy") {
+	if program.CreateStack && (operation == "up" || operation == "destroy" && !previews) {
 		create, err := pulumiCreate(stack, program)
 
 		if err != nil {
@@ -166,9 +186,7 @@ func Pulumi(
 	case "preview":
 		command, err = stack.Preview(slices.Concat(program.PreviewOptions, options.Extra))
 	case "destroy":
-		command, err = stack.Destroy(
-			options.Approve, slices.Concat(program.DestroyOptions, options.Extra),
-		)
+		command, err = stack.Destroy(options.Approve, destroyOptions)
 	case "output":
 		command, err = stack.Output(options.Extra)
 	}
@@ -179,7 +197,7 @@ func Pulumi(
 
 	commands = append(commands, command)
 
-	if program.CreateStack && operation == "destroy" {
+	if program.CreateStack && operation == "destroy" && !partial {
 		remove, err := stack.Remove()
 
 		if err != nil {
@@ -193,21 +211,57 @@ func Pulumi(
 }
 
 // pulumiCreate returns the command that creates the stack when it does
-// not exist. The secrets provider is that of the program, or that of the
-// settings file of the stack. With a configFile, the stack is created
-// with a copy of that file as its own settings file, which exists only
-// while the command runs: the stack then has the encryption key of the
-// file, and Pulumi leaves no file of the new stack behind.
+// not exist. The stack needs a settings file with an encryption key: its
+// own, or the configFile. Without one Pulumi would make a key and write
+// it to a file that the next checkout does not have, and the stack could
+// not be read again. The secrets provider is that of the file. With a
+// configFile, the stack is created with a copy of that file as its own
+// settings file, which exists only while the command runs: the stack then
+// has the encryption key of the file, and Pulumi leaves no file of the
+// new stack behind.
 func pulumiCreate(stack pulumi.Stack, program project.PulumiProgram) (process.Command, error) {
-	own := "Pulumi." + stack.Name + ".yaml"
+	own := stack.SettingsFile()
 	settings := filepath.Join(stack.Directory, cmp.Or(program.ConfigFile, own))
-	provider := cmp.Or(program.SecretsProvider, pulumi.SecretsProvider(settings))
+	data, err := os.ReadFile(settings)
 
-	if provider == "" {
+	if err != nil {
+		return process.Command{}, fmt.Errorf(
+			"createStack needs a settings file with an encryption key for the stack %s, and %s "+
+				"is not there: set configFile to the file of a stack that shares its key, such "+
+				"as Pulumi.dev.yaml",
+			stack.Name, settings,
+		)
+	}
+
+	inFile := pulumi.SecretsProvider(settings)
+	provider := cmp.Or(program.SecretsProvider, inFile)
+
+	switch {
+	case provider == "":
 		return process.Command{}, fmt.Errorf(
 			"createStack needs a secrets provider for the stack %s: set secretsProvider, or "+
 				"secretsprovider in %s",
 			stack.Name, settings,
+		)
+	// Pulumi makes a new key for a provider that is not the one of the
+	// file.
+	case inFile != "" && inFile != provider:
+		return process.Command{}, fmt.Errorf(
+			"the secretsProvider %s is not the secretsprovider %s of %s, so the stack %s would "+
+				"not share its encryption key: leave secretsProvider out",
+			provider, inFile, settings, stack.Name,
+		)
+	}
+
+	// Without its key, Pulumi would make a new one for the stack and
+	// write it to the file, and the next command would write another.
+	if key := pulumi.EncryptionKey(provider); !pulumi.HasSetting(data, key) {
+		return process.Command{}, fmt.Errorf(
+			"the settings file %s has no %s, so the stack %s would not share its encryption "+
+				"key: create the stack of that file first, with 'pulumi stack init "+
+				"--secrets-provider ...' and the backend of the environment, and commit the file "+
+				"that it writes",
+			settings, key, stack.Name,
 		)
 	}
 
@@ -215,24 +269,6 @@ func pulumiCreate(stack pulumi.Stack, program project.PulumiProgram) (process.Co
 
 	if err != nil || program.ConfigFile == "" || filepath.Clean(program.ConfigFile) == own {
 		return command, err
-	}
-
-	data, err := os.ReadFile(settings)
-
-	if err != nil {
-		return process.Command{}, fmt.Errorf("read %s: %w", settings, err)
-	}
-
-	// Without its key, Pulumi would make a new one for the stack and
-	// write it to the copy, and the next command would write another to
-	// the file itself.
-	if key := pulumi.EncryptionKey(provider); !pulumi.HasSetting(data, key) {
-		return process.Command{}, fmt.Errorf(
-			"the configFile %s has no %s, so the stack %s would not share its encryption key: "+
-				"create the stack of that file first, with 'pulumi stack init --secrets-provider "+
-				"...' and the backend of the environment, and commit the file that it writes",
-			settings, key, stack.Name,
-		)
 	}
 
 	command.Files = []process.File{{
@@ -253,7 +289,7 @@ func PulumiAsks(commands []process.Command) string { return pulumi.Asks(commands
 // PulumiList lists the stacks of the program alias in the backend of the
 // environment of config, as JSON, and returns the name of its own stack.
 func PulumiList(config project.Effective, alias string) (process.Command, string, error) {
-	stack, _, err := PulumiStack(config, alias, PulumiOptions{})
+	stack, _, err := pulumiStack(config, alias, PulumiOptions{})
 
 	if err != nil {
 		return process.Command{}, "", err
@@ -267,7 +303,7 @@ func PulumiList(config project.Effective, alias string) (process.Command, string
 // PulumiRemove removes the stack of the program alias, which Pulumi
 // refuses while the stack has resources, and keeps its settings file.
 func PulumiRemove(config project.Effective, alias string) (process.Command, error) {
-	stack, _, err := PulumiStack(config, alias, PulumiOptions{})
+	stack, _, err := pulumiStack(config, alias, PulumiOptions{})
 
 	if err != nil {
 		return process.Command{}, err

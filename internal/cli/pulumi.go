@@ -18,7 +18,8 @@ const pulumiHelp = "Every command names the stack, which is the name of the envi
 	"backend. Pulumi does not get the PULUMI_OPTION_ variables of the shell. Pulumi and Node.js run from\n" +
 	"this computer, with the dependencies that the package manager of the project installed.\n\n" +
 	"Options after -- go to Pulumi for this run, after those of the program, such as --exclude or\n" +
-	"--target. The options that Taito sets itself, such as --stack, --policy-pack and --yes, are refused."
+	"--target. Taito refuses the options that it manages, such as --stack, --policy-pack and --yes, and\n" +
+	"a word that is neither an option nor the value of the option before it."
 
 // pulumiPolicyHelp tells about the policy packs of a preview and an update.
 const pulumiPolicyHelp = "It always checks the policy packs of the program with --policy-pack, by default\n" +
@@ -123,7 +124,7 @@ func (app *App) pulumiCommand() *cobra.Command {
 				"required. With createStack, the stack is created first when it does not exist. "+
 				pulumiPolicyHelp,
 			examples(
-				"# Deploy the program that a person deploys, such as the data and the permissions",
+				"# Deploy a program that no pipeline deploys, such as the data and the permissions",
 				rootName+" pulumi stack up --env dev base",
 				"# The first deployment of a program that has a load balancer",
 				rootName+" pulumi stack up --env dev base -- --exclude '**LoadBalancer**'",
@@ -151,7 +152,9 @@ func (app *App) pulumiCommand() *cobra.Command {
 				"without a terminal, --yes is required. Pulumi does not run the program, so it needs no image tag\n"+
 				"and checks no policy pack. The stack and its settings file stay. With createStack, the stack is\n"+
 				"created first when it does not exist, and removed after its resources with pulumi stack rm\n"+
-				"--preserve-config, so that the command also works for an environment that was never deployed.",
+				"--preserve-config, so that the command also works for an environment that was never deployed.\n"+
+				"A destroy of a part of the stack, with --target, --exclude, --exclude-protected or\n"+
+				"--preview-only, keeps the stack.",
 			examples(
 				rootName+" pulumi stack destroy --env pr-12 app",
 				"# In a pipeline",
@@ -175,7 +178,7 @@ func cutWord(text string) (string, string, bool) {
 // refusePulumiQuestion fails before anything runs when a pulumi command
 // of commands would ask for a confirmation that nobody can give: without
 // a terminal pulumi up and destroy stop unless they have --yes, and an AI
-// agent cannot answer in a terminal either. A plan tells what the run
+// agent does not answer in a terminal either. A plan tells what the run
 // needs, and the plan that Taito makes to ask a person for an approval
 // fails, so that no approval is spent on a run that stops here.
 func (app *App) refusePulumiQuestion(cmd *cobra.Command, commands []process.Command) error {
@@ -193,15 +196,22 @@ func (app *App) refusePulumiQuestion(cmd *cobra.Command, commands []process.Comm
 
 	switch {
 	case app.plan && app.nested:
-		if !app.unanswered {
+		// The plan of a person at a terminal has no terminal of its own.
+		if !app.unanswered && !agent {
 			return nil
 		}
 	case app.plan:
+		who := "Without a terminal, nobody can"
+
+		if app.interactive() {
+			who = "An AI agent does not"
+		}
+
 		writeNote(
 			app.Stderr, ui.Warn,
-			"Without a terminal, nobody can answer the confirmation of pulumi %s: "+
+			"%s answer the confirmation of pulumi %s: "+
 				"to run this, pass --yes, and plan it with the same options.",
-			action,
+			who, action,
 		)
 
 		return nil

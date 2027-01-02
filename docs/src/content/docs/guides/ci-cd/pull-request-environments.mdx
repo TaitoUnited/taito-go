@@ -149,7 +149,7 @@ pr-31  pr-*        Helm release app
 
 With Pulumi, the source is the stack of the program, such as
 `Pulumi stack of app`; see
-[Pulumi programs](/guides/deploy/pulumi/#pull-request-environments).
+[Pulumi programs](/guides/deploy/pulumi/#deploy-pull-request-environments).
 
 With Terraform, an environment that was destroyed stays in the list as long as
 its state does, marked as one without resources:
@@ -165,6 +165,8 @@ Taito looks where a setting holds the name of the environment:
 - the Kubernetes namespaces, when `kubernetes.namespace` has it
 - the Terraform state in Google Cloud Storage, for a module whose backend
   `prefix` has it
+- the stacks of a Pulumi program that has `createStack` or that the destroy
+  workflow destroys, when the stack has the name of the environment
 
 A Terraform state stays after a destroy until it is deleted. Taito reads the
 states of an environment that it found nowhere else, and marks it when none of

@@ -133,8 +133,10 @@ outputs of the module by name:
 }
 ```
 
-- The workflow may have only Terraform `output` and Helm `status` steps. With
-  any other step, the command fails before it runs anything.
+- The workflow may have only Terraform `output`, Pulumi `output` and Helm
+  `status` steps. With any other step, the command fails before it runs
+  anything.
+- Pulumi outputs that are secret as a whole are left out.
 - The values of sensitive Terraform outputs are left out, as in the text
   output. Read them with `terraform output -json` yourself.
 - Of a Helm release, only the name, namespace, version and `info` are kept,
@@ -188,7 +190,8 @@ taito-go links --env dev               # the links of the environment
   or `state` points to another file. Check the module settings with
   `taito-go config explain --env dev`.
 - **`workflow "…" step 1 has no JSON output`** With `--output json`, the
-  workflow may have only Terraform `output` and Helm `status` steps. Move
+  workflow may have only Terraform `output`, Pulumi `output` and Helm `status`
+  steps. Move
   tasks and other steps to another workflow, or run the command without
   `--output json`.
 

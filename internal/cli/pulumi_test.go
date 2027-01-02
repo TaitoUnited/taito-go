@@ -638,7 +638,8 @@ func TestPulumiPreviewTellsThatItCreatesNoStack(t *testing.T) {
 func TestPulumiShortOptionsWithValues(t *testing.T) {
 	for option, refused := range map[string]bool{
 		"-mfix": false, "-tsomething": false, "-p4": false, "-dm": false, "--message=yes": false,
-		"-dy": true, "-rf": true, "-c": true, "-cx=1": true, "--config": true,
+		"-xurn:pulumi:dev::acme::s": false,
+		"-dy":                       true, "-rf": true, "-c": true, "-cx=1": true, "--config": true,
 	} {
 		if err := project.PulumiOption(option); (err != nil) != refused {
 			t.Errorf("%s: %v", option, err)
@@ -680,5 +681,251 @@ func TestPulumiWarnsOfAMissingDefaultPack(t *testing.T) {
 			"base.policyPacks does not have @taito/infra-policies",
 		) {
 		t.Errorf("own pack: %v\n%s%s", out.err, out.stdout, out.stderr)
+	}
+}
+
+// A destroy of a part of a stack leaves resources, so the stack stays,
+// and one that only previews creates no stack either.
+func TestPulumiPartialDestroyKeepsTheStack(t *testing.T) {
+	directory := pulumiProject(t)
+	destroy := "pulumi destroy --stack pr-12 --config-file Pulumi.dev.yaml --yes "
+
+	for option, want := range map[string][]string{
+		"--target=urn:a": {
+			"pulumi stack select --stack pr-12 --create --secrets-provider " + pulumiKey +
+				" --non-interactive",
+			destroy + "--target=urn:a --non-interactive",
+		},
+		"-xurn:a":        {"", destroy + "-xurn:a --non-interactive"},
+		"--preview-only": {destroy + "--preview-only --non-interactive"},
+	} {
+		out := invokePulumi(t, directory, false, nil,
+			"pulumi", "stack", "destroy", "--env", "pr-12", "--yes", "app", "--", option)
+		got := calls(directory, out.runner)
+
+		if want[0] == "" {
+			got, want = got[1:], want[1:]
+		}
+
+		if out.err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: %v\n%s", option, out.err, strings.Join(got, "\n"))
+		}
+	}
+}
+
+// A word that is no option would be the template of pulumi up, which
+// then deploys another program: only the value of an option passes.
+func TestPulumiTakesNoWordThatIsNoValue(t *testing.T) {
+	for _, test := range []struct {
+		action  string
+		options []string
+		refused bool
+	}{
+		{"up", []string{"--exclude", "a"}, false},
+		{"up", []string{"-m", "fix", "--diff"}, false},
+		{"up", []string{"-dm", "fix"}, false},
+		{"preview", []string{"--exclude=a", "--target", "b"}, false},
+		{"output", []string{"url"}, false},
+		{"up", []string{"--exclude", "a", "b"}, true},
+		{"up", []string{"https://example.com/template"}, true},
+		{"up", []string{"--diff", "template"}, true},
+		{"up", []string{"-mfix", "template"}, true},
+		{"up", []string{"--exclude=a", "b"}, true},
+		{"destroy", []string{"--"}, true},
+		{"up", []string{"--exclude", "a", "--yes"}, true},
+	} {
+		if err := project.PulumiOptions(test.action, test.options); (err != nil) != test.refused {
+			t.Errorf("%s %q: %v", test.action, test.options, err)
+		}
+	}
+
+	directory := pulumiProject(t)
+	out := invokePulumi(t, directory, false, nil,
+		"pulumi", "stack", "up", "--env", "dev", "--yes", "base", "--", "--exclude", "a", "b")
+
+	if out.err == nil || len(out.runner.Calls) != 0 ||
+		!strings.Contains(out.err.Error(), "--option=value") {
+		t.Errorf("error: %v", out.err)
+	}
+}
+
+// replaceInFixture writes the taito.yaml of the project with old replaced.
+func replaceInFixture(t *testing.T, directory, old, replacement string) {
+	t.Helper()
+
+	if !strings.Contains(pulumiFixture, old) {
+		t.Fatalf("the fixture has no %q", old)
+	}
+
+	writeFile(
+		t,
+		filepath.Join(directory, "taito.yaml"),
+		strings.Replace(pulumiFixture, old, replacement, 1),
+	)
+}
+
+// A stack is created only with a settings file that has its key, and
+// with the secrets provider of that file: a key that Pulumi makes is in
+// a file that the next checkout does not have.
+func TestPulumiCreateNeedsASettingsFile(t *testing.T) {
+	const setting = "app: {configFile: Pulumi.dev.yaml, createStack: true}"
+
+	for replacement, message := range map[string]string{
+		"app: {createStack: true, secretsProvider: passphrase}": "Pulumi.pr-12.yaml is not there",
+		"app: {configFile: Pulumi.dev.yaml, createStack: true, secretsProvider: passphrase}": "" +
+			"is not the secretsprovider",
+	} {
+		directory := pulumiProject(t)
+
+		replaceInFixture(t, directory, setting, replacement)
+
+		out := invokePulumi(t, directory, false, nil,
+			"deploy", "--env", "pr-12", "--image-tag", "abc123", "--yes", "app")
+
+		if out.err == nil || len(out.runner.Calls) != 0 ||
+			!strings.Contains(out.err.Error(), message) {
+			t.Errorf("%s: %v", replacement, out.err)
+		}
+	}
+
+	// A stack with a settings file of its own is created without a copy.
+	directory := pulumiProject(t)
+
+	replaceInFixture(t, directory, setting, "app: {createStack: true}")
+	writeFile(
+		t,
+		filepath.Join(directory, "infra/app/Pulumi.pr-12.yaml"),
+		"secretsprovider: "+pulumiKey+"\nencryptedkey: abc\n",
+	)
+
+	out := invokePulumi(t, directory, false, nil,
+		"deploy", "--env", "pr-12", "--image-tag", "abc123", "--yes", "app")
+
+	if out.err != nil || len(out.runner.Calls) != 2 || len(out.runner.Calls[0].Files) != 0 {
+		t.Errorf("own file: %v\n%s", out.err, strings.Join(calls(directory, out.runner), "\n"))
+	}
+}
+
+// The copy of the settings file is where Pulumi looks for the file of
+// the stack, which a program can move with stackConfigDir.
+func TestPulumiCreateFollowsStackConfigDir(t *testing.T) {
+	directory := pulumiProject(t)
+	program := filepath.Join(directory, "infra", "app")
+
+	writeFile(
+		t,
+		filepath.Join(program, "Pulumi.yaml"),
+		"name: acme-app\nruntime: nodejs\nstackConfigDir: config\n",
+	)
+	writeFile(
+		t,
+		filepath.Join(program, "config", "Pulumi.dev.yaml"),
+		"secretsprovider: "+pulumiKey+"\nencryptedkey: abc\n",
+	)
+	replaceInFixture(
+		t,
+		directory,
+		"configFile: Pulumi.dev.yaml",
+		"configFile: config/Pulumi.dev.yaml",
+	)
+
+	out := invokePulumi(t, directory, false, nil,
+		"deploy", "--env", "pr-12", "--image-tag", "abc123", "--yes", "app")
+
+	if out.err != nil || len(out.runner.Calls) != 2 || len(out.runner.Calls[0].Files) != 1 ||
+		out.runner.Calls[0].Files[0].Path != filepath.Join(
+			program,
+			"config",
+			"Pulumi.pr-12.yaml",
+		) ||
+		!out.runner.Calls[0].Files[0].Discard {
+		t.Errorf("files: %v\n%+v", out.err, out.runner.Calls)
+	}
+}
+
+// An AI agent does not answer Pulumi in a terminal either: the run needs
+// --yes, and its plan says so.
+func TestPulumiAsksNoAgent(t *testing.T) {
+	t.Setenv("TAITO_AGENT", "1")
+
+	directory := pulumiProject(t)
+	out := invokePulumi(t, directory, true, nil, "pulumi", "stack", "up", "--env", "dev", "base")
+
+	if out.err == nil || len(out.runner.Calls) != 0 ||
+		!strings.Contains(out.err.Error(), "pass --yes") {
+		t.Errorf("run: %v", out.err)
+	}
+
+	out = invokePulumi(t, directory, true, nil,
+		"pulumi", "stack", "up", "--env", "dev", "--plan", "base")
+
+	if out.err != nil || !strings.Contains(out.stderr, "An AI agent does not answer") {
+		t.Errorf("plan: %v\n%s", out.err, out.stderr)
+	}
+}
+
+// A program whose stacks cannot be listed is told, and a listing does
+// not need the settings file of the program.
+func TestPulumiListTellsOfAProgramItCannotRead(t *testing.T) {
+	directory := pulumiProject(t)
+
+	if err := os.Remove(filepath.Join(directory, "infra/app/Pulumi.dev.yaml")); err != nil {
+		t.Fatal(err)
+	}
+
+	out := invokePulumi(t, directory, false, func(runner *processtest.Runner) {
+		runner.On("pulumi", "stack", "ls").Returns("[]")
+	}, "environment", "list")
+
+	if out.err != nil || len(out.runner.Calls) != 1 {
+		t.Errorf("without the settings file: %v\n%s", out.err, out.stdout+out.stderr)
+	}
+
+	if err := os.Remove(filepath.Join(directory, "infra/app/Pulumi.yaml")); err != nil {
+		t.Fatal(err)
+	}
+
+	out = invokePulumi(t, directory, false, nil, "environment", "list")
+
+	if out.err == nil || len(out.runner.Calls) != 0 ||
+		!strings.Contains(out.stdout+out.stderr+out.err.Error(), "no Pulumi.yaml") {
+		t.Errorf("without the program: %v\n%s", out.err, out.stdout+out.stderr)
+	}
+}
+
+// A stack whose resources Pulumi does not count is kept, and not said to
+// hold resources.
+func TestPulumiKeepsAStackItCannotCount(t *testing.T) {
+	directory := pulumiProject(t)
+	out := invokePulumi(t, directory, false, func(runner *processtest.Runner) {
+		runner.On("pulumi", "stack", "ls").Returns(`[{"name": "prod", "current": false}]`)
+	}, "environment", "destroy", "--env", "prod", "--state", "--yes")
+
+	if out.err != nil || len(out.runner.Calls) != 2 ||
+		!strings.Contains(out.stderr, "does not count") {
+		t.Errorf(
+			"%v\n%s\n%s",
+			out.err,
+			strings.Join(calls(directory, out.runner), "\n"),
+			out.stderr,
+		)
+	}
+}
+
+// A backend with a password would be printed with every command.
+func TestPulumiBackendHoldsNoPassword(t *testing.T) {
+	directory := pulumiProject(t)
+
+	replaceInFixture(
+		t, directory,
+		`base: {backend: "gs://acme-dev-pulumi-state"}`,
+		`base: {backend: "postgres://acme:hidden@db.example.com/state"}`,
+	)
+
+	out := invokePulumi(t, directory, false, nil, "config", "validate")
+
+	if out.err == nil || !strings.Contains(out.err.Error(), "password") ||
+		strings.Contains(out.err.Error()+out.stdout+out.stderr, "hidden") {
+		t.Errorf("validate: %v\n%s", out.err, out.stdout+out.stderr)
 	}
 }

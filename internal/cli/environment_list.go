@@ -38,6 +38,8 @@ type instanceSource struct {
 	// where names the place, such as the Terraform state of a module.
 	where   string
 	command process.Command
+	// err is why the place cannot be read, for one that has no command.
+	err error
 	// line matches a line of the output of command that names an
 	// instance, with what the `*` matched as its first group.
 	line *regexp.Regexp
@@ -321,16 +323,21 @@ func (app *App) instanceSources(file project.File, pattern string) ([]instanceSo
 			continue
 		}
 
-		command, stack, err := ops.PulumiList(config, alias)
+		stack := cmp.Or(config.Deployments.Pulumi[alias].Stack, config.Environment)
 
-		if err != nil || !strings.Contains(stack, instanceMarker) {
+		if !strings.Contains(stack, instanceMarker) {
 			continue
 		}
+
+		// A program that cannot be listed, as it has no backend, is told:
+		// without a word, its environments would seem not to exist.
+		command, _, err := ops.PulumiList(config, alias)
 
 		sources = append(sources, instanceSource{
 			pattern: pattern,
 			where:   "Pulumi stack of " + alias,
 			command: command,
+			err:     err,
 			line:    markerLine(pulumiStackLine(stack)),
 			setting: func(config project.Effective) string {
 				program := config.Deployments.Pulumi[alias]
@@ -709,6 +716,15 @@ func (app *App) findInstances(
 	}
 
 	for _, source := range sources {
+		if source.err != nil {
+			failed = append(
+				failed,
+				failedSource{source.pattern, source.where, shortFailure(source.err)},
+			)
+
+			continue
+		}
+
 		command := source.command.String()
 		output, read := outputs[command]
 

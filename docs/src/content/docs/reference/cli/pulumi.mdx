@@ -30,7 +30,7 @@ Preview runs pulumi preview `--diff` for the stack of a program of `deployments.
 
 Every command names the stack, which is the name of the environment unless the program sets stack, and the backend of the environment as `PULUMI_BACKEND_URL`: it never uses the stack that was selected or the backend that was logged in to earlier, and fails when the environment has no backend. Pulumi does not get the `PULUMI_OPTION_` variables of the shell. Pulumi and Node.js run from this computer, with the dependencies that the package manager of the project installed.
 
-Options after -- go to Pulumi for this run, after those of the program, such as `--exclude` or `--target`. The options that Taito sets itself, such as `--stack`, `--policy-pack` and `--yes`, are refused.
+Options after -- go to Pulumi for this run, after those of the program, such as `--exclude` or `--target`. Taito refuses the options that it manages, such as `--stack`, `--policy-pack` and `--yes`, and a word that is neither an option nor the value of the option before it.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -73,7 +73,7 @@ Up runs pulumi up for the stack of a program of `deployments.pulumi` in the envi
 
 Every command names the stack, which is the name of the environment unless the program sets stack, and the backend of the environment as `PULUMI_BACKEND_URL`: it never uses the stack that was selected or the backend that was logged in to earlier, and fails when the environment has no backend. Pulumi does not get the `PULUMI_OPTION_` variables of the shell. Pulumi and Node.js run from this computer, with the dependencies that the package manager of the project installed.
 
-Options after -- go to Pulumi for this run, after those of the program, such as `--exclude` or `--target`. The options that Taito sets itself, such as `--stack`, `--policy-pack` and `--yes`, are refused.
+Options after -- go to Pulumi for this run, after those of the program, such as `--exclude` or `--target`. Taito refuses the options that it manages, such as `--stack`, `--policy-pack` and `--yes`, and a word that is neither an option nor the value of the option before it.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -100,7 +100,7 @@ Runs the hooks of plugins that name `pulumi stack up`; see [Add a hook](/extend/
 **Examples**
 
 ```sh
-# Deploy the program that a person deploys, such as the data and the permissions
+# Deploy a program that no pipeline deploys, such as the data and the permissions
 taito-go pulumi stack up --env dev base
 # The first deployment of a program that has a load balancer
 taito-go pulumi stack up --env dev base -- --exclude '**LoadBalancer**'
@@ -120,7 +120,7 @@ Output runs pulumi stack output for the stack of a program of `deployments.pulum
 
 Every command names the stack, which is the name of the environment unless the program sets stack, and the backend of the environment as `PULUMI_BACKEND_URL`: it never uses the stack that was selected or the backend that was logged in to earlier, and fails when the environment has no backend. Pulumi does not get the `PULUMI_OPTION_` variables of the shell. Pulumi and Node.js run from this computer, with the dependencies that the package manager of the project installed.
 
-Options after -- go to Pulumi for this run, after those of the program, such as `--exclude` or `--target`. The options that Taito sets itself, such as `--stack`, `--policy-pack` and `--yes`, are refused.
+Options after -- go to Pulumi for this run, after those of the program, such as `--exclude` or `--target`. Taito refuses the options that it manages, such as `--stack`, `--policy-pack` and `--yes`, and a word that is neither an option nor the value of the option before it.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -153,11 +153,11 @@ Delete the resources of the stack of a Pulumi program.
 taito-go pulumi stack destroy PROGRAM [-- OPTION...]
 ```
 
-Destroy runs pulumi destroy for the stack of a program of `deployments.pulumi` in the environment. Pulumi shows what it deletes and asks for a confirmation unless `--yes` is given; without a terminal, `--yes` is required. Pulumi does not run the program, so it needs no image tag and checks no policy pack. The stack and its settings file stay. With `createStack`, the stack is created first when it does not exist, and removed after its resources with pulumi stack rm `--preserve-config`, so that the command also works for an environment that was never deployed.
+Destroy runs pulumi destroy for the stack of a program of `deployments.pulumi` in the environment. Pulumi shows what it deletes and asks for a confirmation unless `--yes` is given; without a terminal, `--yes` is required. Pulumi does not run the program, so it needs no image tag and checks no policy pack. The stack and its settings file stay. With `createStack`, the stack is created first when it does not exist, and removed after its resources with pulumi stack rm `--preserve-config`, so that the command also works for an environment that was never deployed. A destroy of a part of the stack, with `--target`, `--exclude`, `--exclude-protected` or `--preview-only`, keeps the stack.
 
 Every command names the stack, which is the name of the environment unless the program sets stack, and the backend of the environment as `PULUMI_BACKEND_URL`: it never uses the stack that was selected or the backend that was logged in to earlier, and fails when the environment has no backend. Pulumi does not get the `PULUMI_OPTION_` variables of the shell. Pulumi and Node.js run from this computer, with the dependencies that the package manager of the project installed.
 
-Options after -- go to Pulumi for this run, after those of the program, such as `--exclude` or `--target`. The options that Taito sets itself, such as `--stack`, `--policy-pack` and `--yes`, are refused.
+Options after -- go to Pulumi for this run, after those of the program, such as `--exclude` or `--target`. Taito refuses the options that it manages, such as `--stack`, `--policy-pack` and `--yes`, and a word that is neither an option nor the value of the option before it.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 

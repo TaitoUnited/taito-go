@@ -141,14 +141,13 @@ environments:
       pulumi:
         app:
           backend: file://`+p.root+`/state
-          createStack: true
-          secretsProvider: passphrase
   pr-*:
     extends: dev
     deployments:
       pulumi:
         app:
           configFile: Pulumi.dev.yaml
+          createStack: true
 `)
 	p.write("state/.keep", "")
 	p.write("infra/package.json", `{"name": "acme-infra", "private": true, `+
@@ -215,6 +214,23 @@ environments:
 	})
 
 	t.Run("deploy", func(t *testing.T) {
+		// A person creates the stack of dev, whose settings file is in Git.
+		create := exec.Command(
+			filepath.Join(p.tools, "pulumi"),
+			"stack", "init", "dev", "--secrets-provider", "passphrase", "--non-interactive",
+		)
+		create.Dir = filepath.Join(p.root, "infra", "app")
+		create.Env = append(
+			os.Environ(),
+			"PULUMI_BACKEND_URL=file://"+p.root+"/state",
+			"PULUMI_CONFIG_PASSPHRASE=integration",
+			"PULUMI_SKIP_UPDATE_CHECK=1",
+		)
+
+		if out, err := create.CombinedOutput(); err != nil {
+			t.Fatalf("pulumi stack init: %v\n%s", err, out)
+		}
+
 		out := p.ok("", "deploy", "--env", "dev", "--image-tag", "v1", "--yes", "app")
 
 		if !strings.Contains(out, "acme@v1.0.0") {
@@ -361,6 +377,24 @@ environments:
 
 		if p.read("infra/app/Pulumi.dev.yaml") != shared {
 			t.Error("the settings file of dev changed")
+		}
+
+		// A preview of a destroy creates no stack and removes none.
+		p.taito(
+			"",
+			"pulumi",
+			"stack",
+			"destroy",
+			"--env",
+			"pr-9",
+			"--yes",
+			"app",
+			"--",
+			"--preview-only",
+		)
+
+		if _, err := os.Stat(stackFile("pr-9")); err == nil {
+			t.Error("the preview of a destroy created a stack")
 		}
 
 		// An environment that was never deployed is destroyed the same way.

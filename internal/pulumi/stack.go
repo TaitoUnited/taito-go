@@ -287,9 +287,28 @@ func isPolicyPack(path string) bool {
 }
 
 var (
+	stackConfigDirLine  = regexp.MustCompile(`(?m)^stackConfigDir:[ \t]*["']?([^\s"'#]+)`)
 	secretsProviderLine = regexp.MustCompile(`(?m)^secretsprovider:[ \t]*["']?([^\s"'#]+)`)
 	encryptionSaltLine  = regexp.MustCompile(`(?m)^encryptionsalt:`)
 )
+
+// SettingsFile is where Pulumi looks for the settings file of the stack,
+// relative to the directory of the program: Pulumi.NAME.yaml, in the
+// stackConfigDir of Pulumi.yaml when the program sets one.
+func (stack Stack) SettingsFile() string {
+	file := "Pulumi." + stack.Name + ".yaml"
+	data, err := os.ReadFile(filepath.Join(stack.Directory, "Pulumi.yaml"))
+
+	if err != nil {
+		return file
+	}
+
+	if match := stackConfigDirLine.FindSubmatch(data); match != nil {
+		return filepath.Join(string(match[1]), file)
+	}
+
+	return file
+}
 
 // SecretsProvider reads the secrets provider of a stack from its settings
 // file: the secretsprovider of the file, or passphrase for a file with an

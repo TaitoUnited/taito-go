@@ -974,7 +974,16 @@ func (app *App) removeStacks(
 		case index < 0:
 			continue
 		// A stack whose resources are not counted is not taken for empty.
-		case found[index].ResourceCount == nil || *found[index].ResourceCount > 0:
+		case found[index].ResourceCount == nil:
+			writeNote(
+				app.Stderr, ui.Warn,
+				"kept the Pulumi stack %s of %s, whose resources Pulumi does not count: "+
+					"remove it with 'pulumi stack rm' when it is empty",
+				name, alias,
+			)
+
+			continue
+		case *found[index].ResourceCount > 0:
 			writeNote(
 				app.Stderr, ui.Warn,
 				"kept the Pulumi stack %s of %s, which still holds resources", name, alias,

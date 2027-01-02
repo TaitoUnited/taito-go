@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -172,32 +173,38 @@ type PulumiProgram struct {
 	// Stack is the stack of the program that the environment deploys to.
 	Stack string `yaml:"stack" schema:"pattern=pulumiStack" default:"the name of the environment"`
 	// Backend is where Pulumi keeps the state of the stack, such as
-	// `gs://acme-dev-pulumi-state`, passed to every command as
+	// `gs://acme-dev-pulumi-state`. Taito passes it to every command as
 	// `PULUMI_BACKEND_URL`. Set it for each environment: a command fails
 	// without it. An environment that `extends` another gets its backend,
-	// so write the name of the bucket out and not with `${env.name}`.
+	// so write the name of the bucket out and not with `${env.name}`. It
+	// cannot hold a password.
 	Backend string `yaml:"backend"`
 	// ConfigFile is the settings file of the stack, relative to
-	// `directory`, passed to `pulumi preview`, `up` and `destroy` as
-	// `--config-file`. An environment whose stack has no file in Git, such
-	// as that of a pull request, reads the file of another stack with it.
+	// `directory`. Taito passes it to `pulumi preview`, `up` and `destroy`
+	// as `--config-file`. An environment whose stack has no file in Git,
+	// such as that of a pull request, reads the file of another stack with
+	// it.
 	ConfigFile string `yaml:"configFile" schema:"pattern=relativePath" default:"Pulumi.STACK.yaml, which Pulumi finds itself"`
 	// CreateStack makes Taito create the stack when it does not exist,
-	// before an update, and remove it after a destroy, for an environment
-	// that comes and goes, such as that of a pull request. A preview
-	// creates no stack, so it fails until the first update. The settings
-	// file of the stack is neither written nor removed, and a `configFile`
-	// must have the encryption key of its stack (`encryptedkey`). Without
-	// `createStack` a missing stack is an error of Pulumi, and a destroy
-	// keeps the empty stack.
+	// before an update or a destroy, and remove it after a destroy, for an
+	// environment that comes and goes, such as that of a pull request. A
+	// preview creates no stack, so it fails until the first update. The
+	// stack needs a settings file that has an encryption key
+	// (`encryptedkey`, or `encryptionsalt` with a passphrase): the
+	// `configFile`, or its own `Pulumi.STACK.yaml`. Taito neither writes
+	// nor removes a settings file. A destroy of a part of the stack, with
+	// an option such as `--target`, keeps the stack. Without `createStack`
+	// a missing stack is an error of Pulumi, and a destroy keeps the empty
+	// stack.
 	CreateStack bool `yaml:"createStack"`
 	// SecretsProvider is what encrypts the secret values of a stack that
 	// `createStack` creates, such as
 	// `gcpkms://projects/acme-dev/locations/europe-north1/keyRings/pulumi/cryptoKeys/state`
-	// or `passphrase`.
+	// or `passphrase`. It must be that of the settings file when the file
+	// names one.
 	SecretsProvider string `yaml:"secretsProvider" default:"the secretsprovider of the settings file of the stack"`
 	// PolicyPacks are the policy packs that every `pulumi preview` and
-	// `pulumi up` checks, passed as `--policy-pack`. A name is that of an
+	// `pulumi up` checks with `--policy-pack`. A name is that of an
 	// npm package, which is found as Node.js finds it: in the
 	// `node_modules` of the directory of the program or of a directory
 	// above it. A value that starts with `./` is a directory relative to
@@ -206,11 +213,15 @@ type PulumiProgram struct {
 	// `@taito/infra-policies` in it to keep those rules; `config validate`
 	// warns about a list without it.
 	PolicyPacks []string `yaml:"policyPacks" schema:"minItems=1,unique" default:"[\"@taito/infra-policies\"]"`
-	// PreviewOptions are extra options of pulumi preview.
+	// PreviewOptions are extra options of pulumi preview. A word that is
+	// no option may only follow an option that takes it as its value, such
+	// as `--exclude`.
 	PreviewOptions []string `yaml:"previewOptions"`
 	// UpOptions are extra options of pulumi up.
 	UpOptions []string `yaml:"upOptions"`
-	// DestroyOptions are extra options of pulumi destroy.
+	// DestroyOptions are extra options of pulumi destroy. With
+	// `createStack`, an option that destroys a part of the stack or only
+	// previews keeps the stack.
 	DestroyOptions []string `yaml:"destroyOptions"`
 }
 
@@ -242,7 +253,92 @@ var pulumiManaged = []string{
 
 // pulumiShortValues are the short options of Pulumi that take a value,
 // which may follow the letter at once, as in -mfix.
-const pulumiShortValues = "mptv"
+const pulumiShortValues = "mptvx"
+
+// pulumiValues are the long options of pulumi preview, up and destroy
+// whose value may be the next word. Any other takes its value after =.
+var pulumiValues = []string{
+	"exclude", "target", "replace", "target-replace", "message", "parallel", "plan", "save-plan",
+	"import-file", "color", "exec-kind", "exec-agent", "verbose", "tracing",
+}
+
+// PulumiOptions tells why a command of Taito does not take options as the
+// extra options of pulumi action, or nothing. An update takes a word
+// that is no option as the template of a new project, which it would
+// deploy in place of the program: a word may only follow an option that
+// takes it as its value.
+func PulumiOptions(action string, options []string) error {
+	for index, option := range options {
+		if err := PulumiOption(option); err != nil {
+			return err
+		}
+
+		if action == "output" || strings.HasPrefix(option, "-") && option != "--" {
+			continue
+		}
+
+		if option == "--" || index == 0 || !pulumiTakesValue(options[index-1]) {
+			return fmt.Errorf(
+				"%q follows no option that takes it as its value: pulumi %s gets options only, "+
+					"and the value of another option is written as --option=value",
+				option, action,
+			)
+		}
+	}
+
+	return nil
+}
+
+// pulumiTakesValue tells whether the next word is the value of option.
+func pulumiTakesValue(option string) bool {
+	switch {
+	case strings.Contains(option, "="):
+		return false
+	case strings.HasPrefix(option, "--"):
+		return slices.Contains(pulumiValues, option[2:])
+	case !strings.HasPrefix(option, "-") || len(option) < 2:
+		return false
+	}
+
+	// A value that follows its letter at once, as in -mfix, ends the
+	// option.
+	at := strings.IndexAny(option[1:], pulumiShortValues)
+
+	return at == len(option)-2
+}
+
+// PulumiOptionsHave tells whether options has one of the options names,
+// which are written without their dashes, as itself or among the short
+// options of a word such as -dt.
+func PulumiOptionsHave(options []string, names ...string) bool {
+	for _, option := range options {
+		flag, _, _ := strings.Cut(option, "=")
+
+		if strings.HasPrefix(flag, "--") {
+			if slices.Contains(names, flag[2:]) {
+				return true
+			}
+
+			continue
+		}
+
+		if !strings.HasPrefix(flag, "-") {
+			continue
+		}
+
+		for _, letter := range flag[1:] {
+			if slices.Contains(names, string(letter)) {
+				return true
+			}
+
+			if strings.ContainsRune(pulumiShortValues, letter) {
+				break
+			}
+		}
+	}
+
+	return false
+}
 
 // PulumiOption tells why a command of Taito does not take option as an
 // extra option of Pulumi, or nothing.
@@ -313,9 +409,25 @@ func (program PulumiProgram) validate(name string) error {
 		}
 	}
 
-	for _, option := range slices.Concat(program.PreviewOptions, program.UpOptions, program.DestroyOptions) {
-		if err := PulumiOption(option); err != nil {
-			return fmt.Errorf("%s: %w", entry, err)
+	options := map[string][]string{
+		"preview": program.PreviewOptions,
+		"up":      program.UpOptions,
+		"destroy": program.DestroyOptions,
+	}
+
+	for _, action := range []string{"preview", "up", "destroy"} {
+		if err := PulumiOptions(action, options[action]); err != nil {
+			return fmt.Errorf("%s: %sOptions: %w", entry, action, err)
+		}
+	}
+
+	if parsed, err := url.Parse(program.Backend); err == nil && parsed.User != nil {
+		if _, secret := parsed.User.Password(); secret {
+			return fmt.Errorf(
+				"%s has a password in its backend, which Taito would print: leave it out of "+
+					"taito.yaml",
+				entry,
+			)
 		}
 	}
 

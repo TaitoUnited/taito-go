@@ -343,7 +343,17 @@ environments:
 		// A second deployment finds the stack.
 		p.ok("", "deploy", "--env", "pr-7", "--image-tag", "v4", "--yes", "app")
 
+		// The stack is how the environment is found.
+		if list := p.ok("", "environment", "list"); !strings.Contains(list, "pr-7") ||
+			!strings.Contains(list, "Pulumi stack of app") {
+			t.Errorf("environment list: %s", list)
+		}
+
 		p.ok("", "environment", "destroy", "--env", "pr-7", "--yes")
+
+		if list := p.ok("", "environment", "list"); strings.Contains(list, "pr-7") {
+			t.Errorf("environment list after the destroy: %s", list)
+		}
 
 		if _, err := os.Stat(stackFile("pr-7")); err == nil {
 			t.Error("the stack of the pull request was not removed")

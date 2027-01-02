@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +18,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/TaitoUnited/taito-go/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
@@ -97,6 +99,8 @@ func (app *App) environmentList() *cobra.Command {
 			"pattern, such as pr-12 and pr-31 of pr-*. Use it to find the pull request environments that\n" +
 			"were never removed.\n\n" +
 			"Taito finds the instances of a pattern where a setting holds the name of the environment:\n\n" +
+			"  - the stacks of a Pulumi program, for a program whose stack is the name of the environment\n" +
+			"    and whose backend the environments share, as those of pull requests do\n" +
 			"  - the Terraform state in Google Cloud Storage, for a module whose backend prefix has\n" +
 			"    ${env.name} or ${env.suffix}\n" +
 			"  - the Kubernetes namespaces, when kubernetes.namespace has one of them\n" +
@@ -266,7 +270,8 @@ func (list environmentList) notes(notes io.Writer) {
 
 // noPlaceToLook is why a pattern has no source.
 const noPlaceToLook = "no place to look for its environments in: no gcs backend prefix of a Terraform " +
-	"module, no kubernetes.namespace and no Helm release name has the name of the environment"
+	"module, no stack of a Pulumi program, no kubernetes.namespace and no Helm release name has the " +
+	"name of the environment"
 
 // instanceSources returns the places that hold the instances of pattern,
 // found by resolving the configuration for a name with the marker, or
@@ -303,6 +308,31 @@ func (app *App) instanceSources(file project.File, pattern string) ([]instanceSo
 				},
 			})
 		}
+	}
+
+	// The stacks of a Pulumi program whose environments share a backend.
+	for _, alias := range sortedKeys(config.Deployments.Pulumi) {
+		if strings.Contains(config.Deployments.Pulumi[alias].Backend, instanceMarker) {
+			continue
+		}
+
+		command, stack, err := ops.PulumiList(config, alias)
+
+		if err != nil || !strings.Contains(stack, instanceMarker) {
+			continue
+		}
+
+		sources = append(sources, instanceSource{
+			pattern: pattern,
+			where:   "Pulumi stack of " + alias,
+			command: command,
+			line:    markerLine(pulumiStackLine(stack)),
+			setting: func(config project.Effective) string {
+				program := config.Deployments.Pulumi[alias]
+
+				return pulumiStackLine(cmp.Or(program.Stack, config.Environment))
+			},
+		})
 	}
 
 	cluster := config.Kubernetes
@@ -359,6 +389,10 @@ func (app *App) instanceSources(file project.File, pattern string) ([]instanceSo
 
 	return sources, noPlaceToLook
 }
+
+// pulumiStackLine is the line that "pulumi stack ls --output json" has for
+// the stack name: the name of a stack is the first field of its object.
+func pulumiStackLine(name string) string { return `"name": "` + name + `",` }
 
 // stateBucket returns the bucket of the gcs backend of a Terraform
 // module, or "" for another backend: prefix is a setting of gcs only.

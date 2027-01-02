@@ -499,3 +499,88 @@ func TestPulumiSettingsAreValidated(t *testing.T) {
 		t.Errorf("unknown program: %v", out.err)
 	}
 }
+
+// environment list finds the environments of a pattern by the stacks of
+// a program, and destroy --state removes a stack without resources.
+func TestPulumiStacksOfPullRequests(t *testing.T) {
+	directory := pulumiProject(t)
+	stacks := `[
+  {
+    "name": "dev",
+    "current": true,
+    "resourceCount": 12
+  },
+  {
+    "name": "pr-12",
+    "current": false,
+    "resourceCount": 7
+  },
+  {
+    "name": "pr-31",
+    "current": false,
+    "resourceCount": 0
+  }
+]`
+	listed := func(runner *processtest.Runner) {
+		runner.On("pulumi", "stack", "ls").Returns(stacks)
+	}
+
+	out := invokePulumi(t, directory, false, listed, "environment", "list", "--output", "json")
+	// Both programs have a backend in dev, so both are asked.
+	want := []string{
+		"pulumi stack ls --output json --non-interactive",
+		"pulumi stack ls --output json --non-interactive",
+	}
+
+	if out.err != nil || !slices.Equal(calls(directory, out.runner), want) ||
+		!strings.Contains(
+			out.stdout,
+			`"name":"pr-12","pattern":"pr-*","sources":["Pulumi stack of app",`,
+		) ||
+		!strings.Contains(out.stdout, `"name":"pr-31"`) ||
+		strings.Count(out.stdout, `"name":"dev"`) != 1 {
+		t.Fatalf(
+			"list: %v\n%s\n%s",
+			out.err,
+			strings.Join(calls(directory, out.runner), "\n"),
+			out.stdout,
+		)
+	}
+
+	// The backend is that of dev, which the pattern extends.
+	if env := out.runner.Calls[0].Environment; len(env) != 1 ||
+		env[0] != "PULUMI_BACKEND_URL=gs://acme-dev-pulumi-state" {
+		t.Errorf("environment of the listing: %q", env)
+	}
+
+	// prod has no createStack: its empty stack goes with --state only.
+	prod := strings.Replace(stacks, `"pr-31"`, `"prod"`, 1)
+
+	out = invokePulumi(t, directory, false, func(runner *processtest.Runner) {
+		runner.On("pulumi", "stack", "ls").Returns(prod)
+	}, "environment", "destroy", "--env", "prod", "--state", "--yes")
+	want = []string{
+		"pulumi destroy --stack prod --yes --non-interactive",
+		"pulumi stack ls --output json --non-interactive",
+		"pulumi stack rm --stack prod --yes --preserve-config --non-interactive",
+	}
+
+	if out.err != nil || !slices.Equal(calls(directory, out.runner), want) ||
+		!strings.Contains(out.stderr, "removed the Pulumi stack prod of app") {
+		t.Errorf("destroy --state: %v\n%s\n%s", out.err,
+			strings.Join(calls(directory, out.runner), "\n"), out.stderr)
+	}
+
+	// A stack that still has resources stays, with a note.
+	kept := strings.Replace(stacks, `"pr-12"`, `"prod"`, 1)
+
+	out = invokePulumi(t, directory, false, func(runner *processtest.Runner) {
+		runner.On("pulumi", "stack", "ls").Returns(kept)
+	}, "environment", "destroy", "--env", "prod", "--state", "--yes")
+
+	if out.err != nil || len(out.runner.Calls) != 2 ||
+		!strings.Contains(out.stderr, "kept the Pulumi stack prod of app") {
+		t.Errorf("kept: %v\n%s\n%s", out.err,
+			strings.Join(calls(directory, out.runner), "\n"), out.stderr)
+	}
+}

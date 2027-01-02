@@ -236,3 +236,29 @@ func pulumiCreate(stack pulumi.Stack, program project.PulumiProgram) (process.Co
 // PulumiAsks returns the action, up or destroy, of the first pulumi
 // command of commands that asks for a confirmation, or nothing.
 func PulumiAsks(commands []process.Command) string { return pulumi.Asks(commands) }
+
+// PulumiList lists the stacks of the program alias in the backend of the
+// environment of config, as JSON, and returns the name of its own stack.
+func PulumiList(config project.Effective, alias string) (process.Command, string, error) {
+	stack, _, err := PulumiStack(config, alias, PulumiOptions{})
+
+	if err != nil {
+		return process.Command{}, "", err
+	}
+
+	command, err := stack.List()
+
+	return command, stack.Name, err
+}
+
+// PulumiRemove removes the stack of the program alias, which Pulumi
+// refuses while the stack has resources, and keeps its settings file.
+func PulumiRemove(config project.Effective, alias string) (process.Command, error) {
+	stack, _, err := PulumiStack(config, alias, PulumiOptions{})
+
+	if err != nil {
+		return process.Command{}, err
+	}
+
+	return stack.Remove()
+}

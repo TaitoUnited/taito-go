@@ -3,6 +3,7 @@ package cli
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -113,7 +114,7 @@ func (app *App) environmentCommand() *cobra.Command {
 					&options.state,
 					"state",
 					false,
-					"also delete the Terraform states in Google Cloud Storage that hold no resources, after the workflow",
+					"also delete the Terraform states in Google Cloud Storage, and remove the Pulumi stacks, that hold no resources, after the workflow",
 				)
 			}
 		}
@@ -298,7 +299,10 @@ const destroyWorkflowHelp = "It always asks for confirmation first, whatever ste
 	"environment of a pattern, such as pr-12, for as long as it has one. --state deletes the states of\n" +
 	"the Terraform modules that have a gcs backend, last of all: each state that holds no resources, so\n" +
 	"one that another environment shares, or that the workflow did not destroy, stays, with a note. It\n" +
-	"deletes the current object only, so a bucket with versioning keeps the earlier versions."
+	"deletes the current object only, so a bucket with versioning keeps the earlier versions.\n\n" +
+	"For a Pulumi program that the workflow destroys, --state removes the stack of the environment with\n" +
+	"pulumi stack rm --preserve-config, when the stack exists and holds no resources; the settings file\n" +
+	"of the stack stays. A program with createStack removes its stack in its destroy step already."
 
 // readWorkflowHelp describes the options of the workflows that only read.
 const readWorkflowHelp = "A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless\n" +
@@ -532,11 +536,28 @@ func (app *App) runWorkflow(
 	// The states that destroy --state deletes when they hold no resources.
 	var states []moduleState
 
+	// stacks are the Pulumi programs whose stacks it removes when they
+	// hold no resources.
+	var stacks []string
+
 	if options.state {
-		if states = moduleStates(config); len(states) == 0 {
+		states = moduleStates(config)
+
+		// Only the stacks that the workflow destroys: a program that
+		// another workflow deploys, such as one that a person deploys,
+		// keeps its stack.
+		for _, step := range plan.Steps {
+			if step.Pulumi != "" && step.Action == "destroy" &&
+				!slices.Contains(stacks, step.Pulumi) {
+				stacks = append(stacks, step.Pulumi)
+			}
+		}
+
+		if len(states)+len(stacks) == 0 {
 			return fmt.Errorf(
-				"--state deletes Terraform states in Google Cloud Storage, and no Terraform module "+
-					"of %s has a gcs backend with a bucket and a prefix",
+				"--state deletes Terraform states in Google Cloud Storage and removes Pulumi stacks, "+
+					"and %s has no Terraform module with a gcs backend with a bucket and a prefix, "+
+					"and its workflow destroys no Pulumi program",
 				config.Environment,
 			)
 		}
@@ -547,7 +568,7 @@ func (app *App) runWorkflow(
 	// of a dry run shows what the dry run does.
 	var skipped string
 
-	if options.dryRun && (len(dropped) > 0 || len(deleted) > 0 || len(states) > 0) {
+	if options.dryRun && len(dropped)+len(deleted)+len(states)+len(stacks) > 0 {
 		var would []string
 
 		if len(dropped) > 0 {
@@ -562,8 +583,12 @@ func (app *App) runWorkflow(
 			would = append(would, "delete the Terraform states that hold no resources")
 		}
 
+		if len(stacks) > 0 {
+			would = append(would, "remove the Pulumi stacks that hold no resources")
+		}
+
 		skipped = "Dry run: would " + strings.Join(would, " and ") + "."
-		dropped, deleted, states = nil, nil, nil
+		dropped, deleted, states, stacks = nil, nil, nil, nil
 	}
 
 	if app.plan {
@@ -597,6 +622,22 @@ func (app *App) runWorkflow(
 			all = append(all, state.read(config), state.remove(config))
 		}
 
+		for _, alias := range stacks {
+			list, _, err := ops.PulumiList(config, alias)
+
+			if err != nil {
+				return err
+			}
+
+			remove, err := ops.PulumiRemove(config, alias)
+
+			if err != nil {
+				return err
+			}
+
+			all = append(all, list, remove)
+		}
+
 		processes := newProcessPlan(config, app.planToolsImage(all), all)
 		processes.Before, processes.Workflow = before, name
 		processes.Secrets = planSecrets(secrets, 0)
@@ -612,6 +653,14 @@ func (app *App) runWorkflow(
 			processes.Notes = append(
 				processes.Notes,
 				"A Terraform state is deleted only when it holds no resources after the workflow.",
+			)
+		}
+
+		if len(stacks) > 0 {
+			processes.Notes = append(
+				processes.Notes,
+				"A Pulumi stack is removed only when it exists and holds no resources after the "+
+					"workflow. Its settings file stays.",
 			)
 		}
 
@@ -678,6 +727,10 @@ func (app *App) runWorkflow(
 			prompt += ", and delete the Terraform states that it leaves without resources"
 		}
 
+		if len(stacks) > 0 {
+			prompt += ", and remove the Pulumi stacks that it leaves without resources"
+		}
+
 		if err := app.confirmChange(cmd, prompt); err != nil {
 			return err
 		}
@@ -698,7 +751,7 @@ func (app *App) runWorkflow(
 			commands,
 			workflowRun{
 				tasks, secrets, steps, preflights, deleted, dropped,
-				options.databaseUsers, options.dryRun, states,
+				options.databaseUsers, options.dryRun, states, stacks,
 			},
 		)
 	}))
@@ -722,8 +775,10 @@ type workflowRun struct {
 	// nothing whatever the lists hold.
 	dryRun bool
 	// states are the Terraform states to delete last, when they hold no
-	// resources.
+	// resources, and stacks the Pulumi programs whose stacks to remove
+	// then.
 	states []moduleState
+	stacks []string
 }
 
 // hookedRun runs the services and before hooks of the command, then run,
@@ -876,7 +931,84 @@ func (app *App) runWorkflowSteps(
 		}
 	}
 
-	return app.removeStates(cmd.Context(), config, run.states)
+	if err := app.removeStates(cmd.Context(), config, run.states); err != nil {
+		return err
+	}
+
+	return app.removeStacks(cmd.Context(), config, run.stacks)
+}
+
+// removeStacks removes the stacks of the Pulumi programs that hold no
+// resources, and tells of each that it keeps. A program without a stack
+// for the environment is passed by, as one whose destroy step removed it.
+// The settings file of a stack stays.
+func (app *App) removeStacks(
+	ctx context.Context,
+	config project.Effective,
+	aliases []string,
+) error {
+	for _, alias := range aliases {
+		list, name, err := ops.PulumiList(config, alias)
+
+		if err != nil {
+			return err
+		}
+
+		data, err := app.Runner.Output(ctx, list, app.Stderr)
+
+		if err != nil {
+			return fmt.Errorf("list the Pulumi stacks of %s: %w", alias, err)
+		}
+
+		var found []pulumiStack
+
+		if err := json.Unmarshal(data, &found); err != nil {
+			return fmt.Errorf("decode the Pulumi stacks of %s: %w", alias, err)
+		}
+
+		index := slices.IndexFunc(found, func(stack pulumiStack) bool {
+			return stackName(stack.Name) == name
+		})
+
+		switch {
+		case index < 0:
+			continue
+		// A stack whose resources are not counted is not taken for empty.
+		case found[index].ResourceCount == nil || *found[index].ResourceCount > 0:
+			writeNote(
+				app.Stderr, ui.Warn,
+				"kept the Pulumi stack %s of %s, which still holds resources", name, alias,
+			)
+
+			continue
+		}
+
+		remove, err := ops.PulumiRemove(config, alias)
+
+		if err != nil {
+			return err
+		}
+
+		if err := app.Runner.Run(ctx, remove, app.streams()); err != nil {
+			return fmt.Errorf("remove the Pulumi stack %s of %s: %w", name, alias, err)
+		}
+
+		writeNote(app.Stderr, ui.Good, "removed the Pulumi stack %s of %s", name, alias)
+	}
+
+	return nil
+}
+
+// pulumiStack is a stack as "pulumi stack ls --output json" lists it.
+type pulumiStack struct {
+	Name          string `json:"name"`
+	ResourceCount *int   `json:"resourceCount"`
+}
+
+// stackName is the name of a stack without the organization and the
+// project that Pulumi Cloud puts before it.
+func stackName(name string) string {
+	return name[strings.LastIndex(name, "/")+1:]
 }
 
 // moduleState is the Terraform state of a module in Google Cloud Storage.

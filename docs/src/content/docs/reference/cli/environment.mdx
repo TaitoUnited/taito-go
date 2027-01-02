@@ -130,6 +130,8 @@ Destroy leaves the databases too. `--databases` drops the databases with `create
 
 A Terraform state stays after a destroy, and `taito-go environment list` keeps listing an environment of a pattern, such as pr-12, for as long as it has one. `--state` deletes the states of the Terraform modules that have a gcs backend, last of all: each state that holds no resources, so one that another environment shares, or that the workflow did not destroy, stays, with a note. It deletes the current object only, so a bucket with versioning keeps the earlier versions.
 
+For a Pulumi program that the workflow destroys, `--state` removes the stack of the environment with pulumi stack rm `--preserve-config`, when the stack exists and holds no resources; the settings file of the stack stays. A program with `createStack` removes its stack in its destroy step already.
+
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
@@ -147,7 +149,7 @@ Runs the hooks of plugins that name `environment destroy`, and the plugin steps 
 | `--dry-run` | - | boolean | - | Plan Terraform changes, preview Pulumi changes and render Helm releases without applying them. |
 | `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`, and to Pulumi programs. |
 | `--secrets` | - | boolean | - | Also delete the secrets of the environment that no other environment shares, after the workflow. |
-| `--state` | - | boolean | - | Also delete the Terraform states in Google Cloud Storage that hold no resources, after the workflow. |
+| `--state` | - | boolean | - | Also delete the Terraform states in Google Cloud Storage, and remove the Pulumi stacks, that hold no resources, after the workflow. |
 | `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform and Pulumi change and destroy without asking. |
 
 **Examples**
@@ -277,6 +279,7 @@ List prints the environments that `taito.yaml` names, and the environments that 
 
 Taito finds the instances of a pattern where a setting holds the name of the environment:
 
+- the stacks of a Pulumi program, for a program whose stack is the name of the environment and whose backend the environments share, as those of pull requests do
 - the Terraform state in Google Cloud Storage, for a module whose backend prefix has $\{env.name\} or $\{env.suffix\}
 - the Kubernetes namespaces, when `kubernetes.namespace` has one of them
 - the Helm releases of the namespace, when the name of a release has one of them

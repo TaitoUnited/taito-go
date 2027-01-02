@@ -357,22 +357,25 @@ The project needs three things for this:
   which comes with the package:
   `node_modules/@taito/infra-gcp/recipes/pull-request-environments.md`.
 - **A database that the services need at start exists before the update.**
-  Create it when the pull request is opened, and run its migrations before
-  every deployment:
+  Give the database `create: true`, and run three commands on every update of
+  the pull request:
 
   ```yaml title=".github/workflows/pull-request.yaml"
-  - if: github.event.action == 'opened'
-    run: taito-go database create --env "$ENV" --yes app
   - if: github.event.action != 'closed'
     run: |
+      taito-go environment apply --env "$ENV" --yes
       taito-go database migrate deploy --env "$ENV" app
       taito-go deploy --env "$ENV" --image-tag "$GITHUB_SHA" --yes app
+  - if: github.event.action == 'closed'
+    run: taito-go environment destroy --env "$ENV" --databases --yes
   ```
 
-  `database create` fails when the database exists, so it runs only once;
-  see
-  [Create the database without environment apply](/guides/ci-cd/pull-request-environments/#create-the-database-without-environment-apply).
-  `taito-go environment apply` would migrate only after the deployment.
+  Without a workflow in `lifecycle.apply`, `taito-go environment apply` only
+  generates the missing secrets and creates the missing databases. It leaves
+  what exists alone, so it also works for a pull request that is reopened.
+  See
+  [Give each environment a database](/guides/ci-cd/pull-request-environments/#give-each-environment-a-database)
+  for the settings, and for a project that has a `lifecycle.apply` workflow.
 
 Deploy and destroy an environment:
 

@@ -301,19 +301,54 @@ To keep the environment and only remove what is deployed, for example for a
 pull request that is set back to draft, run `taito-go environment down`; see
 [Take the deployment down](/guides/environments/destroy/#take-the-deployment-down-and-keep-the-environment).
 
-### Create the database without environment apply
+Both commands need `create: true`. Without it, `environment apply` does not
+create the database, and `environment destroy --databases` does not drop it.
 
-In a workflow that keeps `taito-go deploy`, which runs only its workflow,
-create and drop the database yourself.
-`database create` fails when the database exists, so create it only when the
-pull request is opened:
+### Migrate before the deployment
+
+The workflow above migrates after the deployment. A service that needs its
+tables to start fails then, so migrate first. There are two ways.
+
+**Without a `lifecycle.apply` workflow**, `environment apply` only generates
+the missing secrets and creates the missing databases. Run it before the
+migration, and keep `taito-go deploy`:
 
 ```yaml title=".github/workflows/pull-request.yaml"
-- if: github.event.action == 'opened'
-  run: taito-go database create --env "$ENV" --yes app
+- if: github.event.action != 'closed'
+  run: |
+    taito-go environment apply --env "$ENV" --yes
+    taito-go database migrate deploy --env "$ENV" app
+    taito-go deploy --env "$ENV" --image-tag "$GITHUB_SHA" --yes app
 - if: github.event.action == 'closed'
-  run: taito-go database drop --env "$ENV" --yes app
+  run: taito-go environment destroy --env "$ENV" --databases --yes
 ```
+
+`dev` must have no `lifecycle.apply` either, because the pull request
+environments extend it.
+
+**With a `lifecycle.apply` workflow**, put the migration in it as a task,
+before the step that deploys:
+
+```yaml title="taito.yaml"
+tasks:
+  migrate:
+    command: [taito-go, database, migrate, deploy, --env, '${env.name}', app]
+
+deployments:
+  workflows:
+    app:
+      - task: migrate
+      - pulumi: app
+  lifecycle:
+    apply: app
+```
+
+One `taito-go environment apply --env "$ENV" --image-tag "$GITHUB_SHA" --yes`
+then creates the database, migrates and deploys, in that order.
+
+Do not create the database with `taito-go database create` on the `opened`
+event. It fails when the database exists, and a pull request that is reopened,
+or that was open before the workflow was added, never gets that event.
 
 ## Give each environment its own secrets
 

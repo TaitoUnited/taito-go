@@ -178,7 +178,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - uses: pulumi/actions@v6
+      - uses: pulumi/actions@v7
         with: { pulumi-version: 3.283.0 }
       - uses: TaitoUnited/taito-go@v1.0.0-preview.15
       - run: npm ci
@@ -353,11 +353,28 @@ The project needs three things for this:
   because the new stack would not share the key.
 - **The program knows that `pr-12` uses what `dev` has.** It takes the names
   of the shared resources from `dev`, and the names of its own from the
-  stack. With the components of taito-infra, follow its
-  [pull request recipe](https://taitounited.github.io/taito-infra/recipes/pull-request-environments/).
+  stack. With the components of taito-infra, follow its pull request recipe,
+  which comes with the package:
+  `node_modules/@taito/infra-gcp/recipes/pull-request-environments.md`.
 - **A database that the services need at start exists before the update.**
-  Create it and run its migrations before `taito-go deploy`; see
-  [Give each environment a database](/guides/ci-cd/pull-request-environments/#give-each-environment-a-database).
+  Create it when the pull request is opened, and run its migrations before
+  every deployment:
+
+  ```yaml title=".github/workflows/pull-request.yaml"
+  - if: github.event.action == 'opened'
+    run: taito-go database create --env "$ENV" --yes app
+  - if: github.event.action != 'closed'
+    run: |
+      taito-go database migrate deploy --env "$ENV" app
+      taito-go deploy --env "$ENV" --image-tag "$GITHUB_SHA" --yes app
+  ```
+
+  `database create` fails when the database exists, so it runs only once;
+  see
+  [Create the database without environment apply](/guides/ci-cd/pull-request-environments/#create-the-database-without-environment-apply).
+  `taito-go environment apply` would migrate only after the deployment.
+
+Deploy and destroy an environment:
 
 ```sh
 taito-go deploy --env pr-12 --image-tag 4f2a91c --yes app
@@ -380,9 +397,16 @@ deployments:
 A destroy does not run the program. It works in a workflow that does not
 check out the code of the pull request, such as one on `pull_request_target`.
 
-From the target branch it needs `taito.yaml`, `Pulumi.yaml`, the settings
-file and the main file of the program. Pulumi downloads the plugins of the
-providers when they are not installed. This is untried in a pipeline.
+GitHub runs that workflow with the files of the default branch of the
+repository, also for a pull request to another branch. The default branch
+needs `taito.yaml`, `Pulumi.yaml`, the settings file with its key and the main
+file of the program.
+
+Pulumi downloads the plugins of the providers from GitHub when they are not
+installed. This is untried in a pipeline.
+
+Give the workflow that destroys the `concurrency` group of the one that
+deploys, so that the two never run at the same time for a pull request.
 
 A destroy of a part of the stack, with `--target`, `--exclude`,
 `--exclude-protected` or `--preview-only` after `--` or in `destroyOptions`,

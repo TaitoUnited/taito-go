@@ -135,7 +135,8 @@ environment from running at the same time.
 
 An environment stays when its removal fails, or when the `closed` event never
 ran. GitHub does not run a `pull_request` workflow for a pull request that
-has a merge conflict, also when it is closed. List the environments that exist of the pattern:
+has a merge conflict, also when it is closed. A `pull_request_target` workflow
+runs then too, with the files of the default branch. List the environments that exist of the pattern:
 
 ```sh
 taito-go environment list

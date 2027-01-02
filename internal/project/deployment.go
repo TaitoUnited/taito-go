@@ -183,7 +183,8 @@ type PulumiProgram struct {
 	// `directory`. Taito passes it to `pulumi preview`, `up` and `destroy`
 	// as `--config-file`. An environment whose stack has no file in Git,
 	// such as that of a pull request, reads the file of another stack with
-	// it.
+	// it. Write the `stackConfigDir` of the program in the path, as in
+	// `config/Pulumi.dev.yaml`.
 	ConfigFile string `yaml:"configFile" schema:"pattern=relativePath" default:"Pulumi.STACK.yaml, which Pulumi finds itself"`
 	// CreateStack makes Taito create the stack when it does not exist,
 	// before an update or a destroy, and remove it after a destroy, for an
@@ -249,6 +250,9 @@ var pulumiManaged = []string{
 	// Pulumi saves a value of --config in the settings file, also in a
 	// preview, and that file may be the one of another stack.
 	"c", "config", "config-path",
+	// A destroy that runs the program would need the image tag, which a
+	// destroy does not get.
+	"run-program",
 }
 
 // pulumiShortValues are the short options of Pulumi that take a value,

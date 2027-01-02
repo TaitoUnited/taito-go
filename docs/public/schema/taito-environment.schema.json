@@ -2350,7 +2350,7 @@
               "type": "null"
             }
           ],
-          "description": "The settings file of the stack, relative to `directory`. Taito passes it to `pulumi preview`, `up` and `destroy` as `--config-file`. An environment whose stack has no file in Git, such as that of a pull request, reads the file of another stack with it."
+          "description": "The settings file of the stack, relative to `directory`. Taito passes it to `pulumi preview`, `up` and `destroy` as `--config-file`. An environment whose stack has no file in Git, such as that of a pull request, reads the file of another stack with it. Write the `stackConfigDir` of the program in the path, as in `config/Pulumi.dev.yaml`."
         },
         "createStack": {
           "anyOf": [

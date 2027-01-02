@@ -4,6 +4,20 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### Pulumi (experimental)
+
+Tested with the real Pulumi CLI, a local backend and a passphrase; not verified against a real cloud project.
+
+- **New: Pulumi programs as deployments.** `deployments.pulumi` names the Pulumi programs of a project, and a `pulumi` step of a workflow runs `pulumi up` for the stack of the environment: `taito-go deploy --env dev --image-tag "$GITHUB_SHA" --yes app`. `--dry-run` runs `pulumi preview --diff`. A step takes the actions `up`, `preview`, `destroy` and `output`.
+- **New: `taito-go pulumi stack preview`, `up`, `output` and `destroy`** run one program on its own, such as one that a person deploys and no pipeline does. Options after `--` go to Pulumi for that run, such as `--exclude`.
+- **Every preview and update checks the policy packs** of the program with `--policy-pack`, by default `@taito/infra-policies`, found as Node.js finds a package. A pack that is not installed stops the command, also with `--plan`, and `policyPacks` cannot be empty.
+- **Every command names its stack and its backend.** The backend of the environment is passed as `PULUMI_BACKEND_URL`, and a command fails for an environment without one. Pulumi does not get the `PULUMI_OPTION_` variables of the shell, and a program gets an image tag only from `--image-tag`, as `TAITO_IMAGE_TAG`.
+- **Without a terminal, `pulumi up` and `destroy` need `--yes`**, and the command fails before any step runs.
+- **Pull request environments:** with `createStack`, the stack is created before an update and removed after a destroy, and `configFile` makes it read the settings file of another stack, such as `Pulumi.dev.yaml`. `environment list` finds the environments by their stacks, and `environment destroy --state` removes the empty stack of a program that the workflow destroys.
+- **`doctor` and `tools.versions` know `pulumi` and `node`**, which run from the computer also in container mode. `environment output --output json` takes Pulumi output steps, and leaves the secret outputs out.
+
 ## 1.0.0-preview.15
 
 ### Commands

@@ -19,6 +19,8 @@ func TestTimedNameHasNoOptionsOrValues(t *testing.T) {
 		},
 		{"gcloud secrets delete", []string{"gcloud", "secrets", "delete", "mysecret"}},
 		{"kubectl get", []string{"kubectl", "--context", "c", "--namespace", "n", "get", "pods"}},
+		{"pulumi stack output", []string{"pulumi", "stack", "output", "--stack", "dev", "--json"}},
+		{"pulumi up", []string{"pulumi", "up", "--stack", "dev", "--policy-pack", "/p", "--yes"}},
 		{"kubectl exec", []string{"kubectl", "exec", "web", "sh"}},
 		{
 			"docker compose up",

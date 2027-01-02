@@ -335,6 +335,7 @@ export default defineConfig({
                     'guides/deploy/workflows',
                     'guides/deploy/helm',
                     'guides/deploy/terraform',
+                    'guides/deploy/pulumi',
                     'guides/deploy/cloud-run',
                     'guides/deploy/kubernetes',
                     'guides/deploy/compose-server',

@@ -146,6 +146,10 @@ pr-12  pr-*        Helm release app
 pr-31  pr-*        Helm release app
 ```
 
+With Pulumi, the source is the stack of the program, such as
+`Pulumi stack of app`; see
+[Pulumi programs](/guides/deploy/pulumi/#pull-request-environments).
+
 With Terraform, an environment that was destroyed stays in the list as long as
 its state does, marked as one without resources:
 

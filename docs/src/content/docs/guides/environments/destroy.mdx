@@ -167,6 +167,12 @@ state that another environment shares, or that the workflow did not destroy,
 stays, and a note names it. Only the current object is deleted, so a bucket
 with versioning keeps the earlier versions.
 
+For a [Pulumi program](/guides/deploy/pulumi/) that the workflow destroys,
+`--state` removes the stack of the environment with
+`pulumi stack rm --preserve-config`, when the stack exists and holds no
+resources. The settings file of the stack stays. A program with `createStack`
+removes its stack in its destroy step already.
+
 ## Take the deployment down, and keep the environment
 
 To remove what is deployed without destroying the environment, map `down` to

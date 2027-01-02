@@ -1,0 +1,353 @@
+---
+title: Pulumi programs
+description: Deploy the Pulumi programs of a project with taito-go deploy and taito-go pulumi stack, with the policy packs checked in every preview and update.
+sidebar:
+  badge:
+    text: Experimental
+    variant: caution
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Deploy the Pulumi programs of your project with the same commands as the rest
+of it. You name the programs in `deployments.pulumi`. A `pulumi` step of a
+[workflow](/guides/deploy/workflows/) runs `pulumi up`, and
+`taito-go pulumi stack` runs one program on its own.
+
+Taito adds what is easy to forget in a pipeline:
+
+- **The policy packs.** Every preview and update gets `--policy-pack`. Pulumi
+  checks a policy pack only when the command names it, and gives no warning
+  without it.
+- **The stack and the backend.** Every command names its stack and the backend
+  of the environment. It never uses the stack that was selected or the backend
+  that was logged in to earlier.
+- **A clean command line.** Pulumi reads any option from a `PULUMI_OPTION_`
+  variable. Taito hides those variables from Pulumi.
+
+<Aside type="caution" title="Experimental">
+  Pulumi support is tested with the real Pulumi CLI, a local backend and a
+  passphrase. It has not been verified against a real cloud project: signing in
+  from a pipeline, a state bucket with limited access, and a Cloud KMS key with
+  the stack of a pull request are untried. Preview with `--plan` and
+  `--dry-run`, and try it on a non-production environment first.
+</Aside>
+
+## Before you start
+
+- You have the Pulumi CLI and Node.js on your computer or the CI runner.
+  `taito-go doctor` lists both when `deployments.pulumi` is set. They are not
+  in the tools image, so they run from the computer also in
+  [container mode](/concepts/containers-and-tools/).
+- The dependencies of the programs are installed, with the package manager of
+  the project, such as `npm ci` in `infra`. Taito installs nothing: a missing
+  policy pack stops the command.
+- You are authenticated to the cloud of the programs and of the backend, in the
+  way their Pulumi providers expect.
+- Each environment has a place for the state, such as a bucket, and a key that
+  encrypts its secret values.
+
+## Add the programs
+
+This guide uses a project with two programs. A person deploys `base`, which
+has the data and the permissions. The pipeline deploys `app`, which has the
+services.
+
+```text
+infra/
+  package.json        the npm dependencies of both programs
+  base/Pulumi.yaml
+  base/Pulumi.dev.yaml
+  app/Pulumi.yaml
+  app/Pulumi.dev.yaml
+```
+
+Name the programs in `taito.yaml`, and give each environment its backend:
+
+```yaml title="taito.yaml"
+version: 1
+name: acme
+
+deployments:
+  pulumi:
+    app: { directory: infra/app }
+    base: { directory: infra/base }
+  workflows:
+    app:
+      - pulumi: app
+
+environments:
+  dev:
+    deployments:
+      pulumi:
+        app: { backend: gs://acme-dev-pulumi-state }
+        base: { backend: gs://acme-dev-pulumi-state }
+  prod:
+    deployments:
+      pulumi:
+        app: { backend: gs://acme-prod-pulumi-state }
+        base: { backend: gs://acme-prod-pulumi-state }
+```
+
+- **`directory`** has the `Pulumi.yaml` of the program.
+- **`backend`** is passed to every command as `PULUMI_BACKEND_URL`. A command
+  fails for an environment without one.
+- **The stack** is the name of the environment, such as `dev`. Set `stack` for
+  another name.
+- **`policyPacks`** defaults to `@taito/infra-policies`. See
+  [The policy packs](#the-policy-packs).
+
+`base` is in no workflow here, so no pipeline that runs a workflow deploys it.
+
+Write the name of the bucket out. An environment that
+[extends](/concepts/environments/) another gets its settings, and
+`gs://acme-${env.name}-pulumi-state` would then name a bucket that does not
+exist.
+
+## Preview a deployment
+
+`--plan` prints the commands and runs no Pulumi:
+
+```bash
+taito-go deploy --env dev --image-tag 4f2a91c --yes --plan app
+```
+
+```text
+cd /home/me/acme/infra/app && PULUMI_BACKEND_URL=gs://acme-dev-pulumi-state TAITO_IMAGE_TAG=4f2a91c pulumi up --stack dev --policy-pack /home/me/acme/infra/node_modules/@taito/infra-policies --yes --non-interactive
+```
+
+`--dry-run` asks Pulumi what would change. It runs `pulumi preview --diff`
+instead of `pulumi up`, with the same policy packs:
+
+```bash
+taito-go deploy --env dev --image-tag 4f2a91c --dry-run app
+```
+
+## Deploy
+
+```bash
+taito-go deploy --env dev --image-tag 4f2a91c app
+```
+
+- **In a terminal**, Pulumi shows its preview and asks before it changes
+  anything. `--yes` skips the question.
+- **Without a terminal**, `--yes` is required. Taito fails before any step
+  runs, because Pulumi would stop at its question.
+- **The image tag** reaches the program as `TAITO_IMAGE_TAG`. Without
+  `--image-tag` the program gets none, also when your shell has the variable.
+  A destroy does not run the program, so it needs no tag.
+
+Use a tag that is unique for each commit, such as the commit SHA. With a tag
+that is used again, Pulumi sees no change and deploys nothing.
+
+A short workflow for GitHub Actions:
+
+```yaml title=".github/workflows/deploy.yaml"
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: pulumi/actions@v6
+      - uses: TaitoUnited/taito-go@v1.0.0-preview.15
+      - run: npm ci
+        working-directory: infra
+      # Build and push the image, and sign in to the cloud, before this.
+      - run: taito-go deploy --env dev --image-tag "$GITHUB_SHA" --yes app
+```
+
+## Run one program
+
+`taito-go pulumi stack` runs a program on its own, with the same stack,
+backend and policy packs as a workflow. A person uses it for a program that
+no pipeline deploys:
+
+```bash
+taito-go pulumi stack preview --env dev base
+taito-go pulumi stack up --env dev base
+taito-go pulumi stack output --env dev base
+```
+
+Options after `--` go to Pulumi for that run:
+
+```bash
+taito-go pulumi stack up --env dev base -- --exclude '**LoadBalancer**'
+```
+
+Taito refuses the options that it sets itself, such as `--stack`,
+`--policy-pack`, `--config-file`, `--yes` and `--show-secrets`.
+
+## The policy packs
+
+Taito finds a policy pack as Node.js finds a package: in the `node_modules`
+of the directory of the program, or of a directory above it. A workspace of
+npm, pnpm, yarn or bun can keep it in the root of the repository.
+
+- **A pack that is not installed stops the command**, also with `--plan` and
+  `--dry-run`. Nothing runs without it.
+- **`policyPacks` cannot be empty.** Name other packs in it. A name is an npm
+  package. A value that starts with `./` is a directory of the project:
+
+  ```yaml title="taito.yaml"
+  deployments:
+    pulumi:
+      app:
+        directory: infra/app
+        policyPacks: ['@taito/infra-policies', ./infra/policies]
+  ```
+
+- **`pulumi destroy` checks no policy pack.** Pulumi has no option for it.
+
+## Read the outputs
+
+Add an output step to the workflow of `taito-go environment output`:
+
+```yaml title="taito.yaml"
+deployments:
+  workflows:
+    outputs:
+      - pulumi: app
+        action: output
+  lifecycle:
+    output: outputs
+```
+
+```bash
+taito-go environment output --env dev --output json
+```
+
+Secret values print as `[secret]`, and the JSON form leaves them out. Taito
+never passes `--show-secrets`.
+
+## Deploy the first time
+
+The first deployment of an environment has an order:
+
+<Steps>
+
+1. Create the state bucket and the key. A project can run its own script for
+   this as the workflow of
+   [`taito-go environment init`](/guides/environments/create/).
+
+2. Create the stacks of both programs with the Pulumi CLI, and commit the
+   settings files that it writes:
+
+   ```bash
+   cd infra/base
+   PULUMI_BACKEND_URL=gs://acme-dev-pulumi-state pulumi stack init dev \
+     --secrets-provider gcpkms://projects/acme-dev/locations/europe-north1/keyRings/pulumi/cryptoKeys/state
+   ```
+
+   Always pass `--secrets-provider`. Without it, Pulumi encrypts with a
+   passphrase and gives no warning. Taito does not create the stack of `dev`
+   or `prod` for you, because creating one writes a file that belongs in Git.
+
+3. Create the secrets, and deploy `base`:
+
+   ```bash
+   taito-go pulumi stack up --env dev base
+   ```
+
+4. Build and push an image to the registry that `base` created.
+
+5. Deploy `app`:
+
+   ```bash
+   taito-go deploy --env dev --image-tag 4f2a91c app
+   ```
+
+</Steps>
+
+With a load balancer that needs the services of `app`, deploy `base` first
+with `-- --exclude '**LoadBalancer**'`, then `app`, then `base` again without
+the option.
+
+## Pull request environments
+
+A pull request gets its own stack of `app`, and shares the backend, the key
+and everything of `base` with `dev`:
+
+```yaml title="taito.yaml"
+environments:
+  pr-*:
+    extends: dev
+    deployments:
+      pulumi:
+        app:
+          configFile: Pulumi.dev.yaml
+          createStack: true
+```
+
+- **`extends: dev`** gives the environment the backend of `dev`. The stack is
+  still the name of the environment, such as `pr-12`.
+- **`configFile`** makes the stack read the settings file of `dev`, as
+  `--config-file`. The stack of a pull request has no file in Git.
+- **`createStack`** creates the stack before an update when it does not
+  exist, with the `secretsprovider` of the settings file. A destroy removes
+  the stack after its resources, with `pulumi stack rm --preserve-config`. No
+  settings file is written or removed.
+
+```bash
+taito-go deploy --env pr-12 --image-tag 4f2a91c --yes app
+taito-go environment destroy --env pr-12 --yes
+```
+
+The destroy needs a workflow with a destroy step, as in
+[Destroy an environment](/guides/environments/destroy/):
+
+```yaml title="taito.yaml"
+deployments:
+  workflows:
+    teardown:
+      - pulumi: app
+        action: destroy
+  lifecycle:
+    destroy: teardown
+```
+
+A destroy does not run the program. It works in a workflow that does not
+check out the code of the pull request, as long as the dependencies and the
+settings file of the target branch are there.
+
+`taito-go environment list` finds the environments by their stacks:
+
+```text
+dev    taito.yaml
+pr-12  pr-*        Pulumi stack of app
+```
+
+See [Pull request environments](/guides/ci-cd/pull-request-environments/) for
+the pipeline, the databases and the secrets.
+
+## Troubleshooting
+
+- **`the policy pack @taito/infra-policies is not installed`.** Install the
+  dependencies of the programs, such as `npm ci` in `infra`. In a pipeline,
+  do it before the step that calls Taito.
+- **`has no backend for dev`.** Set `backend` for the program in the
+  environment. Taito does not fall back to the backend that you logged in to.
+- **`pulumi up asks for a confirmation`.** Pass `--yes`: without a terminal
+  nobody can answer Pulumi.
+- **`no stack named 'dev' found`.** Create the stack; see
+  [Deploy the first time](#deploy-the-first-time).
+- **`the stack is currently locked`.** A cancelled job can leave a lock on the
+  state. Check that no other deployment runs, then run `pulumi cancel` for the
+  stack yourself. Taito never runs it.
+- **An update failed halfway.** Some resources may have changed. Read the
+  error of Pulumi, fix the cause and deploy again; Pulumi continues from the
+  state.
+- **`pulumi` is not found in container mode.** Pulumi and Node.js are not in
+  the tools image. Install them on the computer.
+
+For imports, state edits, `pulumi config` and `pulumi refresh`, use the Pulumi
+CLI. Pass `--stack`, and set `PULUMI_BACKEND_URL` to the backend of the
+environment, as `--plan` shows them.
+
+## Next steps
+
+- [Deployment workflows](/guides/deploy/workflows/): combine the programs with
+  other steps.
+- [`taito-go pulumi`](/reference/cli/pulumi/) and
+  [`deployments`](/reference/config/deployments/): every option and setting.

@@ -87,7 +87,8 @@ status (`deployed`) and the chart notes.
 ## Get the results as JSON
 
 For scripts and agents, `--output json` runs the steps with the JSON output of
-their tools and prints one document:
+their tools and prints one document. The steps may be Terraform output,
+Pulumi output and Helm status steps:
 
 ```bash
 taito-go environment info --env dev --output json

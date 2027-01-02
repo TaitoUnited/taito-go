@@ -35,8 +35,8 @@ environment that you did not name. To deploy to a local cluster, pass
 ## Define a workflow
 
 Add the workflow under `deployments.workflows`. Each step sets exactly one of
-`terraform`, `helm`, `compose` and `task`, and a Terraform or Helm step
-optionally an `action`:
+`terraform`, `helm`, `pulumi`, `compose` and `task`, and a Terraform, Helm or
+Pulumi step optionally an `action`:
 
 ```yaml title="taito.yaml" {22-26}
 version: 1
@@ -98,7 +98,8 @@ cd /home/me/acme && npm run smoke-test
 ```
 
 To ask the providers what would change, use `--dry-run`. It runs
-`terraform plan` instead of `apply` and renders Helm releases on the client.
+`terraform plan` instead of `apply`, `pulumi preview --diff` instead of
+`pulumi up`, and renders Helm releases on the client.
 
 `--dry-run` cannot preview task, `compose: up`, `destroy`, `uninstall` or
 `compose: down` steps, because their effects cannot be simulated. It skips
@@ -141,14 +142,18 @@ command before it runs.
 
 ## Step actions
 
-A Terraform or Helm step can set an `action`. Without one, the step uses the
-default:
+A Terraform, Helm or Pulumi step can set an `action`. Without one, the step
+uses the default:
 
 | Step        | `action` values                       | Default   |
 | ----------- | ------------------------------------- | --------- |
 | `terraform` | `apply`, `plan`, `destroy`, `output`  | `apply`   |
 | `helm`      | `upgrade`, `uninstall`, `status`      | `upgrade` |
+| `pulumi`    | `up`, `preview`, `destroy`, `output`  | `up`      |
 | `task`      | none: a task step cannot set `action` |           |
+
+A `pulumi` step always checks the policy packs of its program, and needs
+`--yes` without a terminal; see [Pulumi programs](/guides/deploy/pulumi/).
 
 A `compose` step names its action as its value: `up`, `down` or `status`.
 It runs on the server of `compose.host`; see

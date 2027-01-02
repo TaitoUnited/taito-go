@@ -35,6 +35,9 @@ const timedWords = 3
 // of a name: any other program is named by its program alone.
 var toolWords = map[string][]string{
 	"terraform": {"init", "plan", "apply", "destroy", "output", "import", "state", "validate"},
+	"pulumi": {
+		"up", "preview", "destroy", "stack", "output", "select", "rm", "ls", "refresh", "cancel",
+	},
 	"helm": {
 		"upgrade", "rollback", "dependency", "build", "update", "template", "status", "list",
 		"uninstall", "diff", "get", "history", "lint", "repo", "registry", "login", "pull", "push",

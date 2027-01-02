@@ -44,7 +44,7 @@ jobs:
     env:
       ENV: dev
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Installs taito-go 1.0.0-preview.15 and adds it to PATH
       - uses: TaitoUnited/taito-go@v1.0.0-preview.15
@@ -52,11 +52,11 @@ jobs:
       # Fails the job at once when a tool is missing or has the wrong version
       - run: taito-go doctor --strict --env "$ENV"
 
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
-      - uses: google-github-actions/get-gke-credentials@v2
+      - uses: google-github-actions/get-gke-credentials@v3
         with:
           cluster_name: acme-cluster
           location: europe-north1
@@ -171,7 +171,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: TaitoUnited/taito-go@v1.0.0-preview.15
         with:
           args: config validate
@@ -238,7 +238,7 @@ jobs:
       taito_mode: ci
       ENV: dev
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: taito-go doctor --strict --env "$ENV"
       # The same sign-in and taito-go steps as above
 ```
@@ -298,9 +298,9 @@ environments:
 
 ```yaml title=".github/workflows/deploy.yaml"
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - uses: TaitoUnited/taito-go@v1.0.0-preview.15
-  - uses: aws-actions/configure-aws-credentials@v4
+  - uses: aws-actions/configure-aws-credentials@v6
     with:
       role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
       aws-region: eu-north-1
@@ -318,9 +318,9 @@ With `--alias`, the kubeconfig context is `acme-dev`, so set
 
 ```yaml title=".github/workflows/deploy.yaml"
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - uses: TaitoUnited/taito-go@v1.0.0-preview.15
-  - uses: azure/login@v2
+  - uses: azure/login@v3
     with:
       client-id: ${{ vars.AZURE_CLIENT_ID }}
       tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -388,7 +388,7 @@ permissions:
   pull-requests: read
 
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - uses: TaitoUnited/taito-go@v1.0.0-preview.15
     with:
       require-head: true
